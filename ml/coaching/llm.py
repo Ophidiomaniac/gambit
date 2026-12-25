@@ -13,12 +13,14 @@ def complete(messages):
     try:
         response = httpx.post(base + "/v1/chat/completions", json={
             "model": model, "messages": messages, "temperature": 0.2,
-            "max_tokens": 450, "chat_template_kwargs": {"enable_thinking": False},
-        }, timeout=httpx.Timeout(120, connect=5))
+            "max_tokens": 2048, "reasoning_budget_tokens": 1024,
+            "chat_template_kwargs": {"enable_thinking": True},
+        }, timeout=httpx.Timeout(180, connect=5))
         response.raise_for_status()
-        content = response.json()["choices"][0]["message"]["content"]
-        if not isinstance(content, str) or not content.strip():
-            raise ValueError("Empty response")
+        choice = response.json()["choices"][0]
+        content = choice["message"]["content"]
+        if not isinstance(content, str) or not content.strip() or choice.get("finish_reason") == "length":
+            raise ValueError("Incomplete response")
         return content.strip(), model
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
-        raise CoachUnavailable("The local coaching model is unavailable. Try again later.") from exc
+        raise CoachUnavailable("The local coaching model could not finish its answer. Try again later.") from exc
