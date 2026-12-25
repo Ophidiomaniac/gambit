@@ -1,0 +1,10 @@
+services:
+  lan-web:
+    profiles: ["lan"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.lan
+    ports:
+      - "0.0.0.0:8080:80"
+    depends_on:
+      - backend

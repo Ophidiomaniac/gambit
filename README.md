@@ -44,3 +44,21 @@ Validate Maia rating coverage and licensing before downloading checkpoints. Obta
 The standalone board supports click and drag moves, animated navigation, sound effects, automatic Stockfish analysis, three candidate arrows and a vertical evaluation bar. Use the arrow keys while the board or a button is focused. Clicking a move in a candidate line animates the continuation up to that move.
 
 The free position editor allows arbitrary placement and removal. Apply a valid position to resume engine analysis. Copy FEN and PGN from the position panel. Move history is a single line and a new move from an earlier position replaces its continuation.
+
+## Progressive analysis and LAN access
+
+The workspace starts with an empty position editor. Choose Starting position, load a FEN/PGN, or place pieces and apply the position. Stockfish publishes its first three lines at depth 10, then updates them as it searches up to depth 25 or a 30-second safety limit.
+
+For access from another device on the same trusted Wi-Fi, run this from WSL in the Gambit directory
+
+```bash
+docker compose -f compose.yaml -f compose.lan.yaml --profile lan up -d --build lan-web
+```
+
+Open `http://WINDOWS_LAN_IP:8080` on the other device. Find the Windows Wi-Fi IPv4 address with `ipconfig`. If Windows Firewall blocks access, allow TCP 8080 on the Private network profile only. The LAN service serves compiled frontend assets and proxies the chess API. MySQL remains bound to localhost. LAN access has no login, so use it only on a trusted network.
+
+Stop LAN access with
+
+```bash
+docker compose -f compose.yaml -f compose.lan.yaml --profile lan stop lan-web
+```
