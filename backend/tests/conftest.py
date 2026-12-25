@@ -1,0 +1,29 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+from app.database import Base, get_db
+from app import models
+from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def isolated_database(monkeypatch):
+    monkeypatch.setenv("GAMBIT_SESSION_SECRET", "test-session-secret")
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    def override():
+        with Session(engine) as session:
+            yield session
+    app.dependency_overrides[get_db] = override
+    yield
+    app.dependency_overrides.pop(get_db, None)
+    engine.dispose()
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as client:
+        client.post("/api/auth/signup", json={"username": "owner", "password": "test-password-123"}).raise_for_status()
+        yield client

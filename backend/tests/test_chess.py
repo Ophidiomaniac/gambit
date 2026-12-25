@@ -1,12 +1,8 @@
-import os
-from fastapi.testclient import TestClient
 from app.main import app
 
-client = TestClient(app)
-client.post("/api/auth/login", json={"password": os.environ["GAMBIT_LOGIN_PASSWORD"]}).raise_for_status()
 
 
-def test_pgn_replay():
+def test_pgn_replay(client):
     r = client.post("/api/chess/load", json={"pgn": "1. e4 e5 2. Nf3 Nc6 *"})
     assert r.status_code == 200
     positions = r.json()["positions"]
@@ -14,7 +10,7 @@ def test_pgn_replay():
     assert positions[-1]["san"] == "Nc6"
 
 
-def test_illegal_move_and_fen():
+def test_illegal_move_and_fen(client):
     fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
     r = client.post("/api/chess/position", json={"fen": fen})
     assert len(r.json()["legal"]) == 20
@@ -22,7 +18,7 @@ def test_illegal_move_and_fen():
     assert client.post("/api/chess/load", json={"fen": "invalid"}).status_code == 422
 
 
-def test_engine_pv_is_legal():
+def test_engine_pv_is_legal(client):
     fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
     r = client.post("/api/chess/analyse", json={"fen": fen, "seconds": 0.2})
     assert r.status_code == 200
@@ -31,7 +27,7 @@ def test_engine_pv_is_legal():
         assert client.post("/api/chess/line", json={"fen": fen, "moves": line["uci"]}).status_code == 200
 
 
-def test_progressive_analysis():
+def test_progressive_analysis(client):
     import json
     fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
     r = client.post("/api/chess/analyse-stream", json={"fen": fen, "max_depth": 10})
