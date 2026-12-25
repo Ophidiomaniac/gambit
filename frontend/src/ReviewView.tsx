@@ -14,6 +14,14 @@ type Metadata={white:string;black:string;source:string;played_at:string;pgn:stri
 type Branch={root:number;positions:Position[];index:number;id?:number;title:string;guided?:boolean};
 
 export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;target?:{analysisId:number;ply:number}|null}){
+  const [mobileLayout,setMobileLayout]=useState(()=>window.matchMedia("(max-width: 600px)").matches);
+  useEffect(()=>{
+    const query=window.matchMedia("(max-width: 600px)");
+    const update=()=>setMobileLayout(query.matches);
+    query.addEventListener("change",update);
+    update();
+    return ()=>query.removeEventListener("change",update);
+  },[]);
   const [meta,setMeta]=useState<Metadata|null>(null),[positions,setPositions]=useState<Position[]>([]);
   const [runId,setRunId]=useState<number|null>(null),[run,setRun]=useState<ReviewDetail|null>(null);
   const [index,setIndex]=useState(0),[branch,setBranch]=useState<Branch|null>(null),[coachPly,setCoachPly]=useState(0);
@@ -215,12 +223,37 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const nearby=(run?.branches??[]).filter(b=>b.root_ply===root||b.root_ply===Math.max(0,root-1));
   const score=branch?null:index?moves[index-1]?.after_score:moves[0]?.before_score;
   const working=run&&["pending","running"].includes(run.status);
+  const coachPanel=branch&&!branch.guided&&branch.index===0
+    ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · Exploration</h2><p className="hint">Play a move to explore its purpose.</p></section>
+    : branch&&!branch.guided
+    ? <section className="card coach-panel">
+        <div className="row"><h2><TeacherIcon/> Coach · Exploration</h2></div>
+        {annotation?.body?<p className="lesson-content">{annotation.body}</p>:<p className="hint">{annotationError||"Coach is reviewing this move…"}</p>}
+        {annotationError&&<button onClick={()=>setBranch({...branch})}>Retry</button>}
+      </section>
+    : selectedMove&&lesson
+      ? <section className="card coach-panel">
+          <div className="row"><h2><TeacherIcon/> Coach · {selectedMove.move_number}. {selectedMove.san}</h2></div>
+          <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
+          <p className="hint">{steps.some(s=>s.human_rating!==undefined)?`Step ${step+1} of ${steps.length}`:`Step ${step+1} · Engine guidance`} · {lesson.model==="board-rules"?"Board evidence":"Local coach"}</p>
+          <h3>{step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (d+)/g," · $1 ELO")}</h3>
+          <p className="lesson-content">{activeStep?.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>
+          <div className="coach-navigation"><button disabled={!activeStep?.line_id} onClick={()=>{
+            const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
+          }}>Show line on board</button>
+          <button disabled={step===0} onClick={()=>void goStep(step-1)}>Previous</button><span aria-hidden="true">|</span>
+          <button className="primary" disabled={humanLoading||(step>=steps.length-1&&steps.some(s=>s.human_rating!==undefined))}
+            onClick={()=>void goStep(step+1)}>{humanLoading?"Loading…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore further":"Next"}</button></div>
+          {humanError&&<p className="hint">{humanError.includes("Maia")?"Predictions are unavailable right now.":humanError}</p>}
+        </section>
+      : selectedMove&&<section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">No corrective lesson for this move.</p></section>;
   return <div className="review-view">
     <div className="heading"><div><div className="eyebrow">LIBRARY / GAME REVIEW</div>
       <h1>{meta?meta.white+" vs "+meta.black:"Game review"}</h1><p>{meta?meta.source+" · "+meta.played_at.slice(0,10):"Loading game…"}</p></div>
       <div className="actions"><button onClick={back}>Back to {target?"coach":"library"}</button></div></div>
     {error&&<div className="error" role="alert">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
     <div className="workspace">
+      {mobileLayout&&coachPanel}
       <section className="board-area">
         <div className="row"><span className="pill">{branch?"Exploring line":"Actual game"}</span><div className="actions">
           <label className="switch"><input type="checkbox" checked={arrows} onChange={e=>setArrows(e.target.checked)}/>Show lines</label>
@@ -260,29 +293,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           ? <ContinuationLines lines={annotation?.lines??[]} fen={fen!} onPlay={(l,n)=>void playContinuation(l,n)}/>
           : branch?<ContinuationLines lines={moves[branch.root]?.lines??[]} fen={fen!} onPlay={(l,n)=>void playContinuation(l,n)}/>
           : selectedMove&&<ContinuationLines lines={selectedMove.lines} fen={selectedMove.fen_before} onPlay={(l,n)=>void playContinuation(l,n)}/> }
-        {branch&&!branch.guided&&branch.index===0
-          ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · Exploration</h2><p className="hint">Play a move to explore its purpose.</p></section>
-          : branch&&branch.index>0&&!branch.guided
-          ? <section className="card coach-panel"><div className="row"><h2><TeacherIcon/> Coach · Exploration</h2></div>
-              {annotation?.body?<p className="lesson-content">{annotation.body}</p>:<p className="hint">{annotationError||"Coach is reviewing this move…"}</p>}
-              {annotationError&&<button onClick={()=>setBranch({...branch})}>Retry</button>}
-            </section>
-          : selectedMove&&lesson
-            ? <section className="card coach-panel">
-              <div className="row"><h2><TeacherIcon/> Coach · {selectedMove.move_number}. {selectedMove.san}</h2></div>
-              <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
-              <p className="hint">{steps.some(s=>s.human_rating!==undefined)?`Step ${step+1} of ${steps.length}`:`Step ${step+1} · Engine guidance`} · {lesson.model==="board-rules"?"Board evidence":"Local coach"}</p>
-              <h3>{step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (d+)/g," · $1 ELO")}</h3>
-              <p className="lesson-content">{activeStep?.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>
-              <div className="coach-navigation"><button disabled={!activeStep?.line_id} onClick={()=>{
-                const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
-              }}>Show line on board</button>
-              <button disabled={step===0} onClick={()=>void goStep(step-1)}>Previous</button><span aria-hidden="true">|</span>
-              <button className="primary" disabled={humanLoading||(step>=steps.length-1&&steps.some(s=>s.human_rating!==undefined))}
-                onClick={()=>void goStep(step+1)}>{humanLoading?"Loading…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore further":"Next"}</button></div>
-              {humanError&&<p className="hint">{humanError.includes("Maia")?"Predictions are unavailable right now.":humanError}</p>}
-            </section>
-            : selectedMove&&<section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">No corrective lesson for this move.</p></section>}
+        {!mobileLayout&&coachPanel}
         {selectedMove&&selectedMove.traits?.length>0&&<section className="card"><h2>Move themes</h2>
           <p className="hint">Board features of {selectedMove.san}.</p><div className="theme-pills">{selectedMove.traits.map(t=><span className="pill" key={t}>{t}</span>)}</div></section>}
         {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>
