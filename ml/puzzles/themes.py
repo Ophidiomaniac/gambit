@@ -17,7 +17,7 @@ def puzzle_themes(fen, solution, initial=()):
         move = chess.Move.from_uci(raw)
         if move not in board.legal_moves: break
         if ply % 2 == 0:
-            if board.is_capture(move) and board.piece_at(move.to_square) and not board.is_attacked_by(not board.turn, move.to_square):
+            if board.is_capture(move) and board.piece_at(move.to_square) and board.is_attacked_by(board.turn, move.to_square) and not board.is_attacked_by(not board.turn, move.to_square):
                 add("Hanging piece")
             for tag in move_traits(board, move, solution[ply+1:ply+4]):
                 if tag in ("Fork", "Pin", "Skewer", "Discovered attack", "Sacrifice", "Promotion", "Passed pawn"):

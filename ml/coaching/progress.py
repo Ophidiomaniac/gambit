@@ -47,7 +47,19 @@ def report(db):
             if move.colour == colour:
                 retained_labels[move.label] += 1
                 reply = (move.after_lines or [{}])[0].get("uci", [])
-                retained_traits.update(stored_traits(move.fen_before, move.uci, reply[0] if reply else ""))
+                retained_traits.update(stored_traits(move.fen_before, move.uci, " ".join(reply[:5])))
+                if move.label.lower() in ERRORS and move.lines and move.lines[0].get("uci"):
+                    try:
+                        position = chess.Board(move.fen_before)
+                        best = chess.Move.from_uci(move.lines[0]["uci"][0])
+                        if best in position.legal_moves:
+                            tactical = set(stored_traits(move.fen_before, best.uci(), " ".join(move.lines[0]["uci"][1:5])))
+                            if tactical.intersection({"Fork", "Pin", "Skewer", "Discovered attack", "Sacrifice"}):
+                                retained_traits["Missed tactic"] += 1
+                    except (ValueError, IndexError):
+                        pass
+                if move.label.lower() in {"blunder", "mistake", "miss"}:
+                    retained_traits["Material or positional error"] += 1
                 if training.eligible(move):
                     available.add((run.id, move.ply))
                 counts[move.label] += 1

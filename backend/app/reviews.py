@@ -214,5 +214,5 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
         from ml.tactics.traits import stored_traits
         result["moves"] = [{**{k: getattr(m, k) for k in ("ply", "fen_before", "fen_after", "san", "uci", "colour",
             "move_number", "before_score", "after_score", "lines", "label", "cp_loss", "forced")},
-            "traits": stored_traits(m.fen_before, m.uci, ((m.after_lines or [{}])[0].get("uci") or [""])[0])} for m in moves]
+            "traits": stored_traits(m.fen_before, m.uci, " ".join((m.after_lines or [{}])[0].get("uci") or []))} for m in moves]
     return result

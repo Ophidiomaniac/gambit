@@ -4,7 +4,8 @@ from functools import lru_cache
 
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
 TRAITS = ("Fork", "Pin", "Skewer", "Discovered attack", "Sacrifice", "Check", "Capture",
-          "Castling", "Promotion", "Passed pawn", "Development", "Central control", "Quiet move")
+          "Castling", "Promotion", "Passed pawn", "Development", "Central control", "Quiet move",
+          "Hanging piece", "Loose piece", "King exposed")
 
 
 def move_traits(board, move, continuation=()):
@@ -47,7 +48,7 @@ def move_traits(board, move, continuation=()):
         if any(after.color_at(t) == (not side) and board.color_at(t) == (not side)
                and t in after.attacks(sq) and t not in board.attacks(sq) for t in chess.SQUARES):
             tags.add("Discovered attack")
-    if len(continuation) >= 2:
+    if continuation:
         try:
             cursor = after.copy(stack=False)
             reply = chess.Move.from_uci(continuation[0])
@@ -62,6 +63,26 @@ def move_traits(board, move, continuation=()):
                     cursor.push(candidate)
                 if balance(cursor) <= initial - 2:
                     tags.add("Sacrifice")
+                    tags.add("Hanging piece")
+        except ValueError:
+            pass
+    if continuation:
+        try:
+            reply = chess.Move.from_uci(continuation[0])
+            if reply in after.legal_moves:
+                threatened = after.copy(stack=False)
+                threatened.push(reply)
+                if threatened.is_check():
+                    tags.add("King exposed")
+                for sq in chess.SQUARES:
+                    if sq == move.to_square or threatened.color_at(sq) != side:
+                        continue
+                    value = VALUES.get(threatened.piece_type_at(sq), 0)
+                    attackers = len(threatened.attackers(not side, sq))
+                    defenders = len(threatened.attackers(side, sq))
+                    if value >= 3 and attackers > defenders:
+                        tags.add("Loose piece")
+                        break
         except ValueError:
             pass
     if check: tags.add("Check")
@@ -86,8 +107,8 @@ def move_traits(board, move, continuation=()):
 
 
 @lru_cache(maxsize=20000)
-def stored_traits(fen, uci, reply=""):
+def stored_traits(fen, uci, continuation=""):
     try:
-        return tuple(move_traits(chess.Board(fen), chess.Move.from_uci(uci), [reply] if reply else []))
+        return tuple(move_traits(chess.Board(fen), chess.Move.from_uci(uci), continuation.split()))
     except ValueError:
         return ()
