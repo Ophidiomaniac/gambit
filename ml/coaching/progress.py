@@ -12,7 +12,7 @@ from ml.coaching import ratings as rating_service
 
 
 def report(db):
-    from ml.coaching import training
+    from ml.coaching import training, retention
     available = set()
     rating_service.ensure_games(db)
     ratings = {"chesscom": [], "gambit": [], "coach_practice": []}
@@ -25,6 +25,11 @@ def report(db):
     for event in db.scalars(select(RatingEvent).order_by(RatingEvent.created_at, RatingEvent.id)):
         if event.kind in ratings:
             ratings[event.kind].append({"date": event.created_at.isoformat(), "rating": event.rating})
+    archives = [a.details for a in db.scalars(select(Activity).where(Activity.kind == "archived_game"))]
+    for a in archives:
+        if a.get("chesscom_rating"):
+            ratings["chesscom"].append({"date": a["played_at"], "rating": a["chesscom_rating"]})
+    ratings["chesscom"].sort(key=lambda p: p["date"])
     if not ratings["gambit"] and ratings["chesscom"]:
         ratings["gambit"].append(dict(ratings["chesscom"][-1]))
     counts, by_player = Counter(), {"white": Counter(), "black": Counter()}
@@ -66,20 +71,46 @@ def report(db):
                        "colour": colour, "outcome": outcome, "your_rating": own_rating or (estimate.rating if estimate else 0),
                        "rating_estimated": bool(estimate and not own_rating),
                        "opponent_rating": opponent_rating or 0, "finished_at": run.finished_at})
+    for a in archives:
+        for name, values in a.get("phases", {}).items():
+            bucket = phases.setdefault(name, {"moves": 0, "errors": 0})
+            bucket["moves"] += values["moves"]
+            bucket["errors"] += values["errors"]
+        for side, labels in a.get("labels", {}).items():
+            by_player[side].update(labels)
+            if side == a.get("colour"):
+                counts.update(labels)
+        if a.get("colour") and a.get("opening"):
+            opening = openings.setdefault(a["opening"], {"games": 0, "wins": 0, "losses": 0, "draws": 0})
+            opening["games"] += 1
+            if a.get("outcome") in ("win", "loss", "draw"):
+                opening[{"win": "wins", "loss": "losses", "draw": "draws"}[a["outcome"]]] += 1
+    game_results = []
+    links = {}
+    for link in db.scalars(select(AccountGame)):
+        links.setdefault(link.game_id, []).append(link)
+    for game in db.scalars(select(Game)):
+        attached = links.get(game.id, [])
+        colour = game.owner_colour or (attached[0].colour if attached else None)
+        if colour:
+            outcome = game.owner_outcome or next((l.outcome for l in attached if l.colour == colour), None)
+            game_results.append({"date": game.played_at.isoformat(), "outcome": outcome})
+    game_results.extend({"date": a["played_at"], "outcome": a.get("outcome")} for a in archives if a.get("colour"))
     attempts = list(db.scalars(select(Activity).where(Activity.kind == "coach_practice")))
     correct = sum(bool(a.details.get("correct")) for a in attempts)
     solved_events = list(db.scalars(select(Activity).where(Activity.kind == "game_puzzle_solved")))
     solved = {(a.details.get("analysis_id"), a.details.get("ply")) for a in solved_events}
     solved.update((a.details.get("analysis_id"), a.details.get("ply")) for a in attempts if a.details.get("correct"))
-    solved_count = len(available & solved)
+    archived_solved = sum(a.get("solved_puzzles", 0) for a in archives)
+    solved_count = len(available & solved) + archived_solved
     other_kinds = {"general_puzzles": "general_puzzle_solved", "opening_lessons": "opening_lesson_completed",
                    "opening_challenges": "opening_challenge_completed", "endgame_lessons": "endgame_lesson_completed",
                    "endgame_challenges": "endgame_challenge_completed"}
     other = {key: sum(db.scalars(select(Activity.count).where(Activity.kind == kind))) for key, kind in other_kinds.items()}
-    return {"phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
+    return {"game_results": game_results, "phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
             "ratings": ratings, "owner_labels": dict(counts), "player_labels": {k: dict(v) for k, v in by_player.items()},
             "recent_games": recent[:20], "practice": {"attempts": len(attempts), "correct": correct},
-            "training_progress": {"game_puzzles": {"total": len(available), "solved": solved_count,
-                                                    "remaining": len(available) - solved_count}, **other},
+            "training_progress": {"game_puzzles": {"total": len(available) + archived_solved, "solved": solved_count,
+                                                    "remaining": len(available) - len(available & solved)}, **other},
             "rating_note": "Ratings are provisional estimates. "
                            "Gambit combines analyzed move quality and practice, starting from Chess.com or 1200."}

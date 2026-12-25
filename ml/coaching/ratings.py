@@ -12,11 +12,11 @@ QUALITY = {"brilliant": 1, "great": .99, "best": .97, "excellent": .93, "book": 
 def chess_rating(db):
     rows = db.execute(select(Game, AccountGame).join(AccountGame, AccountGame.game_id == Game.id)
                       .where(Game.source == "chesscom").order_by(Game.played_at.desc())).all()
-    for game, link in rows:
-        rating = game.white_rating if link.colour == "white" else game.black_rating
-        if rating:
-            return rating
-    return None
+    from app.models import Activity
+    candidates = [(g.played_at.isoformat(), g.white_rating if l.colour == "white" else g.black_rating) for g, l in rows]
+    candidates.extend((a.details["played_at"], a.details.get("chesscom_rating")) for a in
+                      db.scalars(select(Activity).where(Activity.kind == "archived_game")))
+    return next((rating for _, rating in sorted(candidates, key=lambda p: p[0], reverse=True) if rating), None)
 
 
 def replay(db):

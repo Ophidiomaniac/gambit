@@ -20,8 +20,8 @@ router = APIRouter(prefix="/api/reviews", tags=["reviews"])
 review_lock = threading.Lock()
 MODES = {
     "quick": {"seconds": .12, "depth": 14, "multipv": 3},
-    "standard": {"seconds": .4, "depth": 18, "multipv": 3},
-    "deep": {"seconds": 1.0, "depth": 22, "multipv": 3},
+    "standard": {"seconds": .8, "depth": 20, "multipv": 3},
+    "deep": {"seconds": 3.0, "depth": 25, "multipv": 3},
 }
 
 
@@ -110,6 +110,8 @@ def run_review(run_id, db_engine):
                             details={"game_id": run.game_id, "analysis_id": run_id}))
             db.commit()
             prepare_study(db, run)
+            from ml.coaching import retention
+            retention.enforce(db)
     except Exception as exc:
         with Session(db_engine) as db:
             run = db.get(GameAnalysis, run_id)
