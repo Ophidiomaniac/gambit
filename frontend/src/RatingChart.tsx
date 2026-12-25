@@ -33,6 +33,10 @@ export function RatingChart({ratings,duration,setDuration}:{ratings:Progress["ra
   const x=(v:number)=>xmin===xmax?(left+right)/2:left+(v-xmin)/(xmax-xmin)*(right-left);
   const y=(v:number)=>bottom-(v-ymin)/(ymax-ymin)*(bottom-top);
   const active=hover!==null&&dates.includes(hover)?hover:null;
+  const activePoints=active===null?[]:daily.flatMap(s=>s.points.filter(p=>p.x===active).map(p=>({name:s.name,color:s.color,value:p.y,py:y(p.y)})));
+  const tipWidth=164,tipHeight=25+activePoints.length*17;
+  const tipX=active===null?left:Math.max(left,Math.min(right-tipWidth,x(active)+(x(active)>right-tipWidth-12?-tipWidth-10:10)));
+  const tipY=Math.max(top+3,Math.min(bottom-tipHeight-3,Math.min(...activePoints.map(p=>p.py))-tipHeight-8));
   function inspect(clientX:number,clientY:number,svg:SVGSVGElement){
     const point=svg.createSVGPoint();point.x=clientX;point.y=clientY;
     const matrix=svg.getScreenCTM();if(!matrix)return;
@@ -62,9 +66,12 @@ export function RatingChart({ratings,duration,setDuration}:{ratings:Progress["ra
         {cursorX!==null&&<line x1={cursorX} x2={cursorX} y1={top} y2={bottom} stroke="#e4d3a0" strokeDasharray="3 3"/>}
         <text x={(left+right)/2} y="228" textAnchor="middle" className="axis-title">Date</text>
         <text transform="translate(15 105) rotate(-90)" textAnchor="middle" className="axis-title">Rating</text>
+        {active!==null&&<g className="rating-svg-tooltip" pointerEvents="none" aria-live="polite">
+          <rect x={tipX} y={tipY} width={tipWidth} height={tipHeight} rx="7" fill="#20312f" stroke="#658279"/>
+          <text x={tipX+10} y={tipY+16} className="tooltip-date">{dateLabel(active)}</text>
+          {activePoints.map((p,i)=><g key={p.name}><circle cx={tipX+12} cy={tipY+29+i*17} r="3" fill={p.color}/><text x={tipX+20} y={tipY+33+i*17}>{p.name}: {p.value}</text></g>)}
+        </g>}
       </svg></div>
-      <div className="chart-readout" aria-live="polite">{active===null?"Hover or use arrow keys to inspect a day.":dateLabel(active)+" · "+
-        daily.flatMap(s=>s.points.filter(p=>p.x===active).map(p=>s.name+": "+p.y)).join(" · ")}</div>
     </>}
   </section>
 }
