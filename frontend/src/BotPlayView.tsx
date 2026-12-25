@@ -1,0 +1,109 @@
+import React, { useEffect, useState } from "react";
+import { Board } from "./Board";
+import { post, type BoardInfo, type Position } from "./api";
+
+type BotGame={id:number;colour:"white"|"black";engine:"maia"|"stockfish";rating:number;outcome:"playing"|"win"|"loss"|"draw";positions:Position[]};
+type Colour="random"|"white"|"black";
+async function request<T>(path:string,body?:unknown):Promise<T>{
+  const r=await fetch("/api/bots"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof data.detail==="string"?data.detail:"Bot request failed");
+  return data as T;
+}
+export function BotPlayView(){
+  const [colour,setColour]=useState<Colour>("random"),[engine,setEngine]=useState<"maia"|"stockfish">("maia"),[rating,setRating]=useState(1500);
+  const [game,setGame]=useState<BotGame|null>(null),[cursor,setCursor]=useState(0),[info,setInfo]=useState<BoardInfo|null>(null);
+  const [selected,setSelected]=useState<string|null>(null),[promotion,setPromotion]=useState<string[]>([]);
+  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[confirm,setConfirm]=useState(false);
+  const position=game?.positions[cursor],fen=position?.fen;
+  useEffect(()=>{
+    let live=true;
+    request<BotGame[]>("/active").then(g=>{if(live&&g.length){setGame(g[0]);setCursor(g[0].positions.length-1)}})
+      .catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)});
+    return ()=>{live=false};
+  },[]);
+  useEffect(()=>{
+    setInfo(null);setSelected(null);setPromotion([]);
+    if(!fen)return;
+    const c=new AbortController();
+    post<BoardInfo>("position",{fen},c.signal).then(setInfo).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
+    return ()=>c.abort();
+  },[fen]);
+  function receive(g:BotGame){setGame(g);setCursor(g.positions.length-1)}
+  async function start(){
+    setBusy(true);setError("");
+    try{receive(await request<BotGame>("",{colour,engine,rating}))}
+    catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
+  async function play(uci:string){
+    if(!game||!fen||busy||game.outcome!=="playing"||cursor!==game.positions.length-1)return;
+    const previous=game,ply=game.positions.length-1;
+    setBusy(true);setError("");setSelected(null);setPromotion([]);
+    try{
+      const local=await post<{positions:Position[]}>("line",{fen,moves:[uci]});
+      setGame({...game,positions:[...game.positions,{...local.positions[1],ply:ply+1}]});setCursor(ply+1);
+      const next=await request<BotGame>("/"+game.id+"/move",{uci,ply});
+      await new Promise(r=>setTimeout(r,180));receive(next);
+    }catch(e){
+      receive(previous);setError((e as Error).message);
+      try{receive(await request<BotGame>("/"+previous.id))}catch{}
+    }finally{setBusy(false)}
+  }
+  function move(from:string,to:string){
+    if(!game||game.outcome!=="playing"||cursor!==game.positions.length-1||busy)return;
+    const choices=info?.legal.filter(m=>m.uci.slice(0,2)===from&&m.uci.slice(2,4)===to)??[];
+    if(choices.length>1)setPromotion(choices.map(m=>m.uci));else if(choices.length)void play(choices[0].uci);
+  }
+  function select(sq:string){
+    if(!game||game.outcome!=="playing"||cursor!==game.positions.length-1||busy)return;
+    if(selected&&info?.legal.some(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq)){move(selected,sq);return}
+    setSelected(info?.legal.some(m=>m.uci.slice(0,2)===sq)&&selected!==sq?sq:null);
+  }
+  async function resign(){
+    if(!game)return;
+    setBusy(true);setError("");
+    try{receive(await request<BotGame>("/"+game.id+"/resign",{}));setConfirm(false)}
+    catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
+  function navigate(n:number){if(game&&!busy)setCursor(Math.max(0,Math.min(game.positions.length-1,n)))}
+  useEffect(()=>{
+    function key(e:KeyboardEvent){
+      if(!game||["INPUT","SELECT","TEXTAREA"].includes((e.target as HTMLElement).tagName))return;
+      if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();navigate(cursor+(e.key==="ArrowLeft"?-1:1))}
+    }
+    window.addEventListener("keydown",key);return ()=>window.removeEventListener("keydown",key);
+  });
+  return <div className="bot-view"><div className="heading"><div><div className="eyebrow">PLAY / BOT</div><h1>Play bot</h1>
+    <p>Play a saved game against a local opponent.</p></div></div>
+    {error&&<p className="error" role="alert">{error}</p>}
+    {loading?<p className="hint">Loading your game…</p>:!game?<section className="card bot-setup">
+      <h2>Set up a game</h2><p className="hint">Choose your opponent and colour. Completed games are saved to your library.</p>
+      <fieldset><legend>Opponent</legend><div className="bot-options">
+        {(["maia","stockfish"] as const).map(e=><button key={e} className={engine===e?"chosen":""} onClick={()=>{setEngine(e);if(e==="stockfish")setRating(Math.max(1320,rating))}}>
+          {e==="maia"?"Maia":"Stockfish"}</button>)}</div>
+        <p className="hint">{engine==="maia"?"Human-style moves conditioned on the selected rating.":"Engine play with limited strength."}</p></fieldset>
+      <fieldset><legend>Opponent rating · {rating}</legend>
+        <input aria-label="Opponent rating" type="range" min={engine==="maia"?600:1320} max={2600} step={20} value={rating} onChange={e=>setRating(Number(e.target.value))}/>
+        <div className="range-labels"><span>{engine==="maia"?600:1320}</span><span>2600</span></div></fieldset>
+      <fieldset><legend>Your colour</legend><div className="bot-options">{(["random","white","black"] as const).map(c=><button key={c} className={colour===c?"chosen":""} onClick={()=>setColour(c)}>{c[0].toUpperCase()+c.slice(1)}</button>)}</div></fieldset>
+      <button className="primary" disabled={busy} onClick={()=>void start()}>{busy?"Starting…":"Start game"}</button>
+    </section>:<div className="workspace bot-workspace">
+      <section className="board-area"><Board fen={fen!} info={info} flipped={game.colour==="black"} selected={selected} last={position?.uci??null}
+        onSelect={select} onMove={move} arrows={[]} free={false}/>
+        {promotion.length>0&&<div className="actions">Promote {promotion.map(m=><button key={m} onClick={()=>void play(m)}>{m[4].toUpperCase()}</button>)}</div>}
+        <div className="actions practice-board-controls"><button disabled={busy||cursor===0} onClick={()=>navigate(cursor-1)}>‹</button>
+          <button disabled={busy||cursor===game.positions.length-1} onClick={()=>navigate(cursor+1)}>›</button></div>
+      </section>
+      <aside className="panels"><section className="card"><h2>{game.engine==="maia"?"Maia":"Stockfish"} · {game.rating}</h2>
+        <p className="hint">You play {game.colour}. {busy?"Opponent is thinking…":game.outcome==="playing"?"Game in progress.":"Result saved."}</p>
+        {game.outcome!=="playing"&&<p className="bot-result">{game.outcome==="win"?"You won":game.outcome==="loss"?"You lost":"Draw"}</p>}
+        {game.outcome==="playing"&&!confirm&&<button onClick={()=>setConfirm(true)}>Resign</button>}
+        {confirm&&<div className="bot-confirm"><p>Resign this game?</p><button disabled={busy} onClick={()=>void resign()}>Confirm resign</button> <button onClick={()=>setConfirm(false)}>Cancel</button></div>}
+        {game.outcome!=="playing"&&<button className="primary" onClick={()=>{setGame(null);setConfirm(false);setError("")}}>New game</button>}
+      </section><section className="card"><h2>Move history</h2><div className="bot-moves">
+        {game.positions.slice(1).map((p,i)=><button key={i} className={cursor===i+1?"chosen":""} onClick={()=>navigate(i+1)}>{i%2===0?Math.floor(i/2)+1+". ":""}{p.san}</button>)}
+      </div></section></aside>
+    </div>}
+  </div>
+}
