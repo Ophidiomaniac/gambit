@@ -13,6 +13,14 @@ class Lesson:
 
 
 COURSE = (
+    Lesson("scotch", "Scotch Game", "white", "Open the centre early with d4 and develop actively.",
+           ("e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6",)),
+    Lesson("vienna", "Vienna Game", "white", "Develop the knight to c3 and prepare f4 when the centre allows it.",
+           ("e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 Nf3",)),
+    Lesson("slav", "Slav Defence", "black", "Support d5 with c6 while keeping the light bishop flexible.",
+           ("d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5",)),
+    Lesson("scandinavian", "Scandinavian Defence", "black", "Challenge e4 immediately and develop while protecting the queen.",
+           ("e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6",)),
     Lesson("italian", "Italian Game", "white", "Develop the bishop toward f7 and castle before starting an attack.",
            ("e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O",)),
     Lesson("ruy", "Ruy Lopez", "white", "Pin pressure on the e5 pawn and prepare the centre with c3 and d4.",
