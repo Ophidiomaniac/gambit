@@ -214,7 +214,7 @@ function App(){
             <div className="engine-status">{best?"Depth "+best.depth:"Waiting for a valid position"}{busy&&best?" · Searching deeper…":""}</div>
             {best?<><div className="evaluation"><strong>{score(best.cp,best.mate)}</strong><span className="muted">White perspective · Depth {best.depth}</span></div>
               <div className="lines">{lines.map((l,i)=><div className="line" key={i}>
-                <b>{score(l.cp,l.mate)}</b><div className="line-pv">{lineGroups(fen,l.san.slice(0,4)).map((group,g)=>
+                <b>{score(l.cp,l.mate)}</b><div className="line-pv">{lineGroups(fen,l.san.slice(0,8)).map((group,g)=>
                   <React.Fragment key={g}>{g>0&&<span className="ply-separator" aria-hidden="true">|</span>}
                     {group.map(({san,j})=><button key={j} title={"Play through "+san}
                       onClick={()=>void play(l.uci.slice(0,j+1),true)}>{san}</button>)}
