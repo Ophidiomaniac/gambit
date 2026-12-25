@@ -7,7 +7,7 @@ from app.study_models import RatingEvent
 from tests.test_coaching import seed
 
 
-def test_interactive_training_records_once_and_updates_ratings(client):
+def test_interactive_training_records_once_without_rating_changes(client):
     run = seed(client)
     gen = app.dependency_overrides[get_db]()
     db = next(gen)
@@ -30,7 +30,7 @@ def test_interactive_training_records_once_and_updates_ratings(client):
     db = next(gen)
     try:
         assert len(list(db.scalars(select(Activity).where(Activity.kind == "coach_practice")))) == 1
-        assert len(list(db.scalars(select(RatingEvent)))) == 2
+        assert not list(db.scalars(select(RatingEvent)))
     finally:
         gen.close()
     report = client.get("/api/coach/progress").json()

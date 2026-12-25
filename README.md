@@ -94,9 +94,18 @@ Open `http://<host-lan-ip>:8080` on another device. Use your host's current Wi-F
 - Temporary board analysis with FEN/PGN loading and Stockfish lines
 - Chess.com Rapid imports and PGN library
 - Saved game reviews, move classifications, coaching and explored branches
-- Personal practice, opening lessons and recall challenges
+- Personal game practice, opening and endgame courses, and rated general puzzles
 - Resumable bot games with Maia or strength-limited Stockfish
 - Profile activity, rating estimates and game results
+
+General puzzles use a locally generated, Stockfish-checked bank stored in MySQL. After migrations, generate the initial bank once with the following command. Generation can take several minutes.
+
+```bash
+docker compose exec -T backend python -m ml.puzzles.generate --count 240
+docker compose exec -T backend python -m ml.puzzles.generate --advanced --count 40 --seed 2026 --max-candidates 500
+```
+
+These commands add new positions on each run. Use a different seed to expand the bank. Puzzle difficulty is an initial estimate. The first 10 completed general puzzles calibrate the separate puzzle rating. Game practice never changes that rating. Themes can overlap. Profile move statistics cover the owner’s moves in currently retained reviews.
 
 Ratings are provisional estimates. Maia lines are model predictions. Game reviews retain at most 29 completed games. At 30, the oldest ten are removed together while compact statistics and solved-puzzle counts remain. Saved branches for removed games are also removed.
 
