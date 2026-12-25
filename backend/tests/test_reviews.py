@@ -56,3 +56,12 @@ def test_future_bot_games_share_library(client):
     assert result["games"][0]["source"] == "bot"
     assert result["games"][0]["account_id"] is None
     assert result["games"][0]["outcome"] == "draw"
+
+def test_tricky_fork_heuristic():
+    import chess
+    from app.classification import tactical_threat, tricky
+    board = chess.Board("4k3/2q1r3/8/8/8/2N5/8/K7 w - - 0 1")
+    move = chess.Move.from_uci("c3d5")
+    assert move in board.legal_moves
+    assert tactical_threat(board, move) == "fork"
+    assert tricky(board, move, [{"uci": ["a1b1"]}])

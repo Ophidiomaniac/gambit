@@ -1,7 +1,7 @@
 import math
 import chess
 
-CLASSIFIER_VERSION = "gambit-v1"
+CLASSIFIER_VERSION = "gambit-v2"
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 BOOK_LINES = [
     "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7",
@@ -76,6 +76,37 @@ def sacrifice(board, move, line):
         return False
 
 
+def tactical_threat(board, move):
+    """Conservative fork or mate-in-one threat, excluding captures and checks."""
+    if board.is_capture(move) or board.gives_check(move):
+        return None
+    cursor = board.copy(stack=False)
+    colour = board.turn
+    cursor.push(move)
+    targets = [sq for sq in cursor.attacks(move.to_square)
+               if cursor.color_at(sq) == (not colour)
+               and cursor.piece_type_at(sq) in (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN, chess.KING)]
+    if len(targets) >= 2:
+        return "fork"
+    cursor.turn = colour
+    cursor.ep_square = None
+    for threat in cursor.legal_moves:
+        cursor.push(threat)
+        mate = cursor.is_checkmate()
+        cursor.pop()
+        if mate:
+            return "mate threat"
+    return None
+
+
+def tricky(board, move, lines):
+    if not lines or not lines[0].get("uci"):
+        return False
+    best = chess.Move.from_uci(lines[0]["uci"][0])
+    threat = tactical_threat(board, move)
+    return bool(threat and (best not in board.legal_moves or tactical_threat(board, best) != threat))
+
+
 def classify(board, move, before, after, lines):
     colour = board.turn
     p_before, p_after = perspective(before, colour), perspective(after, colour)
@@ -104,4 +135,6 @@ def classify(board, move, before, after, lines):
         label = "Mistake"
     else:
         label = "Blunder"
+    if label in ("Good", "Inaccuracy") and not forced and tricky(board, move, lines):
+        label = "Tricky"
     return label, int(cp_loss), forced

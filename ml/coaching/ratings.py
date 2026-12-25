@@ -6,7 +6,7 @@ from app.study_models import RatingEvent
 from ml.coaching.learner import owner_colour
 
 QUALITY = {"brilliant": 1, "great": .99, "best": .97, "excellent": .93, "book": .93,
-           "good": .78, "inaccuracy": .55, "mistake": .30, "miss": .25, "blunder": .10}
+           "good": .78, "tricky": .65, "inaccuracy": .55, "mistake": .30, "miss": .25, "blunder": .10}
 
 
 def chess_rating(db):
