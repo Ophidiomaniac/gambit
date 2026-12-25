@@ -41,9 +41,12 @@ export function ActivityView({active}:{active:boolean}){
     </div>}
   </div>;
   function Calendar(){
+    const totals:Record<string,number>={};
+    for(const day of cells)for(const [kind,n] of Object.entries(days[day]??{}))totals[kind]=(totals[kind]??0)+n;
+    const distribution=Object.entries(totals).sort((a,b)=>b[1]-a[1]);
     return <section className="card activity-calendar"><h2>Last 90 days</h2>
       <p className="hint">Daily activity in IST. Hover or focus a square for details.</p><p className="muted">{total} recorded actions</p>
-      <div className="heatmap-wrap"><div className="heatmap">
+      <div className="calendar-content"><div><div className="heatmap-wrap"><div className="heatmap">
         {Array.from({length:padding},(_,i)=><span key={"pad"+i}/>)}
         {cells.map(key=>{
           const entries=Object.entries(days[key]??{}),n=entries.reduce((sum,[,v])=>sum+v,0);
@@ -51,7 +54,8 @@ export function ActivityView({active}:{active:boolean}){
             aria-label={key+" · "+n+" actions"} onMouseEnter={e=>show(key,e.currentTarget)} onMouseLeave={()=>setTip(null)}
             onFocus={e=>show(key,e.currentTarget)} onBlur={()=>setTip(null)} onClick={e=>show(key,e.currentTarget)}/>;
         })}</div></div>
-      <p className="hint">Less <span className="heat-legend">{[0,1,2,3,4].map(n=><i key={n} className={"heat-cell level-"+n}/>)}</span> More</p>
+      <p className="hint">Less <span className="heat-legend">{[0,1,2,3,4].map(n=><i key={n} className={"heat-cell level-"+n}/>)}</span> More</p></div>
+      <div className="action-distribution"><h3>Action breakdown</h3>{distribution.length?distribution.map(([kind,n])=><div key={kind}><span>{kindName(kind)}</span><strong>{n}</strong></div>):<p className="hint">No actions in this period.</p>}</div></div>
     </section>
   }
 }
