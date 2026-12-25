@@ -44,18 +44,33 @@ export function moveRows(positions:Position[]){
 
 let audio:AudioContext|undefined;
 export function unlockAudio(){
-  try{audio??=new AudioContext();if(audio.state==="suspended")void audio.resume()}catch{/* Audio may be unavailable */}
+  try{audio??=new AudioContext();if(audio.state==="suspended")void audio.resume()}catch{/* Audio unavailable */}
+}
+
+// Short, damped wooden transients. Captures use a second contact.
+function tap(offset:number, pitch:number, volume:number){
+  const ctx=audio;
+  if(!ctx||ctx.state!=="running")return;
+  const t=ctx.currentTime+offset,rate=ctx.sampleRate,len=Math.floor(rate*.035);
+  const buffer=ctx.createBuffer(1,len,rate),data=buffer.getChannelData(0);
+  for(let i=0;i<len;i++)data[i]=(Math.random()*2-1)*Math.exp(-i/(rate*.006));
+  const noise=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+  noise.buffer=buffer;filter.type="bandpass";filter.frequency.value=pitch*1.7;filter.Q.value=.8;
+  gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.001,t+.035);
+  noise.connect(filter);filter.connect(gain);gain.connect(ctx.destination);noise.start(t);noise.stop(t+.036);
+  for(const ratio of [1,1.91]){
+    const osc=ctx.createOscillator(),g=ctx.createGain();
+    osc.type="sine";osc.frequency.value=pitch*ratio;
+    g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(volume*(ratio===1?.34:.13),t+.002);
+    g.gain.exponentialRampToValueAtTime(.001,t+.045);
+    osc.connect(g);g.connect(ctx.destination);osc.start(t);osc.stop(t+.046);
+  }
 }
 export function sound(kind:"move"|"capture"|"check"|"mate"){
-  if(!audio||audio.state!=="running")return;
-  const notes=kind==="mate"?[440,330,220]:kind==="check"?[660,880]:kind==="capture"?[260,170]:[420];
-  notes.forEach((freq,i)=>{
-    const ctx=audio!,t=ctx.currentTime+i*.065,osc=ctx.createOscillator(),gain=ctx.createGain();
-    osc.type="triangle";osc.frequency.setValueAtTime(freq,t);
-    gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.38,t+.008);
-    gain.gain.exponentialRampToValueAtTime(.0001,t+.085);
-    osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.09);
-  });
+  if(kind==="move"){tap(0,720,1.1);return}
+  if(kind==="capture"){tap(0,520,1.25);tap(.045,810,.85);return}
+  if(kind==="check"){tap(0,850,1.1);tap(.075,1050,.8);return}
+  tap(0,780,1.2);tap(.085,620,1);tap(.17,440,.9);
 }
 export function moveSound(before:string,after:string,check:boolean,checkmate:boolean){
   if(checkmate)return "mate";
