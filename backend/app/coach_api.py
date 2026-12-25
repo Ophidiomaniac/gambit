@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from ml.coaching import practice, progress, service, training
+from ml.coaching import practice, progress, service, training, exploration
 from ml.human import maia
 
 router = APIRouter(prefix="/api/coach", tags=["coach"])
@@ -57,3 +57,12 @@ def maia_status():
 def human_position(body: HumanPosition):
     return call(maia.predict, body.fen, body.self_elo, body.opponent_elo)
 
+
+class PracticeMove(BaseModel):
+    fen: str = Field(max_length=200)
+    uci: str = Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
+
+
+@router.post("/practice/explain")
+def explain_practice_move(body: PracticeMove):
+    return call(exploration.comment, body.fen, body.uci)

@@ -50,8 +50,18 @@ def report(db):
                 outcome = link.outcome if link else None
             if outcome in ("win", "loss", "draw"):
                 opening[{"win": "wins", "loss": "losses", "draw": "draws"}[outcome]] += 1
+        link = db.scalar(select(AccountGame).where(AccountGame.game_id == game.id,
+                                                  AccountGame.colour == colour).limit(1)) if colour else None
+        outcome = game.owner_outcome or (link.outcome if link else None)
+        own_rating = (game.white_rating if colour == "white" else game.black_rating) if colour else None
+        opponent_rating = (game.black_rating if colour == "white" else game.white_rating) if colour else None
+        estimate = None
+        if colour and not own_rating:
+            estimate = db.scalar(select(RatingEvent).where(RatingEvent.event_key == f"gambit-game:{game.id}"))
         recent.append({"game_id": game.id, "analysis_id": run.id, "white": game.white, "black": game.black,
-                       "finished_at": run.finished_at, "labels": dict(labels)})
+                       "colour": colour, "outcome": outcome, "your_rating": own_rating or (estimate.rating if estimate else 0),
+                       "rating_estimated": bool(estimate and not own_rating),
+                       "opponent_rating": opponent_rating or 0, "finished_at": run.finished_at})
     attempts = list(db.scalars(select(Activity).where(Activity.kind == "coach_practice")))
     correct = sum(bool(a.details.get("correct")) for a in attempts)
     return {"phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
