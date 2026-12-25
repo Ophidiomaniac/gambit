@@ -30,6 +30,19 @@ def catalog(db: Session = Depends(get_db)):
             for l in COURSE]
 
 
+@router.get("/{lesson_id}/maia")
+def human_lines(lesson_id: str, db: Session = Depends(get_db)):
+    from ml.openings.human import predictions
+    from ml.coaching.human_steps import current_rating
+    from ml.coaching.service import CoachError
+    if lesson_id not in BY_ID:
+        raise HTTPException(404, "Opening lesson not found")
+    try:
+        return predictions(lesson_id, current_rating(db))
+    except CoachError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
 @router.post("/{lesson_id}")
 def play(lesson_id: str, body: Attempt, db: Session = Depends(get_db)):
     lesson = BY_ID.get(lesson_id)
