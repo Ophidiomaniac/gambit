@@ -4,7 +4,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Activity, AnalyzedMove, GameAnalysis, utcnow
+from app.models import AccountGame, Activity, AnalyzedMove, Game, GameAnalysis, utcnow
 from ml.coaching import evidence, llm, prompts
 from ml.coaching.models import CoachLesson, CoachMessage, CoachThread
 
@@ -100,7 +100,7 @@ def lessons(db):
     rows = db.execute(select(CoachLesson, CoachThread, CoachMessage).join(
         CoachThread, CoachLesson.thread_id == CoachThread.id).join(
         CoachMessage, CoachLesson.message_id == CoachMessage.id).order_by(CoachLesson.due_at)).all()
-    return [{"id": lesson.id, "analysis_id": thread.analysis_id, "ply": thread.ply,
+    return [{"id": lesson.id, "analysis_id": thread.analysis_id, "game_id": db.get(GameAnalysis, thread.analysis_id).game_id, "ply": thread.ply,
              "tags": lesson.tags, "content": message.content, "due_at": lesson.due_at,
              "repetitions": lesson.repetitions} for lesson, thread, message in rows]
 
@@ -126,7 +126,16 @@ def weaknesses(db):
         if run.game_id in seen:
             continue
         seen.add(run.game_id)
+        game = db.get(Game, run.game_id)
+        colours = set(db.scalars(select(AccountGame.colour).where(AccountGame.game_id == run.game_id)))
+        if not colours and game and game.owner_colour:
+            colours.add(game.owner_colour)
+        if len(colours) != 1:
+            continue
         for move in db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run.id)):
-            for tag in evidence.position_evidence(move)["tags"]:
+            if move.colour not in colours:
+                continue
+            tags = evidence.position_evidence(move)["tags"]
+            for tag in (t for t in tags if t != "forced"):
                 counts[tag] = counts.get(tag, 0) + 1
     return counts
