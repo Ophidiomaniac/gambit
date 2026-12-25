@@ -15,6 +15,7 @@ import { streamAnalysis } from "./engine";
 import { editFen, pgnFrom, unlockAudio, sound, moveSound } from "./study";
 import "./style.css";
 import "./coach.css";
+import "./study.css";
 
 const start:Position={fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",ply:0,san:null,uci:null};
 const empty="8/8/8/8/8/8/8/8 w - - 0 1";
@@ -257,7 +258,7 @@ function App(){
         </aside>
       </div>
       </div>
-      <div hidden={view!=="games"}><GameLibrary openGame={id=>{setReviewTarget(null);setReviewId(id);setView("review")}}/></div>
+      <div hidden={view!=="games"}><GameLibrary active={view==="games"} openGame={id=>{setReviewTarget(null);setReviewId(id);setView("review")}}/></div>
       <div hidden={view!=="activity"}><ActivityView active={view==="activity"}/></div>
       {view==="coach"&&<CoachView openReview={(id,analysisId,ply)=>{setReviewTarget({analysisId,ply});setReviewId(id);setView("review")}}/>}
       {view==="review"&&reviewId!==null&&<ReviewView gameId={reviewId} target={reviewTarget} back={()=>setView(reviewTarget?"coach":"games")}/>}

@@ -1,36 +1,58 @@
 import React, { useEffect, useRef, useState } from "react";
 import { post, type BoardInfo, type Game, type Position } from "./api";
 import { Board } from "./Board";
-import { CoachPanel } from "./CoachPanel";
 import { Icon } from "./Icon";
 import { libraryRequest } from "./libraryApi";
-import { evaluation, reviewRequest, type ReviewDetail, type ReviewRun } from "./reviewApi";
+import { evaluation, reviewRequest, type ReviewDetail, type ReviewRun, type StudyLine } from "./reviewApi";
+import { labels, quality, symbols } from "./classifications";
 import { moveRows, moveSound, sound, unlockAudio } from "./study";
+import { Walkthrough } from "./walkthrough";
 
 type Metadata={white:string;black:string;source:string;played_at:string;pgn:string;colour:string|null};
+type Branch={root:number;positions:Position[];index:number;id?:number;title:string};
+
 export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;target?:{analysisId:number;ply:number}|null}){
   const [meta,setMeta]=useState<Metadata|null>(null),[positions,setPositions]=useState<Position[]>([]);
-  const [runs,setRuns]=useState<ReviewRun[]>([]),[runId,setRunId]=useState<number|null>(null);
-  const [run,setRun]=useState<ReviewDetail|null>(null),[index,setIndex]=useState(0);
-  const [info,setInfo]=useState<BoardInfo|null>(null),[error,setError]=useState("");
-  const [mode,setMode]=useState("standard"),[flipped,setFlipped]=useState(false);
-  const [arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
-  const previous=useRef(""),muteRef=useRef(false);muteRef.current=muted;
-  const fen=positions[index]?.fen;
+  const [runId,setRunId]=useState<number|null>(null),[run,setRun]=useState<ReviewDetail|null>(null);
+  const [index,setIndex]=useState(0),[branch,setBranch]=useState<Branch|null>(null),[coachPly,setCoachPly]=useState(0);
+  const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null);
+  const [error,setError]=useState(""),[mode,setMode]=useState("standard"),[refresh,setRefresh]=useState(0);
+  const [flipped,setFlipped]=useState(false),[arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
+  const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[promote,setPromote]=useState<string[]>([]);
+  const returnIndex=useRef(0),requestId=useRef(0),previous=useRef(""),muteRef=useRef(false),polls=useRef(0);
+  muteRef.current=muted;
+  const current=branch?branch.positions[branch.index]:positions[index],fen=current?.fen;
+  const moves=run?.status==="complete"?run.moves:[];
+  const selectedMove=coachPly?moves[coachPly-1]:undefined;
+  const lesson=run?.coaching[String(coachPly)];
+  const steps=lesson?.steps??[];
+  const activeStep=steps[step];
   useEffect(()=>{
-    let live=true;setError("");setRun(null);setIndex(0);setPositions([]);setRunId(null);
+    polls.current=0;
+    if(lesson?.model!=="board-rules")return;
+    const timer=setInterval(()=>{
+      if(++polls.current>=40){clearInterval(timer);return}
+      setRefresh(v=>v+1);
+    },15000);
+    return ()=>clearInterval(timer);
+  },[runId,coachPly,lesson?.model]);
+  const currentMain=branch?undefined:index?moves[index-1]:undefined;
+  const badge=currentMain&&current?.uci?{square:current.uci.slice(2,4),label:currentMain.label}:null;
+
+  useEffect(()=>{
+    let live=true;setError("");setRun(null);setIndex(0);setBranch(null);setRunId(null);setPositions([]);
     async function load(){
       const m=await libraryRequest<Metadata>("games/"+gameId);
-      const game=await post<Game>("load",{pgn:m.pgn});
-      const versions=await reviewRequest<ReviewRun[]>("games/"+gameId);
+      const g=await post<Game>("load",{pgn:m.pgn});
+      const runs=await reviewRequest<ReviewRun[]>("games/"+gameId);
       if(!live)return;
-      previous.current=game.positions[0].fen;setMeta(m);setFlipped(m.colour==="black");setPositions(game.positions);
-      setRuns(versions);
-      const chosen=target&&versions.some(v=>v.id===target.analysisId)?target.analysisId:versions[0]?.id??null;
-      setRunId(chosen);if(target&&chosen===target.analysisId)setIndex(Math.min(target.ply,game.positions.length-1));
+      setMeta(m);setFlipped(m.colour==="black");setPositions(g.positions);
+      setRunId(runs[0]?.id??null);
+      const at=target?Math.min(target.ply,g.positions.length-1):0;
+      setIndex(at);setCoachPly(at);returnIndex.current=at;previous.current=g.positions[at].fen;
     }
     void load().catch(e=>{if(live)setError(e.message)});
-    return ()=>{live=false};
+    return ()=>{live=false;requestId.current++};
   },[gameId,target]);
   useEffect(()=>{
     if(runId===null)return;
@@ -39,110 +61,182 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       try{
         const r=await reviewRequest<ReviewDetail>(String(runId));
         if(!live)return;
-        setRun(r);setRuns(old=>old.map(v=>v.id===r.id?r:v));
+        setRun(r);
         if(["pending","running"].includes(r.status))timer=setTimeout(()=>void poll(),1000);
+        else if(r.error)setError(r.error);
       }catch(e){if(live)setError((e as Error).message)}
     }
-    setRun(null);void poll();
-    return ()=>{live=false;clearTimeout(timer)};
-  },[runId]);
+    void poll();return ()=>{live=false;clearTimeout(timer)};
+  },[runId,refresh]);
   useEffect(()=>{
     if(!fen)return;
-    const c=new AbortController();setInfo(null);
+    const c=new AbortController();setInfo(null);setSelected(null);setPromote([]);
     post<BoardInfo>("position",{fen},c.signal).then(data=>{
-      if(previous.current&&previous.current!==fen&&!muteRef.current)
-        sound(moveSound(previous.current,fen,data.check,data.checkmate));
-      previous.current=fen;setInfo({...data,legal:[]});
+      if(previous.current&&previous.current!==fen&&!muteRef.current)sound(moveSound(previous.current,fen,data.check,data.checkmate));
+      previous.current=fen;setInfo(data);
     }).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
     return ()=>c.abort();
   },[fen]);
-  function go(n:number){setIndex(Math.max(0,Math.min(positions.length-1,n)))}
+  function mainGo(n:number){
+    requestId.current++;setBusy(false);setBranch(null);
+    const at=Math.max(0,Math.min(positions.length-1,n));setIndex(at);setCoachPly(at);setStep(0);
+    returnIndex.current=at;setSelected(null);
+  }
+  function navigate(n:number){
+    if(branch){setBranch({...branch,index:Math.max(0,Math.min(branch.positions.length-1,n))});setSelected(null)}
+    else mainGo(n);
+  }
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       if(["INPUT","SELECT","TEXTAREA"].includes((e.target as HTMLElement).tagName))return;
-      if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopPropagation();go(index+(e.key==="ArrowLeft"?-1:1))}
+      if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+        e.preventDefault();e.stopPropagation();navigate((branch?branch.index:index)+(e.key==="ArrowLeft"?-1:1));
+      }
     };
     window.addEventListener("keydown",key,true);return ()=>window.removeEventListener("keydown",key,true);
-  },[index,positions]);
+  });
+  async function explore(uci:string){
+    if(!fen||busy||!runId||run?.status!=="complete")return;
+    const token=++requestId.current;setBusy(true);setError("");
+    try{
+      const data=await post<{positions:Position[]}>("line",{fen,moves:[uci]});
+      if(token!==requestId.current)return;
+      const root=branch?.root??index;
+      if(!branch)returnIndex.current=index;
+      const prefix=branch?branch.positions.slice(0,branch.index+1):[positions[index]];
+      setBranch({root,positions:[...prefix,data.positions[1]],index:prefix.length,title:branch?.title??"Exploration"});
+      setSelected(null);setPromote([]);
+    }catch(e){setError((e as Error).message)}finally{if(token===requestId.current)setBusy(false)}
+  }
+  function move(from:string,to:string){
+    const options=info?.legal.filter(m=>m.uci.slice(0,2)===from&&m.uci.slice(2,4)===to)??[];
+    if(options.length>1)setPromote(options.map(m=>m.uci));
+    else if(options.length)void explore(options[0].uci);
+  }
+  function select(sq:string){
+    if(selected&&info?.legal.some(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq)){move(selected,sq);return}
+    setSelected(info?.legal.some(m=>m.uci.slice(0,2)===sq)&&selected!==sq?sq:null);
+  }
+  async function openLine(line:StudyLine,whichStep?:number){
+    if(!positions[line.root_ply])return;
+    const token=++requestId.current;setBusy(true);setError("");
+    try{
+      const result=await post<{positions:Position[]}>("line",{fen:positions[line.root_ply].fen,moves:line.moves});
+      if(token!==requestId.current)return;
+      if(!branch)returnIndex.current=index;
+      setBranch({root:line.root_ply,positions:result.positions,index:Math.min(1,result.positions.length-1),id:line.id,title:line.title});
+      if(whichStep!==undefined)setStep(whichStep);
+    }catch(e){setError((e as Error).message)}finally{if(token===requestId.current)setBusy(false)}
+  }
+  function returnGame(){mainGo(returnIndex.current)}
+  async function saveLine(){
+    if(!branch||!runId)return;
+    setBusy(true);setError("");
+    try{
+      const uci=branch.positions.slice(1).map(p=>p.uci!).filter(Boolean);
+      const line=await reviewRequest<StudyLine>(runId+"/branches",{root_ply:branch.root,moves:uci,title:"My exploration"});
+      setRun(old=>old?{...old,branches:[...old.branches.filter(b=>b.id!==line.id),line]}:old);
+      setBranch(old=>old?{...old,id:line.id,title:line.title}:old);
+    }catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
   async function startReview(){
     setError("");
     try{
       const next=await reviewRequest<ReviewRun>("games/"+gameId,{mode});
-      setRuns(old=>[next,...old]);setRunId(next.id);
+      setRun(old=>old?{...old,...next}:null);setRunId(next.id);setRefresh(v=>v+1);
+      setBranch(null);setCoachPly(0);setStep(0);
     }catch(e){setError((e as Error).message)}
   }
-  const moves=run?.status==="complete"?run.moves:[];
-  const selected=index>0?moves[index-1]:undefined;
-  const next=moves[index];
-  const score=index>0?selected?.after_score:moves[0]?.before_score;
-  const counts:Record<string,number>={};
-  moves.forEach(m=>{counts[m.label]=(counts[m.label]??0)+1});
-  function jumpLabel(label:string){
-    const found=[...moves.slice(index),...moves.slice(0,index)].find(m=>m.label===label);
-    if(found)go(found.ply);
+  function goStep(n:number){
+    setStep(n);
+    const line=run?.branches.find(b=>b.id===steps[n]?.line_id);
+    if(line)void openLine(line,n);
   }
+  const counts:{white:Record<string,number>;black:Record<string,number>}={white:{},black:{}};
+  moves.forEach(m=>{counts[m.colour][m.label]=(counts[m.colour][m.label]??0)+1});
+  const root=branch?.root??index;
+  const nearby=(run?.branches??[]).filter(b=>b.root_ply===root||b.root_ply===Math.max(0,root-1));
+  const score=branch?null:index?moves[index-1]?.after_score:moves[0]?.before_score;
+  const working=run&&["pending","running"].includes(run.status);
   return <div className="review-view">
     <div className="heading"><div><div className="eyebrow">LIBRARY / GAME REVIEW</div>
-      <h1>{meta?meta.white+" vs "+meta.black:"Game review"}</h1>
-      <p>{meta?meta.source+" · "+meta.played_at.slice(0,10):"Loading game…"}</p></div>
+      <h1>{meta?meta.white+" vs "+meta.black:"Game review"}</h1><p>{meta?meta.source+" · "+meta.played_at.slice(0,10):"Loading game…"}</p></div>
       <button onClick={back}>Back to {target?"coach":"library"}</button></div>
     {error&&<div className="error" role="alert">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
     <div className="workspace">
       <section className="board-area">
-        <div className="row"><span className="pill">Saved game review</span><div className="actions">
+        <div className="row"><span className="pill">{branch?"Exploring line":"Actual game"}</span><div className="actions">
           <label className="switch"><input type="checkbox" checked={arrows} onChange={e=>setArrows(e.target.checked)}/>Show lines</label>
           <button className="icon-control" onClick={()=>setFlipped(!flipped)}><Icon name="flip"/> Flip</button>
           <button className="icon-control" aria-label={muted?"Enable sound":"Mute sound"} onClick={()=>{setMuted(!muted);unlockAudio()}}><Icon name={muted?"muted":"sound"}/></button>
         </div></div>
-        {fen&&<div className="board-with-eval"><div className="eval-column"><div className="eval-score">
-          {score?evaluation(score.cp,score.mate):"—"}</div>
+        {fen&&<div className="board-with-eval"><div className="eval-column"><div className="eval-score">{score?evaluation(score.cp,score.mate):"—"}</div>
           <div className={"vertical-eval "+(flipped?"flipped":"")}><div className="white-share" style={{height:(score?.white_probability??.5)*100+"%"}}/></div></div>
-          <Board fen={fen} info={info} flipped={flipped} selected={null} last={positions[index]?.uci??null}
-            onSelect={()=>{}} onMove={()=>{}} free={false} arrows={arrows?(next?.lines??[]).map(l=>l.uci[0]).filter(Boolean):[]}/>
+          <Board fen={fen} info={info} flipped={flipped} selected={selected} last={current?.uci??null} badge={badge}
+            onSelect={select} onMove={move} free={false} arrows={arrows&&!branch?(moves[index]?.lines??[]).map(l=>l.uci[0]).filter(Boolean):[]}/>
         </div>}
+        {promote.length>0&&<div className="actions">Promote {promote.map(m=><button key={m} onClick={()=>void explore(m)}>{m[4].toUpperCase()}</button>)}</div>}
         <div className="row bottom"><div className="actions nav">
-          <button disabled={!index} onClick={()=>go(0)}>|‹</button><button disabled={!index} onClick={()=>go(index-1)}>‹</button>
-          <button disabled={index>=positions.length-1} onClick={()=>go(index+1)}>›</button>
-          <button disabled={index>=positions.length-1} onClick={()=>go(positions.length-1)}>›|</button>
-        </div><span className="muted">Ply {index} / {Math.max(0,positions.length-1)}</span></div>
-        {!!moves.length&&<section className="card graph-card"><h2>Evaluation graph</h2>
-          <EvalGraph moves={moves} index={index} go={go}/></section>}
+          <button onClick={()=>navigate(0)}>|‹</button><button onClick={()=>navigate((branch?.index??index)-1)}>‹</button>
+          <button onClick={()=>navigate((branch?.index??index)+1)}>›</button>
+          <button onClick={()=>navigate(branch?branch.positions.length-1:positions.length-1)}>›|</button></div>
+          <span className="muted">{branch?"Line "+branch.index+" / "+(branch.positions.length-1):"Ply "+index+" / "+Math.max(0,positions.length-1)}</span></div>
+        {branch&&<div className="actions branch-actions"><button onClick={returnGame}>Return to game</button>
+          <button className="primary" disabled={busy||!!branch.id||branch.positions.length<2} onClick={()=>void saveLine()}>{branch.id?"Line saved":"Save line"}</button></div>}
+        {moves.length>0&&<section className="card graph-card"><h2>Evaluation graph</h2><EvalGraph moves={moves} index={index} go={mainGo}/></section>}
       </section>
       <aside className="panels">
-        <section className="card"><div className="row"><h2>Saved analysis</h2><span className="pill">Stockfish</span></div>
-          <div className="controls"><label>Analysis preset<select value={mode} onChange={e=>setMode(e.target.value)}>
-            <option value="quick">Quick</option><option value="standard">Standard</option><option value="deep">Deep</option></select></label>
-            <button className="primary" disabled={!!run&&["pending","running"].includes(run.status)} onClick={()=>void startReview()}>
-              {run&&["pending","running"].includes(run.status)?"Analysing…":"Analyse game"}</button></div>
-          {runs.length>0&&<label className="version-select">Saved version<select value={runId??""} onChange={e=>setRunId(Number(e.target.value))}>
-            {runs.map(r=><option key={r.id} value={r.id}>Version {r.version} · {r.mode} · {r.status}</option>)}</select></label>}
-          {run&&["pending","running"].includes(run.status)&&<p className="empty">Analysed {run.completed} / {run.total} plies</p>}
-          {run?.error&&<p className="error">{run.error}</p>}
-          {!runs.length&&<p className="empty">Analyse this saved game to generate move labels and a graph.</p>}
-          {run?.engine&&<p className="hint">{run.engine} · {run.mode}</p>}
-        </section>
-        <section className="card"><h2>Move history</h2>
+        {selectedMove&&lesson&&<section className="card coach-panel">
+          <div className="row"><h2>Coach · {selectedMove.move_number}. {selectedMove.san}</h2>
+            <Walkthrough title="Coaching walkthrough" steps={["Read what happened in the played line.","Step through the engine alternative and compare the positions.","Save any variation you explore to revisit it later."]}/></div>
+          <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
+          <p className="hint">Step {step+1} of {steps.length} · {lesson.model==="board-rules"?"Engine evidence":"Local coach"}</p>
+          <h3>{activeStep?.title}</h3><p className="lesson-content">{activeStep?.body}</p>
+          <div className="actions"><button disabled={!activeStep?.line_id} onClick={()=>{
+            const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
+          }}>Show line on board</button>
+          <button disabled={step===0} onClick={()=>goStep(step-1)}>Previous step</button>
+          <button className="primary" disabled={step>=steps.length-1} onClick={()=>goStep(step+1)}>Next step</button></div>
+        </section>}
+        {selectedMove&&!lesson&&<section className="card"><div className="row"><h2>Move {selectedMove.move_number}. {selectedMove.san}</h2>
+          <span className={quality(selectedMove.label)}>{symbols[selectedMove.label]} {selectedMove.label}</span></div>
+          <p className="hint">{selectedMove.label==="Excellent"||selectedMove.label==="Best"||selectedMove.label==="Brilliant"||selectedMove.label==="Great"?"A strong move.":"No coaching lesson for this move."}</p>
+          {selectedMove.lines[0]&&<p className="hint">Engine line: {selectedMove.lines[0].san.slice(0,6).join(" ")}</p>}</section>}
+        <section className="card"><div className="row"><h2>Move history</h2>
+          {branch&&<button onClick={returnGame}>Return to game</button>}</div>
           <div className="move-table review-table"><div className="table-head"><span>Move</span><span>White</span><span>Black</span></div>
-            {moveRows(positions).map(row=><div className="table-row" key={row.number}>
-              <span className="move-number">{row.number}.</span>
+            {moveRows(positions).map(row=><div className="table-row" key={row.number}><span className="move-number">{row.number}.</span>
               {(["white","black"] as const).map(c=>{
                 const ply=row[c],m=ply?moves[ply-1]:undefined;
-                return ply?<button key={c} className={index===ply?"active":""} onClick={()=>go(ply)}>
-                  {positions[ply].san} {m&&<small className={"quality q-"+m.label.toLowerCase()}>{m.label}</small>}</button>:<span key={c} className="blank">—</span>;
-              })}
-            </div>)}
+                return ply?<button key={c} className={!branch&&index===ply?"active":""} onClick={()=>mainGo(ply)}>
+                  {positions[ply]?.san} {m&&<small className={quality(m.label)} title={m.label}>{symbols[m.label]} {m.label}</small>}</button>:<span key={c} className="blank">—</span>;
+              })}</div>)}
           </div>
         </section>
-        {selected&&<section className="card"><div className="row"><h2>{selected.move_number}. {selected.san}</h2>
-          <span className={"quality q-"+selected.label.toLowerCase()}>{selected.label}</span></div>
-          <p className="hint">Centipawn loss: {selected.cp_loss}{selected.forced?" · Only legal move":""}</p>
-          {selected.lines[0]&&<><p>Best continuation from the previous position</p>
-            <code>{selected.lines[0].san.slice(0,8).join(" ")}</code></>}
+        {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>
+          <Walkthrough title="Move classifications" steps={["Counts are split by White and Black.","Select a count to jump to the next move of that type.","Colours and badges match the board."]}/></div>
+          <div className="classification-grid"><strong>Class</strong><strong>White</strong><strong>Black</strong>
+            {labels.map(label=><React.Fragment key={label}><span className={quality(label)}>{symbols[label]} {label}</span>
+              {(["white","black"] as const).map(c=><button key={c} disabled={!counts[c][label]} onClick={()=>{
+                const found=[...moves.slice(index),...moves.slice(0,index)].find(m=>m.colour===c&&m.label===label);
+                if(found)mainGo(found.ply);
+              }}>{counts[c][label]??0}</button>)}</React.Fragment>)}
+          </div>
         </section>}
-        {selected&&run&&<CoachPanel key={run.id+":"+selected.ply} analysisId={run.id} ply={selected.ply}/>}
-        {!!Object.keys(counts).length&&<section className="card"><h2>Move classifications</h2>
-          <div className="classification-list">{Object.entries(counts).map(([label,n])=>
-            <button key={label} onClick={()=>jumpLabel(label)}>{label} · {n}</button>)}</div></section>}
+        <section className="card"><div className="row"><h2>Saved branches</h2>
+          <Walkthrough title="Exploring branches" steps={["Move a piece on the board to explore a legal variation.","Save line keeps the entire variation. Unsaved exploration is discarded when you return.","Open any saved branch to replay it. The main move history remains the actual game."]}/></div>
+          <p className="hint">Lines near the current game move</p>
+          {nearby.length?nearby.map(b=><button className="branch-link" key={b.id} onClick={()=>void openLine(b)}>{b.title} · {b.kind==="user"?"Saved":"Coach"}</button>):<p className="empty">No saved lines at this move.</p>}
+          {!!run?.branches.length&&<details><summary>All saved branches ({run.branches.length})</summary>
+            {run.branches.map(b=><button className="branch-link" key={b.id} onClick={()=>void openLine(b)}>Ply {b.root_ply} · {b.title}</button>)}</details>}
+        </section>
+        <section className="card"><div className="row"><h2>{moves.length?"Reanalyse game":"Analyse game"}</h2><span className="pill">Stockfish</span></div>
+          <p className="hint">One analysis is saved per game. Reanalysis replaces engine results and coach lines, keeping your saved explorations.</p>
+          <div className="controls"><label>Preset<select value={mode} onChange={e=>setMode(e.target.value)}>
+            <option value="quick">Quick</option><option value="standard">Standard</option><option value="deep">Deep</option></select></label>
+            <button className="primary" disabled={!!working} onClick={()=>void startReview()}>{working?"Analysing…":moves.length?"Reanalyse":"Analyse game"}</button></div>
+          {working&&<p className="hint">{run?.completed??0} / {run?.total??0} plies</p>}
+        </section>
       </aside>
     </div>
   </div>
@@ -150,21 +244,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
 
 function EvalGraph({moves,index,go}:{moves:ReviewDetail["moves"];index:number;go:(n:number)=>void}){
   const values=[moves[0].before_score,...moves.map(m=>m.after_score)];
-  const y=(n:number)=>60-52*Math.tanh(n/300);
-  const x=(i:number)=>i*600/Math.max(1,values.length-1);
-  const points=values.map((s,i)=>[x(i),y(s.numeric)]);
-  const line=points.map(p=>p.join(",")).join(" ");
-  return <div className="eval-graph">
-    <svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-label="White-perspective evaluation graph"
-      onClick={e=>{const r=e.currentTarget.getBoundingClientRect();go(Math.round((e.clientX-r.left)/r.width*moves.length))}}>
-      <rect width="600" height="120" fill="#263236"/>
-      <polygon points={"0,120 "+line+" 600,120"} fill="#39484b"/>
-      <polygon points={"0,60 "+line+" 600,60"} fill="#cddcc8" opacity=".75"/>
-      <line x1="0" x2="600" y1="60" y2="60" stroke="#718680" strokeDasharray="4 4"/>
-      <polyline points={line} fill="none" stroke="#72d7ae" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
-      <line x1={x(index)} x2={x(index)} y1="0" y2="120" stroke="#f3ca69" strokeWidth="2"/>
-    </svg>
-    <input aria-label="Navigate evaluation graph" type="range" min="0" max={moves.length} value={index}
-      onChange={e=>go(Number(e.target.value))}/>
-  </div>
+  const x=(i:number)=>i*600/Math.max(1,values.length-1),y=(n:number)=>60-52*Math.tanh(n/300);
+  const points=values.map((s,i)=>x(i)+","+y(s.numeric)).join(" ");
+  return <div className="eval-graph"><svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-label="Evaluation graph"
+    onClick={e=>{const r=e.currentTarget.getBoundingClientRect();go(Math.round((e.clientX-r.left)/r.width*moves.length))}}>
+    <rect width="600" height="120" fill="#263236"/><polygon points={"0,120 "+points+" 600,120"} fill="#39484b"/>
+    <polygon points={"0,60 "+points+" 600,60"} fill="#cddcc8" opacity=".75"/>
+    <polyline points={points} fill="none" stroke="#72d7ae" strokeWidth="2"/>
+    <line x1={x(index)} x2={x(index)} y1="0" y2="120" stroke="#f3ca69" strokeWidth="2"/></svg>
+    <input aria-label="Navigate evaluation graph" type="range" min="0" max={moves.length} value={index} onChange={e=>go(Number(e.target.value))}/></div>
 }

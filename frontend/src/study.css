@@ -1,0 +1,33 @@
+.q-brilliant{background:#21c7d2;color:#09282b}
+.q-great{background:#3984ed;color:#fff}
+.q-best{background:#176141;color:#e5ffec}
+.q-excellent{background:#39965c;color:#fff}
+.q-good{background:#a4d879;color:#19351c}
+.q-book{background:#916340;color:#fff0df}
+.q-inaccuracy{background:#d6aa40;color:#29200b}
+.q-mistake,.q-miss{background:#df823b;color:#281608}
+.q-blunder{background:#d74343;color:#fff}
+.board-badge{position:absolute;top:0;right:0;z-index:5;border-radius:50%;width:36%;height:36%;
+ display:grid;place-items:center;font-size:clamp(8px,1.35vw,20px);font-weight:900;line-height:1;pointer-events:none;
+ box-shadow:0 1px 3px #0006}
+.classification-grid{display:grid;grid-template-columns:minmax(100px,1fr) 65px 65px;gap:6px;align-items:center;margin-top:12px}
+.classification-grid>span{justify-self:start;padding:5px 8px;border-radius:5px;font-size:13px}
+.classification-grid>strong{text-align:center;font-size:12px;color:#adbdc2}
+.classification-grid button{padding:5px}.classification-grid button:disabled{opacity:.55}
+.step-progress{height:7px;background:#344149;border-radius:8px;overflow:hidden;margin:12px 0}
+.step-progress>div{height:100%;background:#66d6ae;transition:width .2s}
+.branch-actions{margin:10px 0}.branch-link{display:block;margin:6px 0;text-align:left;font-size:13px}
+.walkthrough{position:relative;display:inline-block}
+.walkthrough-trigger{font-size:11px;padding:5px 8px}
+.walkthrough-pop{position:absolute;right:0;top:100%;width:240px;z-index:20;display:grid;gap:10px;
+ background:#263438;border:1px solid #496066;box-shadow:0 8px 24px #0007;border-radius:9px;padding:12px;font-size:13px}
+.walkthrough-pop button{font-size:12px;padding:5px 8px}
+.rating-chart{width:100%;height:140px;background:#202c30;border-radius:8px;margin-top:10px}
+.rating-card,.coach-practice{margin-bottom:15px}.rating-tabs{margin-top:10px}
+.practice-feedback{background:#263b34;padding:12px;border-radius:8px;margin:12px 0}
+.coach-panel h3{margin:12px 0 6px}.lesson-content{white-space:pre-wrap;line-height:1.55;overflow-wrap:anywhere}
+
+.study-reports{margin:15px 0}.study-reports h3{margin:14px 0 6px}
+.report-row{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px;text-transform:capitalize}
+.report-track{flex:1;height:7px;background:#344149;border-radius:6px;overflow:hidden}
+.report-track i{display:block;height:100%;background:#de8340}
