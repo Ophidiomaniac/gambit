@@ -1,0 +1,158 @@
+"""Guided endgame courses using locally verified Stockfish continuations."""
+from functools import lru_cache
+import os
+import threading
+import chess
+import chess.engine
+from sqlalchemy import select
+
+from app.models import Activity
+from ml.coaching.exploration import move_description
+from ml.coaching.service import CoachError
+
+# Each position is an authored study start. The engine checks the continuation at play time.
+COURSES = (
+    ("queen-mate", "King and queen mate", "Coordinate the queen and king to restrict the enemy king without stalemate.",
+     ("8/8/8/4k3/8/4K3/6Q1/8 w - - 0 1", "8/8/3k4/8/3K4/8/1Q6/8 w - - 0 1", "8/8/8/3k4/8/3K4/7Q/8 w - - 0 1")),
+    ("rook-mate", "King and rook mate", "Cut off the king with the rook and bring your king closer before shrinking the box.",
+     ("8/8/4k3/8/4K3/8/1R6/8 w - - 0 1", "8/3k4/8/3K4/8/8/6R1/8 w - - 0 1", "7k/8/5K2/8/8/8/1R6/8 w - - 0 1")),
+    ("opposition", "King opposition", "Use the kings and pawn tempi to gain access to key squares.",
+     ("8/4k3/8/4K3/4P3/8/8/8 w - - 0 1", "8/3k4/8/3K4/3P4/8/8/8 b - - 0 1", "8/2k5/8/2K5/2P5/8/8/8 w - - 0 1")),
+    ("pawn-race", "Pawn endings and races", "Count tempi, identify passed pawns and check whether the king can catch them.",
+     ("8/5k2/8/2P5/5K2/8/6p1/8 w - - 0 1", "8/6k1/8/1P6/6K1/8/5p2/8 w - - 0 1", "8/8/4k3/1P6/5K2/6p1/8/8 w - - 0 1")),
+    ("rook-activity", "Active rook endings", "Activate the rook, attack pawns from the side or rear and keep the king active.",
+     ("8/5pk1/6p1/8/3R4/6P1/5PK1/7r w - - 0 1", "8/5pk1/6p1/8/2R5/5P2/6K1/2r5 w - - 0 1", "8/5pk1/6p1/8/4R3/5P2/6K1/r7 w - - 0 1")),
+    ("minor-ending", "Minor-piece endings", "Improve the minor piece and king, and watch pawn weaknesses and passed pawns.",
+     ("8/5pk1/6p1/8/2B5/5P2/6K1/4n3 w - - 0 1", "8/5pk1/6p1/8/3N4/5P2/6K1/4b3 w - - 0 1", "8/4pk2/6p1/8/3B4/5P2/6K1/2b5 w - - 0 1")),
+)
+BY_ID = {c[0]: c for c in COURSES}
+STAGES = ("Introduction", "Guided practice", "Practice", "Challenges", "Mastery")
+_lock = threading.Lock()
+
+
+@lru_cache(maxsize=512)
+def analysis(fen):
+    try:
+        with chess.engine.SimpleEngine.popen_uci(os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=15) as sf:
+            sf.configure({"Threads": 1, "Hash": 32})
+            infos = sf.analyse(chess.Board(fen), chess.engine.Limit(depth=15), multipv=3)
+        return [(i["pv"][0].uci(), i["score"].white().score(mate_score=10000)) for i in infos if i.get("pv")]
+    except (OSError, TimeoutError, chess.engine.EngineError, KeyError) as exc:
+        raise CoachError(503, "Stockfish is unavailable for endgame practice") from exc
+
+
+@lru_cache(maxsize=512)
+def reply(fen, uci):
+    try:
+        with chess.engine.SimpleEngine.popen_uci(os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=15) as sf:
+            sf.configure({"Threads": 1, "Hash": 32})
+            info = sf.analyse(chess.Board(fen), chess.engine.Limit(depth=15), root_moves=[chess.Move.from_uci(uci)])
+        pv = info.get("pv", [])
+        return (info["score"].white().score(mate_score=10000), pv[1].uci() if len(pv) > 1 else None)
+    except (OSError, TimeoutError, chess.engine.EngineError, KeyError) as exc:
+        raise CoachError(503, "Stockfish could not check this move") from exc
+
+
+def state_for(course, stage):
+    return {"unit": 0, "path": [], "done": False, "attempts": 0, "correct": 0}
+
+
+def positions(course, stage):
+    return [] if stage == 0 else list(course[3][:1] if stage in (1, 2) else course[3][1:2] if stage == 3 else course[3][2:])
+
+
+def board_for(course, stage, state):
+    fens = positions(course, stage)
+    board = chess.Board(fens[min(state["unit"], len(fens)-1)] if fens else course[3][0])
+    last = None
+    for uci in state["path"]:
+        board.push_uci(uci)
+        last = uci
+    return board, last
+
+
+def view(course, stage, state, data, feedback=""):
+    board, last = board_for(course, stage, state)
+    expected = None
+    if stage in (1, 2) and not state["done"] and not board.is_game_over():
+        opts = analysis(board.fen())
+        if opts: expected = board.san(chess.Move.from_uci(opts[0][0]))
+    return {"stage": stage, "stages": list(STAGES), "completed": [int(k) for k,v in data["stages"].items() if v["done"]],
+            "fen": board.fen(), "last_uci": last, "done": state["done"], "unit": state["unit"],
+            "unit_count": len(positions(course, stage)), "attempts": state["attempts"], "correct": state["correct"],
+            "coach": feedback or state.get("feedback") or course[2], "plan": course[2], "hint": expected}
+
+
+def session(db, course_id, action, stage=None, uci=None):
+    course = BY_ID.get(course_id)
+    if not course: raise CoachError(404, "Endgame course not found")
+    with _lock:
+        key = "endgame-course:" + course_id
+        row = db.scalar(select(Activity).where(Activity.event_key == key).with_for_update())
+        if not row:
+            row = Activity(event_key=key, kind="endgame_progress", count=1, details={"stage": 0, "stages": {}})
+            db.add(row)
+            db.flush()
+        data = {"stage": row.details["stage"], "stages": dict(row.details["stages"])}
+        at = data["stage"] if stage is None else stage
+        if not 0 <= at < len(STAGES): raise CoachError(422, "Invalid stage")
+        state = dict(data["stages"].get(str(at), state_for(course, at)))
+        feedback = ""
+        if action == "reset":
+            state = state_for(course, at)
+        elif action == "next":
+            if at == 0: state["done"] = True
+            if not state["done"]: raise CoachError(422, "Complete this stage first")
+            data["stages"][str(at)] = state
+            at = min(at+1, len(STAGES)-1)
+            state = dict(data["stages"].get(str(at), state_for(course, at)))
+        elif action == "move":
+            if at == 0 or state["done"] or not uci: raise CoachError(422, "No move is expected")
+            board, _ = board_for(course, at, state)
+            try: move = chess.Move.from_uci(uci)
+            except ValueError as exc: raise CoachError(422, "Invalid move") from exc
+            if move not in board.legal_moves: raise CoachError(422, "Choose a legal move")
+            opts = analysis(board.fen())
+            if not opts: raise CoachError(422, "Position is complete")
+            best, best_score = opts[0]
+            score, opponent = reply(board.fen(), uci)
+            sign = 1 if board.turn else -1
+            # Scores are White-relative from Stockfish.
+            correct = uci == best or score is not None and best_score is not None and (best_score-score)*sign <= 45
+            state["attempts"] += 1
+            if not correct:
+                feedback = move_description(board, move) + " Try another move. " + (course[2] if at < 3 else "Look for a more effective continuation.")
+            else:
+                state["correct"] += 1
+                feedback = move_description(board, move) + " " + course[2]
+                path = state["path"] + [uci]
+                board.push(move)
+                if opponent and not board.is_game_over() and chess.Move.from_uci(opponent) in board.legal_moves:
+                    path.append(opponent)
+                    board.push_uci(opponent)
+                state["path"] = path
+                if len(path) >= (3 if at in (3, 4) else 5) or board.is_game_over():
+                    state["unit"] += 1
+                    if state["unit"] >= len(positions(course, at)):
+                        state["unit"] = len(positions(course, at))-1
+                        state["done"] = True
+                        if at == 3:
+                            complete_event(db, course_id, "challenge")
+                    else:
+                        state["path"] = []
+            state["feedback"] = feedback
+        elif action != "open":
+            raise CoachError(422, "Unknown action")
+        data["stages"][str(at)] = state
+        data["stage"] = at
+        if all(data["stages"].get(str(i), {}).get("done") for i in range(len(STAGES))):
+            complete_event(db, course_id, "lesson")
+        row.details = data
+        db.commit()
+        return view(course, at, state, data, feedback)
+
+
+def complete_event(db, course_id, mode):
+    key = f"endgame:{course_id}:{mode}"
+    if not db.scalar(select(Activity.id).where(Activity.event_key == key)):
+        db.add(Activity(event_key=key, kind=f"endgame_{mode}_completed", count=1, details={"course": course_id}))
