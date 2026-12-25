@@ -80,7 +80,7 @@ class Activity(Base):
 
 class GameAnalysis(Base):
     __tablename__ = "game_analyses"
-    __table_args__ = (UniqueConstraint("game_id", "version"),)
+    __table_args__ = (UniqueConstraint("game_id"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id"), index=True)
     version: Mapped[int] = mapped_column(Integer)
@@ -108,6 +108,7 @@ class AnalyzedMove(Base):
     before_score: Mapped[dict] = mapped_column(JSON)
     after_score: Mapped[dict] = mapped_column(JSON)
     lines: Mapped[list] = mapped_column(JSON)
+    after_lines: Mapped[list | None] = mapped_column(JSON, nullable=True)
     label: Mapped[str] = mapped_column(String(16))
     cp_loss: Mapped[int] = mapped_column(Integer)
     forced: Mapped[bool] = mapped_column(Boolean)
