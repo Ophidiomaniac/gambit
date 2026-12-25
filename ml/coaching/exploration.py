@@ -103,10 +103,12 @@ def comment_inputs(data, learner_colour=None):
             "and Y must be played. They share the same side and starting position. Say 'Stockfish prefers X compared to Y.' "
             "A response after the played move is by the other colour. Introduce it separately, such as 'Black can reply with X.' "
             "Never compare a reply or a later move in a continuation with the played move. "
-            "Give the learner one thing to look for on their next move. Avoid restating notation, piece travel, or engine rankings "
-            "as the whole explanation. "
+            "End when the reason is clear. Add a final sentence only if it gives a concrete consequence backed by the position, "
+            "such as what a specific reply threatens, which square becomes available, or what the alternative protects. "
+            "Avoid generic warnings such as 'watch out for how the opponent moves their piece' and skip routine closing tips. "
+            "Avoid restating notation, piece travel, or engine rankings as the whole explanation. "
             "Use only supplied facts and legal lines. Qualify uncertain ideas and avoid invented tactics, forced claims, "
-            "centipawns, and numerical evaluations. Keep the answer to two or three short sentences."
+            "centipawns, and numerical evaluations. Use up to three short sentences."
         )},
         {"role": "user", "content": json.dumps(facts)},
     ]
