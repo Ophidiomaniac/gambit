@@ -37,7 +37,7 @@ def continuation(fen, first, elo):
 
 
 def narrate(board, played, generated, branches):
-    evidence = [{"step": i, "perspective": step["title"], "facts": step["body"],
+    line_evidence = [{"step": i, "perspective": step["title"], "facts": step["body"],
                  "line": evidence.variation(
                      board.fen(), branch["moves"])["san"]}
                 for i, (step, branch) in enumerate(zip(generated, branches))]
@@ -45,7 +45,7 @@ def narrate(board, played, generated, branches):
                  "Use concrete ideas supported by the moves. These are Maia predictions, not actual grandmaster games "
                  "or forced moves. Do not mention centipawns or numerical evaluations. "
                  "Return only a JSON object mapping each step number to its explanation."},
-                {"role": "user", "content": json.dumps({"played": played, "lines": evidence})}]
+                {"role": "user", "content": json.dumps({"played": played, "lines": line_evidence})}]
     try:
         text, _ = llm.complete(messages, max_tokens=768, reasoning_budget=128, timeout=45)
         data = json.loads(text[text.index("{"):text.rindex("}") + 1])
@@ -71,13 +71,13 @@ def ensure(db, analysis_id, ply):
     board = chess.Board(move.fen_before)
     generated = []
     branches = []
-    for rating, count, title in ((2600, 3, "High-rated Maia"), (elo, 1, "Your rating · Maia")):
+    for rating, count, title in ((2600, 3, "This is what pros would do"), (elo, 1, "This sequence would also work for your ELO")):
         options = maia.predict(board.fen(), rating, rating, count=count)["moves"]
         for i, option in enumerate(options, 1):
             line = continuation(board.fen(), option["uci"], rating)
             if not line:
                 continue
-            name = f"{title} {rating}" + (f" · line {i}" if count > 1 else "")
+            name = f"{title} · Maia {rating}" + (f" · line {i}" if count > 1 else "")
             row = study.add_line(db, analysis_id, ply - 1, line, "coach_human", name)
             branches.append(study.line_data(row))
             body = move_description(board, chess.Move.from_uci(option["uci"]))

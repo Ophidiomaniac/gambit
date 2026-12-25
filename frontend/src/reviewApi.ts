@@ -13,7 +13,7 @@ export async function reviewRequest<T>(path:string,body?:unknown):Promise<T>{
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)
   });
   if(response.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
-  const data=await response.json();
+  const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Review request failed");
   return data as T;
 }

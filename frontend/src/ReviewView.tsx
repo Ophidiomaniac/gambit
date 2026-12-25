@@ -268,7 +268,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             ? <section className="card coach-panel">
               <div className="row"><h2><TeacherIcon/> Coach · {selectedMove.move_number}. {selectedMove.san}</h2></div>
               <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
-              <p className="hint">Step {step+1} of {steps.length} · {lesson.model==="board-rules"?"Board evidence":"Local coach"}</p>
+              <p className="hint">{steps.some(s=>s.human_rating!==undefined)?`Step ${step+1} of ${steps.length}`:`Step ${step+1} · Engine guidance`} · {lesson.model==="board-rules"?"Board evidence":"Local coach"}</p>
               <h3>{step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title}</h3>
               <p className="lesson-content">{activeStep?.body}</p>
               <div className="actions"><button disabled={!activeStep?.line_id} onClick={()=>{
@@ -276,7 +276,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
               }}>Show line on board</button>
               <button disabled={step===0} onClick={()=>void goStep(step-1)}>Previous step</button>
               <button className="primary" disabled={humanLoading||(step>=steps.length-1&&steps.some(s=>s.human_rating!==undefined))}
-                onClick={()=>void goStep(step+1)}>{humanLoading?"Loading Maia…":"Next step"}</button></div>
+                onClick={()=>void goStep(step+1)}>{humanLoading?"Loading Maia…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore Maia steps":"Next step"}</button></div>
               {humanError&&<p className="hint">{humanError}</p>}
             </section>
             : selectedMove&&<section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">No corrective lesson for this move.</p></section>}
