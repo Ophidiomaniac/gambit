@@ -36,6 +36,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const current=branch?branch.positions[branch.index]:positions[index],fen=current?.fen;
   const moves=run?.status==="complete"?run.moves:[];
   const selectedMove=coachPly?moves[coachPly-1]:undefined;
+  const continuationMove=selectedMove??(index===0?moves[0]:undefined);
   const lesson=run?.coaching[String(coachPly)];
   const steps=lesson?.steps??[];
   const activeStep=steps[step];
@@ -215,7 +216,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         const result=await post<{positions:Position[]}>("line",{fen:prefix[prefix.length-1].fen,moves:line.uci.slice(0,upto)});
         setBranch({root:branch.root,positions:[...prefix,...result.positions.slice(1)],index:prefix.length-1+upto,title:"Exploration"});
       }catch(e){setError((e as Error).message)}
-    }else if(selectedMove)void openLine({id:0,root_ply:selectedMove.ply-1,kind:"engine",title:"Engine continuation",moves:line.uci},undefined,upto);
+    }else if(continuationMove)void openLine({id:0,root_ply:continuationMove.ply-1,kind:"engine",title:"Engine continuation",moves:line.uci},undefined,upto);
   }
   const counts:{white:Record<string,number>;black:Record<string,number>}={white:{},black:{}};
   moves.forEach(m=>{counts[m.colour][m.label]=(counts[m.colour][m.label]??0)+1});
@@ -246,7 +247,14 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             onClick={()=>void goStep(step+1)}>{humanLoading?"Loading…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore further":"Next"}</button></div>
           {humanError&&<p className="hint">{humanError.includes("Maia")?"Predictions are unavailable right now.":humanError}</p>}
         </section>
-      : selectedMove&&<section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">No corrective lesson for this move.</p></section>;
+      : <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
+          <p className="hint">{selectedMove?"No corrective lesson for this move.":
+            working?"Coaching will be available after analysis.":
+            moves.length?"Select a game move for coaching, or play a move to explore from here.":"Analyse the game to see move-by-move coaching."}</p>
+        </section>;
+  const continuationLines=branch
+    ? branch.index>0?annotation?.lines??[]:moves[branch.root]?.lines??[]
+    : continuationMove?.lines??[];
   return <div className="review-view">
     <div className="heading"><div><div className="eyebrow">LIBRARY / GAME REVIEW</div>
       <h1>{meta?meta.white+" vs "+meta.black:"Game review"}</h1><p>{meta?meta.source+" · "+meta.played_at.slice(0,10):"Loading game…"}</p></div>
@@ -289,10 +297,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           </div>
         </section>
 
-        {branch&&branch.index>0
-          ? <ContinuationLines lines={annotation?.lines??[]} fen={fen!} onPlay={(l,n)=>void playContinuation(l,n)}/>
-          : branch?<ContinuationLines lines={moves[branch.root]?.lines??[]} fen={fen!} onPlay={(l,n)=>void playContinuation(l,n)}/>
-          : selectedMove&&<ContinuationLines lines={selectedMove.lines} fen={selectedMove.fen_before} onPlay={(l,n)=>void playContinuation(l,n)}/> }
+        <ContinuationLines lines={continuationLines} fen={branch?fen:continuationMove?.fen_before??fen}
+          onPlay={(line,upto)=>void playContinuation(line,upto)}/>
         {!mobileLayout&&coachPanel}
         {selectedMove&&selectedMove.traits?.length>0&&<section className="card"><h2>Move themes</h2>
           <p className="hint">Board features of {selectedMove.san}.</p><div className="theme-pills">{selectedMove.traits.map(t=><span className="pill" key={t}>{t}</span>)}</div></section>}
