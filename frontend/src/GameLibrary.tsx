@@ -143,7 +143,7 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
             <td>{gameAction(game)}</td>
           </tr>)}
         </tbody></table></div>}
-        {!!entries.length&&<ul className="mobile-game-list">
+        {!!entries.length&&<ul className="mobile-game-list" role="list">
           {entries.map(({game,key,opponent,rating,date,sourceName})=><li className="mobile-game-card" key={key}>
             <div className="mobile-game-heading">
               <div className="mobile-game-opponent">
@@ -152,7 +152,7 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
               </div>
               <span className={"result "+game.outcome}>{resultNames[game.outcome]??"—"}</span>
             </div>
-            {game.opening&&<p className="mobile-game-opening">{game.opening}</p>}
+            {game.opening&&<p className="mobile-game-opening" title={game.opening}>{game.opening}</p>}
             <div className="mobile-game-footer">
               <div className="mobile-game-meta"><span>{sourceName} · {game.colour}</span><time dateTime={date}>{date}</time></div>
               {gameAction(game)}

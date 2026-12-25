@@ -28,7 +28,8 @@
 
   .mobile-game-list {
     display: grid;
-    gap: 9px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -36,7 +37,7 @@
 
   .mobile-game-card {
     min-width: 0;
-    padding: 11px 12px;
+    padding: 10px;
     border: 1px solid #35464a;
     border-radius: 10px;
     background: #1a2529;
@@ -47,22 +48,28 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
   }
 
   .mobile-game-opponent {
     display: flex;
-    flex-wrap: wrap;
     align-items: baseline;
-    gap: 3px 7px;
+    gap: 6px;
     min-width: 0;
     font-size: 15px;
   }
 
   .mobile-game-opponent strong,
-  .mobile-game-opening { overflow-wrap: anywhere; }
+  .mobile-game-opening {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   .mobile-game-rating {
+    flex: none;
+    white-space: nowrap;
     color: #a5bdb5;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -76,7 +83,7 @@
   }
 
   .mobile-game-footer {
-    margin-top: 7px;
+    margin-top: 5px;
   }
 
   .mobile-game-meta {
@@ -89,8 +96,17 @@
   }
 
   .mobile-game-card .library-game-action {
+    min-width: 6.5rem;
+    font-size: 13px;
+    white-space: nowrap;
     color: #b5ead6;
     border-color: #47675d;
     background: #223831;
+  }
+
+  .mobile-game-card .result {
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
   }
 }
