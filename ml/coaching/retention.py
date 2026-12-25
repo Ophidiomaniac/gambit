@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 
 from app.models import AccountGame, Activity, AnalyzedMove, Game, GameAnalysis
 from app.study_models import CoachPosition, StudyLine
+from ml.coaching import training
 from ml.coaching.learner import owner_colour, ERRORS
 from ml.coaching.tactics import phase
 
@@ -36,20 +37,20 @@ def archive(db, run):
         return
     result = game_result(db, game)
     phases, labels = {}, {"white": Counter(), "black": Counter()}
-    solved = set()
-    for event in db.scalars(select(Activity).where(Activity.kind.in_(["game_puzzle_solved", "coach_practice"]))):
-        if event.details.get("analysis_id") == run.id and (event.kind == "game_puzzle_solved" or event.details.get("correct")):
-            solved.add(event.details.get("ply"))
+    solved = training.solved_positions(db.scalars(select(Activity).where(Activity.kind.in_(training.PRACTICE_EVENT_KINDS))))
+    solved_count = 0
     for move in db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run.id)):
         labels[move.colour][move.label] += 1
         if move.colour == result["colour"]:
+            if (run.id, move.ply) in solved and training.eligible(move):
+                solved_count += 1
             bucket = phases.setdefault(phase(chess.Board(move.fen_before)), {"moves": 0, "errors": 0})
             bucket["moves"] += 1
             bucket["errors"] += int(not move.forced and move.label.lower() in ERRORS)
     if not archived(db, game.source_key):
         db.add(Activity(event_key=archive_key(game.source_key), kind="archived_game", count=1,
                         details={**result, "source_key": game.source_key, "phases": phases,
-                                 "labels": labels, "solved_puzzles": len(solved)}))
+                                 "labels": labels, "solved_puzzles": solved_count}))
     db.execute(delete(CoachPosition).where(CoachPosition.analysis_id == run.id))
     db.execute(delete(StudyLine).where(StudyLine.analysis_id == run.id))
     db.execute(delete(AnalyzedMove).where(AnalyzedMove.analysis_id == run.id))

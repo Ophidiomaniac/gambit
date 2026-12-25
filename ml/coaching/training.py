@@ -10,10 +10,9 @@ from sqlalchemy import select
 from app.models import Activity, AnalyzedMove, Game, GameAnalysis
 from app.study_models import RatingEvent
 from ml.coaching import evidence, ratings
-from ml.coaching.learner import owner_colour
+from ml.coaching.learner import ERRORS, owner_colour
 from ml.coaching.move_facts import describe_move
 from ml.coaching.service import CoachError
-from ml.coaching.study import ERRORS
 
 
 PRACTICE_EVENT_KINDS = ("game_puzzle_solved", "coach_practice")
