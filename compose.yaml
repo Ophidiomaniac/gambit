@@ -1,0 +1,32 @@
+name: gambit
+services:
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: mysql+pymysql://${GAMBIT_DB_USER:-gambit}:${GAMBIT_DB_PASSWORD:?Set GAMBIT_DB_PASSWORD in .env}@mysql:3306/gambit
+      STOCKFISH_PATH: /usr/games/stockfish
+      LLM_BASE_URL: http://llm-server:8000
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - ./backend:/app
+      - ${GAMBIT_ASSETS_DIR:-/mnt/d/GambitDB}:/assets
+    networks:
+      - default
+      - ml_env
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend:/app
+      - node_modules:/app/node_modules
+    depends_on:
+      - backend
+volumes:
+  node_modules:
+networks:
+  ml_env:
+    external: true
+    name: ml_env_default

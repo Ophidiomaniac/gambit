@@ -1,0 +1,31 @@
+import os
+import subprocess
+
+from fastapi import FastAPI
+from sqlalchemy import create_engine, text
+
+app = FastAPI(title="Gambit")
+
+
+@app.get("/api/health")
+def health():
+    database = "unavailable"
+    try:
+        engine = create_engine(os.environ["DATABASE_URL"], connect_args={"connect_timeout": 3})
+        try:
+            with engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+            database = "ok"
+        finally:
+            engine.dispose()
+    except Exception:
+        pass
+    try:
+        result = subprocess.run(
+            [os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish")],
+            input="uci\nquit\n", capture_output=True, text=True, timeout=5, check=True,
+        )
+        stockfish = "ok" if "uciok" in result.stdout else "unavailable"
+    except (OSError, subprocess.SubprocessError):
+        stockfish = "unavailable"
+    return {"app": "gambit", "database": database, "stockfish": stockfish}
