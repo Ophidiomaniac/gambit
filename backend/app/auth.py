@@ -21,7 +21,7 @@ attempts = {}
 
 def signature(payload: str) -> str:
     key = os.environ.get("GAMBIT_SESSION_SECRET", "")
-    return hmac.new(key.encode(), payload.encode(), hashlib.sha256).hexdigest() if key else ""
+    return hmac.new(key.encode(), ("gambit-owner-v1:" + payload).encode(), hashlib.sha256).hexdigest() if key else ""
 
 
 def authenticated(request: Request) -> bool:

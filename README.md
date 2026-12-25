@@ -66,3 +66,13 @@ docker compose -f compose.yaml -f compose.lan.yaml --profile lan stop lan-web
 ## Artwork
 
 Chess piece vectors are adapted from “Chess board with pieces set for strategy games” by Nendra Wahyu on Vecteezy (asset 85633439). Attribution appears in the analysis workspace. The supplied license information recommends attribution for Free License downloads. Check the applicable Vecteezy terms before redistributing the artwork.
+
+## Accounts and Phase 1B
+
+On first use, open http://localhost:5173 and create the single owner account. Signup closes after the owner is created. The browser keeps a signed, HTTP-only session cookie for 90 days and renews it when the workspace is opened. Use Sign out to clear it.
+
+For a new installation, copy .env.example to .env, set the MySQL credentials, and set GAMBIT_SESSION_SECRET to a unique random value. Generate one with `python3 -c 'import secrets; print(secrets.token_hex(32))'`. Start MySQL and the Gambit containers, then run `docker compose exec -T backend alembic upgrade head` before creating the owner. Keep the signing secret stable to preserve sessions.
+
+Create the owner locally before enabling the optional LAN service. LAN HTTP traffic is unencrypted. Use only a trusted network, and enable secure cookies when deploying behind HTTPS.
+
+The Game library imports public Chess.com Rapid games by username. Imports run sequentially, retain the original PGN, deduplicate by game URL and refresh recent archives on subsequent imports. Browse by player, opening, date, colour, result and rating, then open a saved game in Analysis. The Activity view records imported games and analysis sessions. Chess.com public archive freshness depends on its API cache.

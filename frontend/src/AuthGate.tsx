@@ -10,7 +10,7 @@ export function AuthGate({children}:{children:React.ReactNode}){
     const expired=()=>{setSession(false);setError("Your session has expired. Please sign in again.")};
     const logout=async()=>{
       await fetch("/api/auth/logout",{method:"POST"}).catch(()=>{});
-      setSession(false);setPassword("");setError("");
+      setSession(false);setSignup(false);setPassword("");setError("");
     };
     window.addEventListener("gambit-session-expired",expired);
     window.addEventListener("gambit-logout",logout);
@@ -21,7 +21,7 @@ export function AuthGate({children}:{children:React.ReactNode}){
     try{
       const r=await fetch("/api/auth/"+(signup?"signup":"login"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
       if(!r.ok){const d=await r.json();throw new Error(d.detail??"Sign in failed")}
-      setPassword("");setSession(true);setAvailable(false);
+      setPassword("");setSession(true);setAvailable(false);setSignup(false);
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   if(session===null)return <div className="login-shell">Checking session…</div>;
