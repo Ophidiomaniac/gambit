@@ -91,6 +91,8 @@ docker compose -f compose.yaml -f compose.maia.yaml -f compose.lan.yaml --profil
 
 Open `http://<host-lan-ip>:8080` on another device. Use your host's current Wi-Fi address and allow the port on the trusted network if needed. LAN HTTP is unencrypted. Stop the service with the same Compose files and `--profile lan stop lan-web`. Omit the Maia overlay if you have not enabled it.
 
+On iPhone, open that LAN address in Chrome, tap **Share**, then **Add to Home Screen**. Enable **Open as Web App** if shown. The home-screen app connects to the same Gambit server, so keep the laptop awake and reachable over Wi-Fi.
+
 ## Features
 
 - Temporary board analysis with FEN/PGN loading and Stockfish lines

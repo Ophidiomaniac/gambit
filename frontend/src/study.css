@@ -121,14 +121,14 @@
 /* Phone layout, including iPhone safe areas and dense tables. */
 @media(max-width:600px){
   html,body,#root,.shell{width:100%;max-width:100%;overflow-x:clip}
-  .topbar{height:auto;min-height:0;display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+  .topbar{height:auto;min-height:0;display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
   .topbar .brand{grid-column:1;grid-row:1;font-size:18px;gap:7px;white-space:nowrap}
   .topbar .brand-icon{width:28px;height:28px;font-size:20px}
   .topbar .divider,.topbar .local{display:none}
   .account-nav{grid-column:2;grid-row:1;display:flex;justify-content:flex-end;gap:4px;min-width:0}
   .account-nav button{font-size:11px;padding:7px 8px;white-space:nowrap}
-  .main-nav{grid-column:1/-1;grid-row:2;width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
-  .main-nav button{min-width:0;padding:8px 2px;font-size:11px;white-space:normal;line-height:1.15}
+  .main-nav{grid-column:1/-1;grid-row:2;width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+  .main-nav button{min-width:0;min-height:36px;padding:6px 2px;font-size:11px;white-space:normal;line-height:1.15}
   main{width:100%;max-width:100%;padding:14px 12px calc(28px + env(safe-area-inset-bottom))}
   .heading{margin-bottom:16px;gap:8px}.heading h1{font-size:clamp(27px,8vw,34px);letter-spacing:-1.2px;overflow-wrap:anywhere}
   .heading p{font-size:14px;line-height:1.45}
@@ -181,6 +181,7 @@
   .move-table .table-row{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr)}
   .move-table .table-row button{min-width:0;padding:5px 3px;white-space:normal;overflow-wrap:anywhere}
   .eval-graph svg{cursor:default}
+  .login-shell{min-height:100dvh;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 }
 @media(max-width:360px){
   .account-nav button{padding:6px 5px;font-size:10px}
