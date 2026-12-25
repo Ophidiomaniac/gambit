@@ -6,7 +6,6 @@ import { libraryRequest } from "./libraryApi";
 import { evaluation, reviewRequest, type ReviewDetail, type ReviewRun, type StudyLine } from "./reviewApi";
 import { labels, quality, symbols } from "./classifications";
 import { moveRows, moveSound, sound, unlockAudio } from "./study";
-import { Walkthrough } from "./walkthrough";
 import { LineChart } from "./LineChart";
 import { TeacherIcon } from "./TeacherIcon";
 import { ContinuationLines, type Annotation, type Continuation } from "./ContinuationLines";
@@ -216,7 +215,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   return <div className="review-view">
     <div className="heading"><div><div className="eyebrow">LIBRARY / GAME REVIEW</div>
       <h1>{meta?meta.white+" vs "+meta.black:"Game review"}</h1><p>{meta?meta.source+" · "+meta.played_at.slice(0,10):"Loading game…"}</p></div>
-      <div className="actions"><Walkthrough title="Game review walkthrough" steps={["Select a move in the history to inspect the game position.","Read the coach steps and click an engine move to explore its continuation.","Save an exploration to keep it, or return to the actual game.","Use the evaluation graph and classifications to find critical moves."]}/><button onClick={back}>Back to {target?"coach":"library"}</button></div></div>
+      <div className="actions"><button onClick={back}>Back to {target?"coach":"library"}</button></div></div>
     {error&&<div className="error" role="alert">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
     <div className="workspace">
       <section className="board-area">
@@ -243,6 +242,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       <aside className="panels">
         <section className="card"><div className="row"><h2>Move history</h2>
           {branch&&<button onClick={returnGame}>Return to game</button>}</div>
+          <p className="hint">Select a move to jump to that position in the game.</p>
           <div className="move-table review-table"><div className="table-head"><span>Move</span><span>White</span><span>Black</span></div>
             {moveRows(positions).map(row=><div className="table-row" key={row.number}><span className="move-number">{row.number}.</span>
               {(["white","black"] as const).map(c=>{
@@ -282,6 +282,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             : selectedMove&&<section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">No corrective lesson for this move.</p></section>}
         {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>
           </div>
+          <p className="hint">Counts show how each player’s moves were classified.</p>
           <table className="classification-table"><thead><tr><th>Class</th>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><th key={c}>{c==="white"?"White":"Black"} {meta?.colour===c&&"(You)"}</th>)}
           </tr></thead><tbody>{labels.map(label=><tr key={label}><td><span className={quality(label)}>{symbols[label]} {label}</span></td>
@@ -293,13 +294,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         </section>}
         <section className="card"><div className="row"><h2>Saved branches</h2>
           </div>
-          <p className="hint">Lines near the current game move</p>
+          <p className="hint">Saved variations near the current move. Open one to replay it.</p>
           {nearby.length?nearby.map(b=><button className="branch-link" key={b.id} onClick={()=>void openLine(b)}>{b.title} · {b.kind==="user"?"Saved":"Coach"}</button>):<p className="empty">No saved lines at this move.</p>}
           {!!run?.branches.length&&<details><summary>All saved branches ({run.branches.length})</summary>
             {run.branches.map(b=><button className="branch-link" key={b.id} onClick={()=>void openLine(b)}>Ply {b.root_ply} · {b.title}</button>)}</details>}
         </section>
         <section className="card"><div className="row"><h2>{moves.length?"Reanalyse game":"Analyse game"}</h2><span className="pill">Stockfish</span></div>
-          <p className="hint">One analysis is saved per game. Reanalysis replaces engine results and coach lines, keeping your saved explorations.</p>
+          <p className="hint">Run Stockfish on the game. Reanalysis updates the saved result and keeps your explorations.</p>
           <div className="controls"><label>Preset<select value={mode} onChange={e=>setMode(e.target.value)}>
             <option value="quick">Quick</option><option value="standard">Standard</option><option value="deep">Deep</option></select></label>
             <button className="primary" disabled={!!working} onClick={()=>void startReview()}>{working?"Analysing…":moves.length?"Reanalyse":"Analyse game"}</button></div>

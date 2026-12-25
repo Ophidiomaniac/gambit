@@ -4,6 +4,7 @@ import { Board } from "./Board";
 import { coachRequest, tagName } from "./coachApi";
 import { TeacherIcon } from "./TeacherIcon";
 import { evaluation } from "./reviewApi";
+import { ContinuationLines, type Continuation } from "./ContinuationLines";
 
 type Exercise={analysis_id:number;game_id:number;ply:number;fen:string;colour:"white"|"black";tags:string[];players:string;last_uci?:string|null};
 type Result={correct:boolean;explanation:string};
@@ -15,7 +16,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
   const [items,setItems]=useState<Exercise[]|null>(null),[index,setIndex]=useState(0);
   const [line,setLine]=useState<Position[]>([]),[cursor,setCursor]=useState(0),[selected,setSelected]=useState<string|null>(null);
   const [info,setInfo]=useState<BoardInfo|null>(null),[result,setResult]=useState<Result|null>(null);
-  const [score,setScore]=useState<Pick<EngineLine,"cp"|"mate">|null>(null);
+  const [score,setScore]=useState<Pick<EngineLine,"cp"|"mate">|null>(null),[lines,setLines]=useState<EngineLine[]>([]),[showLines,setShowLines]=useState(true);
   const [comment,setComment]=useState(""),[commentBusy,setCommentBusy]=useState(false);
   const [error,setError]=useState(""),[busy,setBusy]=useState(false),[promotion,setPromotion]=useState<string[]>([]);
   const attempt=useRef(attemptId()),commentId=useRef(0);
@@ -27,19 +28,19 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
   },[tag]);
   useEffect(()=>{
     if(!fen)return;
-    const c=new AbortController();setInfo(null);setScore(null);setSelected(null);setPromotion([]);
+    const c=new AbortController();setInfo(null);setScore(null);setLines([]);setSelected(null);setPromotion([]);
     post<BoardInfo>("position",{fen},c.signal).then(setInfo).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
     async function evaluate(){
       for(let i=0;i<4&&!c.signal.aborted;i++){
         try{
-          const data=await post<{lines:EngineLine[]}>("analyse",{fen,seconds:.25,multipv:1},c.signal);
-          if(!c.signal.aborted)setScore(data.lines[0]??null);return;
+          const data=await post<{lines:EngineLine[]}>("analyse",{fen,seconds:result?.correct ? .4 : .25,multipv:result?.correct?3:1},c.signal);
+          if(!c.signal.aborted){setScore(data.lines[0]??null);if(result?.correct)setLines(data.lines)}return;
         }catch(e){if(c.signal.aborted)return;await new Promise(r=>setTimeout(r,500*(i+1)))}
       }
     }
     void evaluate();
     return ()=>c.abort();
-  },[fen]);
+  },[fen,result?.correct]);
   function explain(before:string,uci:string,fallback:string){
     const token=++commentId.current;setComment(fallback);setCommentBusy(true);
     coachRequest<Comment>("practice/explain",{fen:before,uci}).then(r=>{
@@ -58,6 +59,17 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
       }else explain(fen,uci,"Reviewing this move…");
       const prefix=line.length?line.slice(0,cursor+1):[next.positions[0]];
       setLine([...prefix,next.positions[1]]);setCursor(prefix.length);setSelected(null);setPromotion([]);
+    }catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
+  async function playSuggested(lineChoice:Continuation,upto:number){
+    if(!fen||!result?.correct||busy)return;
+    setBusy(true);setError("");
+    try{
+      const played=await post<{positions:Position[]}>("line",{fen,moves:lineChoice.uci.slice(0,upto)});
+      const prefix=line.length?line.slice(0,cursor+1):[played.positions[0]];
+      setLine([...prefix,...played.positions.slice(1)]);setCursor(prefix.length+upto-1);
+      const before=played.positions[upto-1].fen;
+      explain(before,lineChoice.uci[upto-1],"Reviewing this move…");
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   function move(from:string,to:string){
@@ -93,7 +105,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
             <div className="eval-column"><div className="eval-score">{score?evaluation(score.cp,score.mate):"—"}</div>
               <div className={"vertical-eval "+(item.colour==="black"?"flipped":"")}><div className="white-share" style={{height:share+"%"}}/></div></div>
             <Board fen={fen!} info={info} flipped={item.colour==="black"} selected={selected}
-              last={line[cursor]?.uci??item.last_uci??null} onSelect={select} onMove={move} free={false} arrows={[]}/>
+              last={line[cursor]?.uci??item.last_uci??null} onSelect={select} onMove={move} free={false} arrows={result?.correct&&showLines?lines.map(l=>l.uci[0]).filter(Boolean):[]}/>
           </div>
           {promotion.length>0&&<div className="actions">Promote {promotion.map(m=><button key={m} onClick={()=>void play(m)}>{m[4].toUpperCase()}</button>)}</div>}
           <div className="practice-board-controls">
@@ -110,7 +122,9 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
           {result?.correct&&!comment&&<p>You can explore further moves on the board. I’ll explain each move you try.</p>}
           {comment&&<p className="lesson-content" role="status">{comment}</p>}
           {commentBusy&&<p className="hint">Coach is reviewing the move…</p>}
-        </section></aside>
+          {result?.correct&&<label className="switch"><input type="checkbox" checked={showLines} onChange={e=>setShowLines(e.target.checked)}/>Show lines</label>}
+        </section>
+        {result?.correct&&showLines&&<ContinuationLines lines={lines} fen={fen!} onPlay={(l,n)=>void playSuggested(l,n)}/>}</aside>
       </div>
     </>}
   </section>

@@ -63,7 +63,7 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
     <div className="heading"><div><div className="eyebrow">LIBRARY / CHESS.COM</div><h1>Game library</h1>
       <p>Import and review your public Rapid games.</p></div></div>
     {error&&<div className="error" role="alert">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
-    <section className="card import-card"><h2>Import from Chess.com</h2>
+    <section className="card import-card"><h2>Import from Chess.com</h2><p className="hint">Fetch your Rapid games and refresh the archive for new games.</p>
       <form className="import-form" onSubmit={e=>{e.preventDefault();void importGames(username)}}>
         <label>Chess.com username<input value={username} onChange={e=>setUsername(e.target.value)} placeholder="Username" maxLength={64}/></label>
         <button className="primary" disabled={working||!username.trim()}>{working?"Importing…":"Import Rapid games"}</button>
@@ -73,13 +73,14 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
       {job&&<div className="job-status" role="status"><b>{job.status}</b> · {job.completed}/{job.total} archives · {job.imported} imported · {job.skipped} skipped
         {job.error&&<p className="error">{job.error}</p>}</div>}
     </section>
-    <section className="card import-card"><h2>Import a PGN</h2>
+    <section className="card import-card"><h2>Import a PGN</h2><p className="hint">Save a game from another source by pasting its PGN.</p>
       <div className="pgn-import"><textarea value={pgn} onChange={e=>setPgn(e.target.value)} placeholder="Paste one game PGN" rows={4}/>
         <label>Your colour <select value={pgnColour} onChange={e=>setPgnColour(e.target.value)}>
           <option value="white">White</option><option value="black">Black</option></select></label>
         <button className="primary" disabled={!pgn.trim()} onClick={()=>void importPgn()}>Save game</button></div>
     </section>
     <section className="card library-card"><div className="row"><h2>Saved games</h2><span className="pill">{total} games</span></div>
+      <p className="hint">Filter saved games and open them for analysis or review.</p>
       <div className="filters">
         <label>Search<input placeholder="Player or opening" value={search} onChange={e=>filter(setSearch,e.target.value)}/></label>
         <label>Source<select value={source} onChange={e=>filter(setSource,e.target.value)}><option value="">All</option>

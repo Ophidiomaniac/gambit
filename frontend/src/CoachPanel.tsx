@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { coachRequest, tagName } from "./coachApi";
 import { progressRequest, type Progress } from "./progressApi";
-import { Walkthrough } from "./walkthrough";
 
 export function CoachView({openReview,openPractice}:{openReview:(gameId:number,analysisId:number,ply:number)=>void;openPractice:(tag:string)=>void}){
   const [counts,setCounts]=useState<Record<string,number>>({}),[report,setReport]=useState<Progress|null>(null);
@@ -14,18 +13,20 @@ export function CoachView({openReview,openPractice}:{openReview:(gameId:number,a
   },[]);
   return <div><div className="heading"><div><div className="eyebrow">TRAINING / COACH</div><h1>Coach</h1>
     <p>Review your games, practise key positions and track recurring patterns.</p></div>
-    <Walkthrough title="Coach walkthrough" steps={["Choose a weakness or practice all positions.","Practice on the board using shuffled positions from your analyzed games.","Open a recent game to review its coaching steps.","Study reports summarize opening and phase results."]}/></div>
+    </div>
     {error&&<p className="error">{error}</p>}
     <section className="card"><div className="row"><h2>Weakness report</h2>
       </div>
-      <p className="hint">Patterns in your moves across the latest analysis of each game.</p>
+      <p className="hint">Choose a recurring pattern to practise positions from your analyzed games.</p>
       <div className="coach-tags practice-filters"><button className="primary compact" onClick={()=>openPractice("all")}>Practice all positions</button>
       {Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([t,n])=>
         <button className="pill" key={t} onClick={()=>openPractice(t)}>{tagName(t)} · {n}</button>)}</div>
+      {report&&<p className="hint">{report.training_progress.game_puzzles.solved} of {report.training_progress.game_puzzles.total} game puzzles solved.</p>}
       {!Object.keys(counts).length&&<p className="empty">Analyze games to build your report.</p>}
     </section>
     {report&&<>
       <section className="card coach-lessons"><div className="row"><h2>Recent analyzed games</h2><span className="pill">{Math.min(10,report.recent_games.length)}</span></div>
+        <p className="hint">Open a recent game to revisit its analysis and coaching steps.</p>
         {!report.recent_games.length&&<p className="empty">Analyze a library game to see it here.</p>}
         <div className="recent-games-grid">{report.recent_games.slice(0,10).map(g=><article className="lesson-item recent-game-card" key={g.analysis_id}>
           <div className="row"><strong>{g.white} vs {g.black}</strong><button onClick={()=>openReview(g.game_id,g.analysis_id,0)}>Open review</button></div>

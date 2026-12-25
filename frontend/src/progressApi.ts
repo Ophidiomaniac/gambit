@@ -2,7 +2,8 @@ export type RatingPoint={date:string;rating:number};
 export type RecentGame={game_id:number;analysis_id:number;white:string;black:string;finished_at:string;colour:"white"|"black"|null;outcome:"win"|"loss"|"draw"|null;your_rating:number;opponent_rating:number;rating_estimated:boolean};
 export type Progress={phases:Record<string,{moves:number;errors:number}>;openings:Record<string,{games:number;wins:number;losses:number;draws:number}>;ratings:Record<"chesscom"|"gambit"|"coach_practice",RatingPoint[]>;
   owner_labels:Record<string,number>;player_labels:Record<string,Record<string,number>>;
-  recent_games:RecentGame[];practice:{attempts:number;correct:number};rating_note:string};
+  recent_games:RecentGame[];practice:{attempts:number;correct:number};rating_note:string;
+  training_progress:{game_puzzles:{total:number;solved:number;remaining:number};general_puzzles:number;opening_lessons:number;opening_challenges:number;endgame_lessons:number;endgame_challenges:number}};
 export async function progressRequest():Promise<Progress>{
   const r=await fetch("/api/coach/progress");
   if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));

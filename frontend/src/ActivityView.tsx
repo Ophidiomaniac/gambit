@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { libraryRequest } from "./libraryApi";
 import { progressRequest, type Progress } from "./progressApi";
 import { ProgressCharts, StudyReports } from "./ProgressCharts";
-import { Walkthrough } from "./walkthrough";
+import { TrainingProgress } from "./TrainingProgress";
 
 type Days=Record<string,Record<string,number>>;
 function dayKey(d:Date){return d.toISOString().slice(0,10)}
@@ -25,10 +25,10 @@ export function ActivityView({active}:{active:boolean}){
   const breakdown=Object.entries(days[selected]??{}).sort((a,b)=>b[1]-a[1]);
   const count=breakdown.reduce((sum,[,n])=>sum+n,0);
   return <div><div className="heading"><div><div className="eyebrow">TRAINING / ACTIVITY</div><h1>Activity</h1>
-    <p>Your recent Gambit activity, grouped by UTC day.</p></div><Walkthrough title="Activity walkthrough" steps={["Switch rating series and duration to compare progress.","Hover the calendar to inspect daily actions.","Study reports summarize opening and phase results."]}/></div>
-    {report&&<><ProgressCharts report={report}/><StudyReports report={report}/></>}
+    <p>Your recent Gambit activity, grouped by UTC day.</p></div></div>
+    {report&&<><ProgressCharts report={report}/><StudyReports report={report}/><TrainingProgress progress={report.training_progress}/></>}
     <section className="card"><div className="row"><h2>Last 365 days</h2>
-      </div><p className="muted">{total} recorded actions</p>
+      </div><p className="hint">Each square shows recorded actions for one UTC day. Select a day to see its breakdown.</p><p className="muted">{total} recorded actions</p>
       {error&&<p className="error">{error}</p>}
       <div className="heatmap-wrap"><div className="heatmap">{cells.map(d=>{
         const key=dayKey(d),entries=Object.entries(days[key]??{}),n=entries.reduce((sum,[,v])=>sum+v,0);
@@ -41,10 +41,5 @@ export function ActivityView({active}:{active:boolean}){
       {selected&&<div className="activity-breakdown"><strong>{selected} · {count} actions</strong>
         {breakdown.map(([kind,n])=><span key={kind}>{kindName(kind)} · {n}</span>)}</div>}
     </section>
-    {report&&<section className="card"><h2>Training summary</h2>
-      <p>{report.recent_games.length} recent analyzed games · {report.practice.attempts} practice attempts</p>
-      <p className="hint">Practice accuracy · {report.practice.attempts?Math.round(100*report.practice.correct/report.practice.attempts)+"%":"No attempts yet"}</p>
-      <div className="coach-tags">{Object.entries(report.owner_labels).map(([k,v])=><span className="pill" key={k}>{k} · {v}</span>)}</div>
-    </section>}
   </div>
 }

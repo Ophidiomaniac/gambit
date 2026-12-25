@@ -9,9 +9,9 @@ export function ContinuationLines({lines,fen,onPlay}:{lines:Continuation[];fen:s
     <p className="hint">Select a move to explore the line through that point.</p>
     {!lines.length&&<p className="empty">No continuation available.</p>}
     {lines.map((line,i)=><div className="review-line" key={i}><strong>Line {i+1}</strong>
-      <div>{line.san.map((san,j)=><React.Fragment key={j}>
+      <div>{line.san.slice(0,8).map((san,j)=><React.Fragment key={j}>
         {j>0&&(black?j%2===1:j%2===0)&&<span className="line-divider" aria-hidden="true">|</span>}
-        <button onClick={()=>onPlay(line,j+1)}>{san}</button>
+        <button onClick={()=>onPlay({san:line.san.slice(0,8),uci:line.uci.slice(0,8)},j+1)}>{san}</button>
       </React.Fragment>)}</div></div>)}
   </section>
 }

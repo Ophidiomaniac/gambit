@@ -85,3 +85,19 @@ button.compact{padding:5px 9px;font-size:12px}
 .practice-workspace .coach-panel h3{color:#e7c58e;font-size:16px}
 .practice-workspace .lesson-content{font-size:14px;line-height:1.5;color:#d4e3df}
 @media(max-width:850px){.practice-workspace .workspace{grid-template-columns:1fr}.practice-workspace .board-area{width:100%}}
+
+/* Review and practice continuations wrap within the panel. */
+.review-view .panels{overflow-x:hidden}
+.review-view .review-table{overflow-y:auto;overflow-x:hidden}
+.review-view .review-table .table-head,.review-view .review-table .table-row{grid-template-columns:38px minmax(0,1fr) minmax(0,1fr);gap:3px;padding:4px}
+.review-view .review-table button{min-width:0;overflow-wrap:anywhere;font-size:12px;padding:4px}
+.review-line{align-items:flex-start}
+.review-line>div,.review-view .review-line>div{display:flex;flex-wrap:wrap;overflow:visible;min-width:0;gap:3px}
+.review-line button,.engine-card .review-line button{font-size:11px;padding:3px 5px;min-width:0}
+.review-line>strong{padding-top:4px}
+.accuracy-track i,.training-progress .report-track i{background:#65c9a4}
+.training-total,.training-counts>div{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.training-total{margin:14px 0 7px;color:#c4e6da}
+.training-counts{display:grid;gap:8px;margin:14px 0;font-size:13px}
+.training-counts>div{border-bottom:1px solid #344248;padding:5px 0}
+.training-counts strong{font-weight:500;color:#adbfbd}
