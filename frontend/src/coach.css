@@ -44,3 +44,27 @@ button.compact{padding:5px 9px;font-size:12px}
 .eval-legend span{display:flex;align-items:center;gap:5px}
 .eval-legend i{width:11px;height:11px;border:1px solid #829095;border-radius:2px}
 .white-key{background:#e3e8e5}.black-key{background:#10171b}
+
+/* Review panels scroll independently of the board. */
+.review-view .workspace{grid-template-columns:minmax(0,1.344fr) minmax(270px,.656fr);gap:18px}
+.review-view .panels{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:5px;align-content:start}
+.review-view .panels .card{padding:14px}
+.review-view .coach-panel h2,.review-view .panels h2{color:#b5e3d3}
+.teacher-icon{width:32px;height:32px;vertical-align:middle;margin-right:5px}
+.review-view .lesson-content{font-size:13px;line-height:1.5;color:#d4e3df}
+.review-view .coach-panel h3{color:#e7c58e;font-size:15px}
+.review-view .hint{font-size:12px;color:#a7babb}
+.review-view .line-divider{color:#85a69d;align-self:center;font-size:12px;padding:0 2px}
+.review-view .review-line{gap:6px}
+.review-view .review-line>div{min-width:0}
+.review-view .review-line button{color:#cbe6df}
+.classification-table{border-collapse:separate;border-spacing:0 4px;width:auto;font-size:12px;text-align:left}
+.classification-table th{font-weight:600;color:#acc9c3;white-space:nowrap;padding:2px 5px;text-align:center}
+.classification-table th:first-child,.classification-table td:first-child{text-align:left;padding-left:0}
+.classification-table td{padding:1px 5px;text-align:center}
+.classification-table td button{font-size:12px;min-width:32px;padding:3px 6px}
+.classification-table td span{padding:4px 6px;white-space:nowrap}
+@media(max-width:850px){
+ .review-view .workspace{grid-template-columns:1fr}
+ .review-view .panels{position:static;max-height:70vh;overflow-y:auto}
+}

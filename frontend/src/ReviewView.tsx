@@ -8,10 +8,11 @@ import { labels, quality, symbols } from "./classifications";
 import { moveRows, moveSound, sound, unlockAudio } from "./study";
 import { Walkthrough } from "./walkthrough";
 import { LineChart } from "./LineChart";
-import { HumanContext } from "./HumanContext";
+import { TeacherIcon } from "./TeacherIcon";
+import { ContinuationLines, type Annotation, type Continuation } from "./ContinuationLines";
 
 type Metadata={white:string;black:string;source:string;played_at:string;pgn:string;colour:string|null};
-type Branch={root:number;positions:Position[];index:number;id?:number;title:string};
+type Branch={root:number;positions:Position[];index:number;id?:number;title:string;guided?:boolean};
 
 export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;target?:{analysisId:number;ply:number}|null}){
   const [meta,setMeta]=useState<Metadata|null>(null),[positions,setPositions]=useState<Position[]>([]);
@@ -21,6 +22,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const [error,setError]=useState(""),[mode,setMode]=useState("standard"),[refresh,setRefresh]=useState(0);
   const [flipped,setFlipped]=useState(false),[arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
   const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[promote,setPromote]=useState<string[]>([]);
+  const [annotation,setAnnotation]=useState<Annotation|null>(null),[annotationError,setAnnotationError]=useState(""),[humanError,setHumanError]=useState(""),[humanLoading,setHumanLoading]=useState(false);
+  const annotations=useRef(new Map<string,Promise<Annotation>>()),activeAnnotation=useRef("");
   const returnIndex=useRef(0),requestId=useRef(0),previous=useRef(""),muteRef=useRef(false),polls=useRef(0);
   muteRef.current=muted;
   const current=branch?branch.positions[branch.index]:positions[index],fen=current?.fen;
@@ -42,7 +45,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const badge=currentMain&&current?.uci?{square:current.uci.slice(2,4),label:currentMain.label}:null;
 
   useEffect(()=>{
-    let live=true;setError("");setRun(null);setIndex(0);setBranch(null);setRunId(null);setPositions([]);
+    let live=true;annotations.current.clear();setError("");setRun(null);setIndex(0);setBranch(null);setRunId(null);setPositions([]);
     async function load(){
       const m=await libraryRequest<Metadata>("games/"+gameId);
       const g=await post<Game>("load",{pgn:m.pgn});
@@ -79,6 +82,33 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     }).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
     return ()=>c.abort();
   },[fen]);
+  function annotationKey(root:number,uci:string[]){return root+":"+uci.join(",")}
+  function getAnnotation(root:number,uci:string[]):Promise<Annotation>{
+    const key=annotationKey(root,uci),cached=annotations.current.get(key);if(cached)return cached;
+    const task=(async()=>{
+      const payload={root_ply:root,moves:uci};
+      let data:{san:string;lines:Continuation[]};
+      for(let attempt=0;;attempt++){
+        try{data=await reviewRequest(""+runId+"/explore",payload);break}
+        catch(e){if(attempt>=3)throw e;await new Promise(r=>setTimeout(r,500*(attempt+1)))}
+      }
+      if(activeAnnotation.current===key)setAnnotation({ply:uci.length,uci:uci[uci.length-1],body:"",model:"",lines:data.lines});
+      const coach=await reviewRequest<{body:string;model:string}>(""+runId+"/explore/coach",payload);
+      return {ply:uci.length,uci:uci[uci.length-1],...coach,lines:data.lines};
+    })();
+    annotations.current.set(key,task);void task.catch(()=>annotations.current.delete(key));return task;
+  }
+  useEffect(()=>{
+    let live=true;activeAnnotation.current="";setAnnotation(null);setAnnotationError("");
+    if(branch&&branch.index>0&&runId){
+      const uci=branch.positions.slice(1,branch.index+1).map(p=>p.uci!).filter(Boolean);
+      activeAnnotation.current=annotationKey(branch.root,uci);
+      if(branch.guided){
+        void reviewRequest<{lines:Continuation[]}>(""+runId+"/explore",{root_ply:branch.root,moves:uci}).then(a=>{if(live)setAnnotation({ply:uci.length,uci:uci[uci.length-1],body:"",model:"",lines:a.lines})}).catch(()=>{});
+      }else void getAnnotation(branch.root,uci).then(a=>{if(live)setAnnotation(a)}).catch(e=>{if(live)setAnnotationError(e.message)});
+    }
+    return ()=>{live=false};
+  },[branch,runId]);
   function mainGo(n:number){
     requestId.current++;setBusy(false);setBranch(null);
     const at=Math.max(0,Math.min(positions.length-1,n));setIndex(at);setCoachPly(at);setStep(0);
@@ -126,7 +156,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       const result=await post<{positions:Position[]}>("line",{fen:positions[line.root_ply].fen,moves:line.moves});
       if(token!==requestId.current)return;
       if(!branch)returnIndex.current=index;
-      setBranch({root:line.root_ply,positions:result.positions,index:Math.min(upto,result.positions.length-1),id:line.id,title:line.title});
+      line.annotations?.forEach(a=>annotations.current.set(annotationKey(line.root_ply,line.moves.slice(0,a.ply)),Promise.resolve(a)));
+      setBranch({root:line.root_ply,positions:result.positions,index:Math.min(upto,result.positions.length-1),id:line.kind==="user"?line.id:undefined,title:line.title,guided:whichStep!==undefined});
       if(whichStep!==undefined)setStep(whichStep);
     }catch(e){setError((e as Error).message)}finally{if(token===requestId.current)setBusy(false)}
   }
@@ -135,10 +166,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     if(!branch||!runId)return;
     setBusy(true);setError("");
     try{
-      const uci=branch.positions.slice(1).map(p=>p.uci!).filter(Boolean);
-      const line=await reviewRequest<StudyLine>(runId+"/branches",{root_ply:branch.root,moves:uci,title:"My exploration"});
+      const uci=branch.positions.slice(1,branch.index+1).map(p=>p.uci!).filter(Boolean);
+      const pending=uci.map((_,i)=>annotations.current.get(annotationKey(branch.root,uci.slice(0,i+1))));
+      pending[pending.length-1]??=getAnnotation(branch.root,uci);
+      const saved=(await Promise.all(pending.map(p=>p??Promise.resolve(null)))).filter((a):a is Annotation=>a!==null);
+      const line=await reviewRequest<StudyLine>(runId+"/branches",{root_ply:branch.root,moves:uci,title:"My exploration",annotations:saved});
       setRun(old=>old?{...old,branches:[...old.branches.filter(b=>b.id!==line.id),line]}:old);
-      setBranch(old=>old?{...old,id:line.id,title:line.title}:old);
+      setBranch(old=>old&&old.root===branch.root&&old.index===branch.index&&old.positions===branch.positions?{...old,id:line.id,title:line.title}:old);
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   async function startReview(){
@@ -149,10 +183,29 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       setBranch(null);setCoachPly(0);setStep(0);
     }catch(e){setError((e as Error).message)}
   }
-  function goStep(n:number){
+  async function goStep(n:number){
+    if(n>=steps.length&&runId&&coachPly){
+      setHumanLoading(true);setHumanError("");
+      try{
+        const result=await reviewRequest<{steps:typeof steps;branches:StudyLine[]}>(runId+"/human-steps/"+coachPly,{});
+        setRun(old=>old?{...old,coaching:{...old.coaching,[String(coachPly)]:{steps:result.steps,model:lesson?.model??"board-rules"}},branches:[...old.branches.filter(b=>!result.branches.some(x=>x.id===b.id)),...result.branches]}:old);
+        const line=result.branches.find(b=>b.id===result.steps[n]?.line_id);
+        if(line){setStep(n);void openLine(line,n)}
+      }catch(e){setHumanError((e as Error).message)}finally{setHumanLoading(false)}
+      return;
+    }
     setStep(n);
     const line=run?.branches.find(b=>b.id===steps[n]?.line_id);
     if(line)void openLine(line,n);
+  }
+  async function playContinuation(line:Continuation,upto:number){
+    if(branch){
+      const prefix=branch.positions.slice(0,branch.index+1);
+      try{
+        const result=await post<{positions:Position[]}>("line",{fen:prefix[prefix.length-1].fen,moves:line.uci.slice(0,upto)});
+        setBranch({root:branch.root,positions:[...prefix,...result.positions.slice(1)],index:prefix.length-1+upto,title:"Exploration"});
+      }catch(e){setError((e as Error).message)}
+    }else if(selectedMove)void openLine({id:0,root_ply:selectedMove.ply-1,kind:"engine",title:"Engine continuation",moves:line.uci},undefined,upto);
   }
   const counts:{white:Record<string,number>;black:Record<string,number>}={white:{},black:{}};
   moves.forEach(m=>{counts[m.colour][m.label]=(counts[m.colour][m.label]??0)+1});
@@ -175,7 +228,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         {fen&&<div className="board-with-eval"><div className="eval-column"><div className="eval-score">{score?evaluation(score.cp,score.mate):"—"}</div>
           <div className={"vertical-eval "+(flipped?"flipped":"")}><div className="white-share" style={{height:(score?.white_probability??.5)*100+"%"}}/></div></div>
           <Board fen={fen} info={info} flipped={flipped} selected={selected} last={current?.uci??null} badge={badge}
-            onSelect={select} onMove={move} free={false} arrows={arrows&&!branch?(moves[index]?.lines??[]).map(l=>l.uci[0]).filter(Boolean):[]}/>
+            onSelect={select} onMove={move} free={false} arrows={arrows?(branch?(annotation?.lines??[]).map(l=>l.uci[0]):(moves[index]?.lines??[]).map(l=>l.uci[0])).filter(Boolean):[]}/>
         </div>}
         {promote.length>0&&<div className="actions">Promote {promote.map(m=><button key={m} onClick={()=>void explore(m)}>{m[4].toUpperCase()}</button>)}</div>}
         <div className="row bottom"><div className="actions nav">
@@ -184,7 +237,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <button onClick={()=>navigate(branch?branch.positions.length-1:positions.length-1)}>›|</button></div>
           <span className="muted">{branch?"Line "+branch.index+" / "+(branch.positions.length-1):"Ply "+index+" / "+Math.max(0,positions.length-1)}</span></div>
         {branch&&<div className="actions branch-actions"><button onClick={returnGame}>Return to game</button>
-          <button className="primary" disabled={busy||!!branch.id||branch.positions.length<2} onClick={()=>void saveLine()}>{branch.id?"Line saved":"Save line"}</button></div>}
+          <button className="primary" disabled={busy||!!branch.id||branch.index<1} onClick={()=>void saveLine()}>{branch.id?"Line saved":"Save line"}</button></div>}
         {moves.length>0&&<section className="card graph-card"><h2>Evaluation graph</h2><div className="eval-legend"><span><i className="white-key"/> White advantage</span><span><i className="black-key"/> Black advantage</span></div><EvalGraph moves={moves} index={index} go={mainGo}/></section>}
       </section>
       <aside className="panels">
@@ -200,33 +253,40 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           </div>
         </section>
 
-        {selectedMove&&lesson&&<section className="card coach-panel">
-          <div className="row"><h2>Coach · {selectedMove.move_number}. {selectedMove.san}</h2>
-            </div>
-          <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
-          <p className="hint">Step {step+1} of {steps.length} · {lesson.model==="board-rules"?"Engine evidence":"Local coach"}</p>
-          <h3>{activeStep?.title}</h3><p className="lesson-content">{activeStep?.body}</p>
-          <div className="actions"><button disabled={!activeStep?.line_id} onClick={()=>{
-            const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
-          }}>Show line on board</button>
-          <button disabled={step===0} onClick={()=>goStep(step-1)}>Previous step</button>
-          <button className="primary" disabled={step>=steps.length-1} onClick={()=>goStep(step+1)}>Next step</button></div>
-        </section>}
-        {selectedMove&&!lesson&&<section className="card"><div className="row"><h2>Move {selectedMove.move_number}. {selectedMove.san}</h2>
-          <span className={quality(selectedMove.label)}>{symbols[selectedMove.label]} {selectedMove.label}</span></div>
-          <p className="hint">{selectedMove.label==="Excellent"||selectedMove.label==="Best"||selectedMove.label==="Brilliant"||selectedMove.label==="Great"?"A strong move.":"No coaching lesson for this move."}</p>
-          {selectedMove.lines[0]&&<p className="hint">Engine line: {selectedMove.lines[0].san.slice(0,6).join(" ")}</p>}</section>}
-        {selectedMove&&selectedMove.lines.length>0&&<section className="card"><h2>Engine continuations</h2><p className="hint">From the position before the selected move. Select a move to explore through it.</p>{selectedMove.lines.map((line,i)=><div className="review-line" key={i}><strong>Line {i+1}</strong><div>{line.san.slice(0,8).map((san,j)=><button key={j} onClick={()=>void openLine({id:0,root_ply:selectedMove.ply-1,kind:"engine",title:"Engine line "+(i+1),moves:line.uci},undefined,j+1)}>{san}</button>)}</div></div>)}</section>}
-        {run?.status==="complete"&&(selectedMove?.fen_before??fen)&&<HumanContext key={selectedMove?.fen_before??fen} fen={selectedMove?.fen_before??fen!} explore={uci=>void openLine({id:0,root_ply:selectedMove?selectedMove.ply-1:index,kind:"human",title:"Human context",moves:[uci]})}/>}
+        {branch&&branch.index>0
+          ? <ContinuationLines lines={annotation?.lines??[]} fen={fen!} onPlay={(l,n)=>void playContinuation(l,n)}/>
+          : selectedMove&&<ContinuationLines lines={selectedMove.lines} fen={selectedMove.fen_before} onPlay={(l,n)=>void playContinuation(l,n)}/>}
+        {branch&&branch.index>0&&!branch.guided
+          ? <section className="card coach-panel"><div className="row"><h2><TeacherIcon/> Coach · Exploration</h2></div>
+              {annotation?.body?<p className="lesson-content">{annotation.body}</p>:<p className="hint">{annotationError||"Coach is reviewing this move…"}</p>}
+              {annotationError&&<button onClick={()=>setBranch({...branch})}>Retry</button>}
+            </section>
+          : selectedMove&&lesson
+            ? <section className="card coach-panel">
+              <div className="row"><h2><TeacherIcon/> Coach · {selectedMove.move_number}. {selectedMove.san}</h2></div>
+              <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
+              <p className="hint">Step {step+1} of {steps.length} · {lesson.model==="board-rules"?"Board evidence":"Local coach"}</p>
+              <h3>{step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title}</h3>
+              <p className="lesson-content">{activeStep?.body}</p>
+              <div className="actions"><button disabled={!activeStep?.line_id} onClick={()=>{
+                const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
+              }}>Show line on board</button>
+              <button disabled={step===0} onClick={()=>void goStep(step-1)}>Previous step</button>
+              <button className="primary" disabled={humanLoading||(step>=steps.length-1&&steps.some(s=>s.human_rating!==undefined))}
+                onClick={()=>void goStep(step+1)}>{humanLoading?"Loading Maia…":"Next step"}</button></div>
+              {humanError&&<p className="hint">{humanError}</p>}
+            </section>
+            : selectedMove&&<section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">No corrective lesson for this move.</p></section>}
         {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>
           </div>
-          <div className="classification-grid"><strong>Class</strong><strong>White</strong><strong>Black</strong>
-            {labels.map(label=><React.Fragment key={label}><span className={quality(label)}>{symbols[label]} {label}</span>
-              {(["white","black"] as const).map(c=><button key={c} disabled={!counts[c][label]} onClick={()=>{
-                const found=[...moves.slice(index),...moves.slice(0,index)].find(m=>m.colour===c&&m.label===label);
-                if(found)mainGo(found.ply);
-              }}>{counts[c][label]??0}</button>)}</React.Fragment>)}
-          </div>
+          <table className="classification-table"><thead><tr><th>Class</th>
+            {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><th key={c}>{c==="white"?"White":"Black"} {meta?.colour===c&&"(You)"}</th>)}
+          </tr></thead><tbody>{labels.map(label=><tr key={label}><td><span className={quality(label)}>{symbols[label]} {label}</span></td>
+            {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><td key={c}><button disabled={!counts[c as "white"|"black"][label]} onClick={()=>{
+              const found=[...moves.slice(index),...moves.slice(0,index)].find(m=>m.colour===c&&m.label===label);
+              if(found)mainGo(found.ply);
+            }}>{counts[c as "white"|"black"][label]??0}</button></td>)}
+          </tr>)}</tbody></table>
         </section>}
         <section className="card"><div className="row"><h2>Saved branches</h2>
           </div>
