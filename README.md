@@ -93,7 +93,7 @@ The top-level `ml/coaching/` package owns evidence extraction, prompts, calls to
 
 Open a saved game review, select a move and choose Explain this move. Follow-up messages and saved lessons persist in MySQL. The Coach tab shows patterns from the owner's moves in the latest completed review of each game. Select a category to practice choosing the top engine move from saved positions. Tactical clues are heuristics and should be reviewed alongside the engine line.
 
-The coach uses `LLM_BASE_URL` and `LLM_MODEL` in the backend environment. The default points to the existing `mugiwara-9b` model on the ml_env network. Model responses can be mistaken. Stockfish variations are the source of truth for offered practice answers. A separate rated puzzle run, Maia integration and a calibrated Gambit rating remain future work.
+The coach uses `LLM_BASE_URL` and `LLM_MODEL` in the backend environment. The default points to the existing `mugiwara-9b` model on the ml_env network. The coach includes sample-aware phase patterns from up to ten recent owner games. The coach compares board-derived piece activity, pawn structure, king exposure and legal tactical replies, including changes along the top engine line. Coach requests use a 2,048-token output limit and a 1,024-token reasoning budget. Only the final answer is stored. Model responses can be mistaken. Stockfish variations are the source of truth for offered practice answers. A separate rated puzzle run, Maia integration and a calibrated Gambit rating remain future work.
 
 ## Storage boundaries
 

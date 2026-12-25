@@ -1,0 +1,83 @@
+from types import SimpleNamespace
+
+import chess
+import httpx
+import pytest
+
+from ml.coaching import evidence, llm, milestones, move_facts, pressure, prompts, strategy
+
+
+def sample(board, played, best):
+    move = chess.Move.from_uci(played)
+    after = board.copy()
+    after.push(move)
+    score = {"cp": 0, "mate": None, "numeric": 0, "white_probability": .5}
+    return SimpleNamespace(fen_before=board.fen(), fen_after=after.fen(), uci=played, san=board.san(move),
+        colour="white" if board.turn else "black", move_number=board.fullmove_number, label="Mistake",
+        cp_loss=80, forced=False, lines=[{"uci": [best], "cp": 20, "mate": None}],
+        before_score=score, after_score=score)
+
+
+def test_comparison_identifies_pieces_and_mate():
+    board = chess.Board()
+    for san in ("f3", "e5", "g4"):
+        board.push_san(san)
+    move = sample(board, "a7a6", "d8h4")
+    data = evidence.position_evidence(move, rich=True)
+    assert data["played_is_top_engine_move"] is False
+    assert data["best_move_facts"]["piece"] == "queen"
+    assert data["best_move_facts"]["checkmate"] is True
+    assert data["strategy"]["best_move"] == "Qh4#"
+    assert data["best_line_events"][0]["check"] is True
+
+
+def test_features_and_lines_are_board_derived():
+    board = chess.Board()
+    facts = move_facts.describe_move(board, chess.Move.from_uci("g1f3"))
+    assert facts["piece"] == "knight" and facts["attacks_enemy_pieces_after"] == []
+    developed = board.copy()
+    developed.push_san("Nf3")
+    assert "d4" in strategy.snapshot(developed)["white"]["central_squares_attacked"]
+    assert pressure.tactical_state(board)["side_to_move"] == "white"
+    assert len(milestones.along(board, ["e2e4", "e7e5", "bad"])) == 1
+    data = evidence.position_evidence(sample(board, "a2a3", "e2e4"), rich=True)
+    built = prompts.messages(data, [], "Why?")
+    assert built[-1]["role"] == "user" and "Question: Why?" in built[-1]["content"]
+    assert "best_move_facts" in built[-1]["content"]
+
+
+def test_llm_uses_bounded_reasoning_and_keeps_only_answer(monkeypatch):
+    captured = {}
+    def post(url, **kwargs):
+        captured.update(kwargs["json"])
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"choices": [{
+            "finish_reason": "stop", "message": {"content": "Explanation", "reasoning_content": "private"}}]})
+    monkeypatch.setattr(llm.httpx, "post", post)
+    answer, _ = llm.complete([{"role": "user", "content": "Why?"}])
+    assert answer == "Explanation"
+    assert captured["max_tokens"] == 2048 and captured["reasoning_budget_tokens"] == 1024
+
+
+def test_truncated_answers_are_not_saved(monkeypatch):
+    def post(url, **kwargs):
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"choices": [{
+            "finish_reason": "length", "message": {"content": "Partial"}}]})
+    monkeypatch.setattr(llm.httpx, "post", post)
+    with pytest.raises(llm.CoachUnavailable):
+        llm.complete([])
+
+
+def test_personal_context_only_applies_to_owner(client, monkeypatch):
+    from tests.test_coaching import seed
+    from ml.coaching import learner
+    from app.main import app
+    from app.database import get_db
+    run = seed(client)
+    generator = app.dependency_overrides[get_db]()
+    db = next(generator)
+    try:
+        assert learner.context(db, run, {"colour": "white"})["selected_move_is_owner"] is True
+        assert learner.context(db, run, {"colour": "black"})["personal_patterns"] == []
+        assert learner.context(db, run, {"colour": "black"})["selected_move_is_owner"] is False
+    finally:
+        generator.close()
