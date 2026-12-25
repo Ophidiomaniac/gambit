@@ -16,3 +16,10 @@ data/
 *.onnx
 *.pt
 *.nnue
+
+# Runtime assets and local databases belong in GambitDB or MySQL.
+*.sqlite
+*.sqlite3
+*.bin
+*.safetensors
+*.gguf
