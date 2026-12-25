@@ -118,7 +118,7 @@ docker compose exec -T backend python -m ml.puzzles.import_lichess --limit 1500
 
 Lichess publishes this export under CC0. Gambit stores source IDs, source-game links, ratings, popularity, and theme metadata with imported puzzles.
 
-General-puzzle hints highlight only the solution piece's starting square. Using a hint slightly reduces the rating gained for a solved puzzle. A wrong move lowers the puzzle rating. Revealing the full solution ends the attempt and applies a larger rating penalty than a wrong move.
+General-puzzle hints highlight only the solution piece's starting square. A correct unaided solve earns points based on difficulty. You can undo incorrect moves and retry as often as you like. Solving after a wrong move without a hint is worth 0, solving with a hint costs 2, and solving after a wrong move following a hint costs 4. Revealing the full solution costs 6.
 ```
 
 These commands add new positions on each run. Use a different seed to expand the bank. Puzzle difficulty is an initial estimate. The first 10 completed general puzzles calibrate the separate puzzle rating. Game practice never changes that rating. Themes can overlap. Profile move statistics cover the owner’s moves in currently retained reviews.

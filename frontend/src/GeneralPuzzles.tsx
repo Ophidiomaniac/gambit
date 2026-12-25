@@ -4,7 +4,9 @@ import { post, type BoardInfo, type Position } from "./api";
 
 type Stats={sources:Record<string,number>;rating:number;calibration_done:number;calibration_total:number;attempts:number;solved:number;
   themes:Record<string,{attempts:number;solved:number}>;available:number};
+type PuzzlePosition={fen:string;last_uci:string|null};
 type Puzzle={id:number;fen:string;last_uci:string|null;status:"active"|"solved"|"failed";ply:number;
+  solver_colour:"w"|"b";wrong_move:boolean;before_reply?:PuzzlePosition|null;
   solver_moves:number;source:string;source_id:string|null;game_url:string|null;rating:number;rating_change:number|null;calibration:boolean;hint_used:boolean;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number|null};
 
 async function api<T>(path:string,body?:unknown):Promise<T>{
@@ -20,7 +22,9 @@ export function GeneralPuzzles(){
   const [hintSquare,setHintSquare]=useState<string|null>(null),[hintBusy,setHintBusy]=useState(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[promotion,setPromotion]=useState<string[]>([]);
   const [preview,setPreview]=useState<Position[]|null>(null),[cursor,setCursor]=useState(0);
-  const fen=preview?.[cursor]?.fen??puzzle?.fen;
+  const [replyPosition,setReplyPosition]=useState<PuzzlePosition|null>(null);
+  const fen=preview?.[cursor]?.fen??replyPosition?.fen??puzzle?.fen;
+  const canPlay=puzzle?.status==="active"&&!puzzle.wrong_move&&!busy&&!hintBusy&&!preview;
   function refresh(){api<Stats>("puzzles").then(setStats).catch(e=>setError(e.message))}
   async function next(){
     setBusy(true);setError("");setPreview(null);setCursor(0);setSelected(null);setHintSquare(null);setPromotion([]);
@@ -34,21 +38,30 @@ export function GeneralPuzzles(){
     post<BoardInfo>("position",{fen},c.signal).then(setInfo).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
     return ()=>c.abort();
   },[fen]);
-  async function answer(uci?:string,give_up=false){
-    if(!puzzle||busy||puzzle.status!=="active")return;
-    setBusy(true);setError("");setSelected(null);setHintSquare(null);setPromotion([]);
-    try{const p=await api<Puzzle>("puzzles/"+puzzle.id,{move:uci,give_up});setPuzzle(p);
-      if(give_up&&p.start_fen){const line=await post<{positions:Position[]}>("line",{fen:p.start_fen,moves:p.solution});setPreview(line.positions);setCursor(0)}
+  async function answer(action:{move:string}|{give_up:true}|{retry:true}){
+    if(!puzzle||busy||hintBusy||puzzle.status!=="active")return;
+    setBusy(true);setError("");setSelected(null);setPromotion([]);
+    try{
+      const p=await api<Puzzle>("puzzles/"+puzzle.id,action);
+      if(p.before_reply){
+        setReplyPosition(p.before_reply);
+        const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        await new Promise(resolve=>window.setTimeout(resolve,reduceMotion?180:340));
+        setReplyPosition(null);
+      }
+      if(p.ply!==puzzle.ply||p.status!=="active")setHintSquare(null);
+      setPuzzle(p);
+      if("give_up" in action&&p.start_fen){const line=await post<{positions:Position[]}>("line",{fen:p.start_fen,moves:p.solution});setPreview(line.positions);setCursor(0)}
       if(p.status!=="active")refresh()}
     catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   function move(from:string,to:string){
-    if(preview||busy||puzzle?.status!=="active")return;
+    if(!canPlay)return;
     const choices=info?.legal.filter(m=>m.uci.slice(0,2)===from&&m.uci.slice(2,4)===to)??[];
-    if(choices.length>1)setPromotion(choices.map(m=>m.uci));else if(choices[0])void answer(choices[0].uci);
+    if(choices.length>1)setPromotion(choices.map(m=>m.uci));else if(choices[0])void answer({move:choices[0].uci});
   }
   function select(sq:string){
-    if(preview||busy||puzzle?.status!=="active")return;
+    if(!canPlay)return;
     if(selected&&info?.legal.some(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq)){move(selected,sq);return}
     setSelected(info?.legal.some(m=>m.uci.slice(0,2)===sq)&&selected!==sq?sq:null);
   }
@@ -58,7 +71,7 @@ export function GeneralPuzzles(){
     catch(e){setError((e as Error).message)}
   }
   async function hint(){
-    if(!puzzle||puzzle.status!=="active"||hintBusy||puzzle.hint_used)return;
+    if(!puzzle||!canPlay||puzzle.hint_used)return;
     setHintBusy(true);setError("");
     try{const h=await api<{square:string}>("puzzles/"+puzzle.id+"/hint",{});setHintSquare(h.square);setPuzzle({...puzzle,hint_used:true})}
     catch(e){setError((e as Error).message)}finally{setHintBusy(false)}
@@ -75,18 +88,21 @@ export function GeneralPuzzles(){
     {puzzle&&<div className="course-layout puzzle-layout"><section className="course-board">
       <div className="course-board-title"><strong>{puzzle.status==="active"?"Find the sequence":puzzle.status==="solved"?"Solved":"Review position"}</strong>
         <span>{preview?"Solution":Math.min(Math.floor(puzzle.ply/2)+1,puzzle.solver_moves)+" / "+puzzle.solver_moves+" moves"}</span></div>
-      <Board fen={fen!} info={info} flipped={(puzzle.start_fen??puzzle.fen).split(" ")[1]==="b"} selected={selected??(!preview?hintSquare:null)}
-        last={preview?preview[cursor]?.uci??null:puzzle.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
-      {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void answer(m)}>{m[4].toUpperCase()}</button>)}</div>}
+      <Board fen={fen!} info={canPlay?info:null} flipped={puzzle.solver_colour==="b"} selected={canPlay?selected:null}
+        hintSquare={canPlay?hintSquare:null} wrongSquare={puzzle.wrong_move?puzzle.last_uci?.slice(2,4):null} moveDuration={260}
+        last={preview?preview[cursor]?.uci??null:replyPosition?.last_uci??puzzle.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+      {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void answer({move:m})}>{m[4].toUpperCase()}</button>)}</div>}
       <div className="actions course-controls">{preview?<><button disabled={!cursor} onClick={()=>setCursor(cursor-1)}>Previous</button>
         <button disabled={cursor>=preview.length-1} onClick={()=>setCursor(cursor+1)}>Next</button><button onClick={()=>setPreview(null)}>Return</button></>:
-        puzzle.status==="active"?<><button disabled={hintBusy||puzzle.hint_used} onClick={()=>void hint()}>{puzzle.hint_used?"Hint used":"Hint · reveal piece"}</button>
-          <button disabled={busy} onClick={()=>void answer(undefined,true)}>Reveal full solution</button></>:
+        puzzle.status==="active"?<>{puzzle.wrong_move&&<button className="primary" disabled={busy} onClick={()=>void answer({retry:true})}>Undo and retry</button>}
+          <button disabled={!canPlay||puzzle.hint_used} onClick={()=>void hint()}>{puzzle.hint_used?"Hint used":"Hint · reveal piece"}</button>
+          <button disabled={busy||hintBusy} onClick={()=>void answer({give_up:true})}>Reveal full solution</button></>:
         <button onClick={()=>void solution()}>Replay solution</button>}</div>
-      {!preview&&puzzle.status==="active"&&<p className="hint puzzle-help-note">Hint highlights only the piece to move and reduces a small amount from a solved puzzle’s rating gain. A wrong move lowers your rating. Revealing the full solution carries a larger rating loss.</p>}
+      {!preview&&puzzle.status==="active"&&<p className="hint puzzle-help-note">Try as many times as you need. A clean solve earns points. A solve after a retry is worth 0, a solve with a hint costs 2, and a solve after a wrong move following a hint costs 4. Revealing the solution costs 6.</p>}
     </section><aside className="course-side"><section className="card course-coach"><h2>Training feedback</h2>
-      <p className="course-feedback">{puzzle.status==="active"?"Find the strongest move for the side to move. The opponent replies automatically.":
-        puzzle.status==="solved"?"Sequence solved. Review the themes and replay the line if you like.":"The move differed from the puzzle solution. Replay the line to see the idea."}</p>
+      <p className="course-feedback" role="status">{puzzle.wrong_move?"That move misses the solution. Undo it when you’re ready to try again.":
+        replyPosition?"Opponent is replying…":puzzle.status==="active"?"Find the strongest move. The opponent replies automatically.":
+        puzzle.status==="solved"?"Sequence solved.": "Solution revealed. Replay the full line to see the idea."}</p>
       {puzzle.status!=="active"&&<><p className="hint">Puzzle difficulty · {puzzle.puzzle_rating}</p>
         {puzzle.rating_change!=null&&<p className="hint">Your puzzle rating · <strong>{puzzle.rating}</strong> ({puzzle.rating_change>0?"+":""}{puzzle.rating_change})</p>}
         {preview&&<p className="solution-line"><strong>Solution</strong> · {preview.slice(1).map(p=>p.san).filter(Boolean).join(" ")}</p>}

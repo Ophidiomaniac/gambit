@@ -49,7 +49,12 @@ def view(db, attempt):
     puzzle = db.get(Puzzle, attempt.puzzle_id)
     board, last = board_for(puzzle, attempt.ply)
     complete = attempt.status != "active"
+    if attempt.off_line_uci:
+        last = attempt.off_line_uci
+        board.push_uci(last)
     return {"id": attempt.id, "fen": board.fen(), "last_uci": last, "status": attempt.status,
+            "solver_colour": puzzle.fen.split()[1],
+            "wrong_move": bool(attempt.off_line_uci and not complete),
             "ply": attempt.ply, "solver_moves": (len(puzzle.solution)+1)//2,
             "rating": attempt.rating_after if complete else attempt.rating_before,
             "rating_change": attempt.rating_after - attempt.rating_before if complete else None,
@@ -85,12 +90,19 @@ def next_puzzle(db):
         return view(db, attempt)
 
 
-def finish(db, attempt, puzzle, solved, penalty=0):
+def finish(db, attempt, puzzle, solved):
     attempt.status = "solved" if solved else "failed"
-    expected = 1 / (1 + 10 ** ((puzzle.rating - attempt.rating_before) / 400))
-    k = 100 if attempt.calibration else 32
-    hint_penalty = 3 if attempt.hint_used and solved else 0
-    attempt.rating_after = max(600, min(2600, round(attempt.rating_before + k*(int(solved)-expected) - hint_penalty - penalty)))
+    if not solved:
+        delta = -6
+    elif attempt.hint_used:
+        delta = -4 if attempt.wrong_after_hint else -2
+    elif attempt.had_wrong_move:
+        delta = 0
+    else:
+        expected = 1 / (1 + 10 ** ((puzzle.rating - attempt.rating_before) / 400))
+        k = 100 if attempt.calibration else 32
+        delta = round(k * (1 - expected))
+    attempt.rating_after = max(600, min(2600, attempt.rating_before + delta))
     attempt.finished_at = utcnow()
     db.add(RatingEvent(event_key=f"general-puzzle:{attempt.id}", kind="general_puzzle",
                        rating=attempt.rating_after, details={"puzzle_id": puzzle.id, "solved": solved}))
@@ -98,35 +110,42 @@ def finish(db, attempt, puzzle, solved, penalty=0):
                     count=1, details={"puzzle_id": puzzle.id, "themes": puzzle.themes}))
 
 
-def answer(db, attempt_id, uci=None, give_up=False):
+def answer(db, attempt_id, uci=None, give_up=False, retry=False):
     with _lock:
         attempt = db.get(PuzzleAttempt, attempt_id)
         if not attempt: raise CoachError(404, "Puzzle attempt not found")
         if attempt.status != "active": return view(db, attempt)
         puzzle = db.get(Puzzle, attempt.puzzle_id)
-        board, _ = board_for(puzzle, attempt.ply)
+        before_reply = None
         if give_up:
-            finish(db, attempt, puzzle, False, penalty=24)
+            attempt.off_line_uci = None
+            finish(db, attempt, puzzle, False)
+        elif retry:
+            attempt.off_line_uci = None
         else:
+            if attempt.off_line_uci:
+                raise CoachError(409, "Undo the wrong move before trying again")
+            board, _ = board_for(puzzle, attempt.ply)
             try: move = chess.Move.from_uci(uci or "")
             except ValueError as exc: raise CoachError(422, "Invalid move") from exc
             if move not in board.legal_moves: raise CoachError(422, "Choose a legal move")
+            board.push(move)
             if move.uci() != puzzle.solution[attempt.ply]:
-                finish(db, attempt, puzzle, False)
-            else:
-                after_move = board.copy(stack=False)
-                after_move.push(move)
-                if after_move.is_checkmate():
+                attempt.off_line_uci = move.uci()
+                if board.is_checkmate():
                     finish(db, attempt, puzzle, True)
-                    db.commit()
-                    return view(db, attempt)
+                else:
+                    attempt.had_wrong_move = True
+                    attempt.wrong_after_hint = attempt.wrong_after_hint or attempt.hint_used
+            else:
                 attempt.ply += 1
                 if attempt.ply < len(puzzle.solution):
-                    attempt.ply += 1  # Replay the opponent's verified reply.
+                    before_reply = {"fen": board.fen(), "last_uci": move.uci()}
+                    attempt.ply += 1
                 if attempt.ply >= len(puzzle.solution):
                     finish(db, attempt, puzzle, True)
         db.commit()
-        return view(db, attempt)
+        return {**view(db, attempt), "before_reply": before_reply}
 
 
 def hint(db, attempt_id):
@@ -134,6 +153,7 @@ def hint(db, attempt_id):
         attempt = db.get(PuzzleAttempt, attempt_id)
         if not attempt: raise CoachError(404, "Puzzle attempt not found")
         if attempt.status != "active": raise CoachError(409, "This puzzle is already complete")
+        if attempt.off_line_uci: raise CoachError(409, "Undo the wrong move before asking for a hint")
         puzzle = db.get(Puzzle, attempt.puzzle_id)
         if attempt.ply >= len(puzzle.solution): raise CoachError(409, "No move remains to hint")
         attempt.hint_used = True

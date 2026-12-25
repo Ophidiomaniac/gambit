@@ -1,8 +1,9 @@
 import chess
+import pytest
 from sqlalchemy import select
 from app.database import get_db
 from app.main import app
-from app.puzzle_models import Puzzle, PuzzleAttempt
+from app.puzzle_models import Puzzle
 from app.study_models import RatingEvent
 from ml.endgames.course import COURSES
 from ml.tactics.traits import move_traits
@@ -24,6 +25,8 @@ def test_puzzles_resume_multi_move_and_calibrate(client):
     assert client.post("/api/training/puzzles/next", json={}).json()["id"] == first["id"]
     middle = client.post(f"/api/training/puzzles/{first['id']}", json={"move": "g1f3"}).json()
     assert middle["status"] == "active" and middle["last_uci"] == "b8c6"
+    assert middle["before_reply"]["last_uci"] == "g1f3"
+    assert chess.Board(middle["before_reply"]["fen"]).turn == chess.BLACK
     result = client.post(f"/api/training/puzzles/{first['id']}", json={"move": "f1b5"}).json()
     assert result["status"] == "solved" and result["rating"] > 1200
     assert result["rating_change"] == result["rating"] - first["rating"]
@@ -39,28 +42,39 @@ def test_puzzles_resume_multi_move_and_calibrate(client):
     assert len(list(db.scalars(select(RatingEvent).where(RatingEvent.kind == "general_puzzle")))) == 10
 
 
-def test_puzzle_hint_shows_only_piece_and_wrong_move_lowers_rating(client):
+@pytest.mark.parametrize(("actions", "expected"), [
+    (["wrong", "wrong"], 0),
+    (["hint"], -2),
+    (["wrong", "hint"], -2),
+    (["hint", "wrong", "wrong"], -4),
+    (["hint", "wrong", "reveal"], -6),
+])
+def test_puzzle_retries_and_help_rating(client, actions, expected):
     db = next(app.dependency_overrides[get_db]())
     seed(db, 1)
     puzzle = client.post("/api/training/puzzles/next", json={}).json()
-    hint = client.post(f"/api/training/puzzles/{puzzle['id']}/hint", json={}).json()
-    assert hint == {"square": "g1", "hint_used": True}
-    result = client.post(f"/api/training/puzzles/{puzzle['id']}", json={"move": "f2f3"}).json()
-    assert result["status"] == "failed" and result["rating"] < puzzle["rating"]
-    assert result["hint_used"] is True and result["solution"]
-
-
-def test_revealing_solution_costs_more_than_wrong_answer():
-    from types import SimpleNamespace
-    from ml.puzzles import service
-    class Sink:
-        def add(self, _): pass
-    puzzle = SimpleNamespace(id=1, rating=1200, themes=[])
-    wrong = SimpleNamespace(id=1, rating_before=1200, calibration=False, hint_used=False)
-    reveal = SimpleNamespace(id=2, rating_before=1200, calibration=False, hint_used=False)
-    service.finish(Sink(), wrong, puzzle, False)
-    service.finish(Sink(), reveal, puzzle, False, penalty=24)
-    assert reveal.rating_after == wrong.rating_after - 24
+    endpoint = f"/api/training/puzzles/{puzzle['id']}"
+    for action in actions:
+        if action == "hint":
+            assert client.post(endpoint + "/hint", json={}).json() == {"square": "g1", "hint_used": True}
+        elif action == "wrong":
+            wrong = client.post(endpoint, json={"move": "f2f3"}).json()
+            assert wrong["status"] == "active" and wrong["wrong_move"]
+            assert wrong["rating_change"] is None and not wrong["solution"]
+            assert chess.Board(wrong["fen"]).piece_at(chess.F3) == chess.Piece(chess.PAWN, chess.WHITE)
+            assert client.post("/api/training/puzzles/next", json={}).json()["fen"] == wrong["fen"]
+            assert client.post(endpoint, json={"move": "g1f3"}).status_code == 409
+            retry = client.post(endpoint, json={"retry": True}).json()
+            assert retry["fen"] == puzzle["fen"] and not retry["wrong_move"]
+    if "reveal" in actions:
+        result = client.post(endpoint, json={"give_up": True}).json()
+        assert result["status"] == "failed" and result["solution"]
+    else:
+        client.post(endpoint, json={"move": "g1f3"}).raise_for_status()
+        result = client.post(endpoint, json={"move": "f1b5"}).json()
+        assert result["status"] == "solved"
+    assert result["rating_change"] == expected
+    assert client.get("/api/training/puzzles").json()["attempts"] == 1
 
 
 def test_rating_change_depends_on_player_and_puzzle_ratings():
@@ -71,16 +85,15 @@ def test_rating_change_depends_on_player_and_puzzle_ratings():
         def add(self, _):
             pass
 
-    def change(player_rating, puzzle_rating, solved):
+    def change(player_rating, puzzle_rating):
         puzzle = SimpleNamespace(id=1, rating=puzzle_rating, themes=[])
-        attempt = SimpleNamespace(id=1, rating_before=player_rating, calibration=False, hint_used=False)
-        service.finish(Sink(), attempt, puzzle, solved)
+        attempt = SimpleNamespace(id=1, rating_before=player_rating, calibration=False,
+                                  hint_used=False, had_wrong_move=False)
+        service.finish(Sink(), attempt, puzzle, True)
         return attempt.rating_after - player_rating
 
-    assert [change(1200, rating, True) for rating in (1000, 1200, 1400)] == [8, 16, 24]
-    assert [change(1200, rating, False) for rating in (1000, 1200, 1400)] == [-24, -16, -8]
-    assert change(1400, 1200, True) < change(1200, 1200, True)
-    assert change(1400, 1200, False) < change(1200, 1200, False)
+    assert [change(1200, rating) for rating in (1000, 1200, 1400)] == [8, 16, 24]
+    assert change(1400, 1200) < change(1200, 1200)
 
 
 def test_game_practice_does_not_change_puzzle_or_gambit_rating(client):

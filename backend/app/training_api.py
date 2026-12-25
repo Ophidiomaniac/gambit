@@ -13,6 +13,7 @@ router = APIRouter(prefix="/api/training", tags=["training"])
 class Answer(BaseModel):
     move: str | None = Field(default=None, pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
     give_up: bool = False
+    retry: bool = False
 
 
 class EndgameAction(BaseModel):
@@ -33,7 +34,7 @@ def next_puzzle(db: Session = Depends(get_db)):
 
 @router.post("/puzzles/{attempt_id}")
 def answer(attempt_id: int, body: Answer, db: Session = Depends(get_db)):
-    return call(service.answer, db, attempt_id, body.move, body.give_up)
+    return call(service.answer, db, attempt_id, body.move, body.give_up, body.retry)
 
 
 @router.post("/puzzles/{attempt_id}/hint")
