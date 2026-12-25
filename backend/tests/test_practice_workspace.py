@@ -40,3 +40,25 @@ def test_unrated_game_uses_labelled_gambit_estimate(client):
     assert recent["rating_estimated"] is True
     assert recent["your_rating"] > 0
     assert recent["opponent_rating"] == 0
+
+
+def test_game_puzzle_completion_counts_unique_positions_after_retry(client, monkeypatch):
+    from app.models import AnalyzedMove
+    from ml.coaching import training
+    run = seed(client)
+    session = app.dependency_overrides[get_db]()
+    db = next(session)
+    try:
+        move = db.get(AnalyzedMove, (run, 1))
+        move.lines = [{"uci": ["d2d4"], "san": ["d4"], "cp": 20, "mate": None}]
+        db.commit()
+    finally:
+        session.close()
+    monkeypatch.setattr(training, "examine_choice", lambda *args: (None, []))
+    url = f"/api/coach/training/{run}/1"
+    attempt = "a" * 32
+    assert not client.post(url, json={"uci": "e2e4", "attempt": attempt}).json()["correct"]
+    assert client.post(url, json={"uci": "d2d4", "attempt": attempt}).json()["correct"]
+    assert client.post(url, json={"uci": "d2d4", "attempt": "b" * 32}).json()["correct"]
+    progress = client.get("/api/coach/progress").json()["training_progress"]["game_puzzles"]
+    assert progress == {"total": 1, "solved": 1, "remaining": 0}

@@ -16,6 +16,16 @@ from ml.coaching.service import CoachError
 from ml.coaching.study import ERRORS
 
 
+def eligible(move):
+    if move.forced or move.label.lower() not in ERRORS or not move.lines:
+        return False
+    for line in move.lines[:3]:
+        variation = evidence.variation(move.fen_before, line.get("uci", []), limit=1)
+        if variation["uci"]:
+            return variation["uci"][0] != move.uci
+    return False
+
+
 def pool(db, tag=None):
     runs = db.scalars(select(GameAnalysis).where(GameAnalysis.status == "complete"))
     for run in runs:
@@ -25,11 +35,9 @@ def pool(db, tag=None):
             continue
         for move in db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run.id,
                                                          AnalyzedMove.colour == colour)):
-            if move.forced or move.label.lower() not in ERRORS or not move.lines:
+            if not eligible(move):
                 continue
             facts = evidence.position_evidence(move)
-            if not facts["lines"] or facts["lines"][0]["uci"][0] == move.uci:
-                continue
             if tag and tag not in facts["tags"]:
                 continue
             yield run, game, move, facts
@@ -134,6 +142,11 @@ def answer(db, analysis_id, ply, uci, attempt):
     if punishment and not correct:
         explanation += f" The opponent can reply {punishment[1]}."
     rating_update(db, move, correct, attempt)
+    if correct:
+        key = f"game-puzzle-solved:{analysis_id}:{ply}"
+        if not db.scalar(select(Activity.id).where(Activity.event_key == key)):
+            db.add(Activity(event_key=key, kind="game_puzzle_solved", count=1,
+                            details={"analysis_id": analysis_id, "ply": ply}))
     db.commit()
     return {"correct": correct, "best": best["san"][0], "line": best["san"], "punishment": punishment,
             "best_uci": best["uci"], "punishment_uci": punishment_uci, "explanation": explanation}

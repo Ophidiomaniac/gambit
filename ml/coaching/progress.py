@@ -12,6 +12,8 @@ from ml.coaching import ratings as rating_service
 
 
 def report(db):
+    from ml.coaching import training
+    available = set()
     rating_service.ensure_games(db)
     ratings = {"chesscom": [], "gambit": [], "coach_practice": []}
     rows = db.execute(select(Game, AccountGame).join(AccountGame, AccountGame.game_id == Game.id)
@@ -36,6 +38,8 @@ def report(db):
             labels[move.label] += 1
             by_player[move.colour][move.label] += 1
             if move.colour == colour:
+                if training.eligible(move):
+                    available.add((run.id, move.ply))
                 counts[move.label] += 1
                 bucket = phases.setdefault(phase(chess.Board(move.fen_before)), {"moves": 0, "errors": 0})
                 bucket["moves"] += 1
@@ -64,8 +68,18 @@ def report(db):
                        "opponent_rating": opponent_rating or 0, "finished_at": run.finished_at})
     attempts = list(db.scalars(select(Activity).where(Activity.kind == "coach_practice")))
     correct = sum(bool(a.details.get("correct")) for a in attempts)
+    solved_events = list(db.scalars(select(Activity).where(Activity.kind == "game_puzzle_solved")))
+    solved = {(a.details.get("analysis_id"), a.details.get("ply")) for a in solved_events}
+    solved.update((a.details.get("analysis_id"), a.details.get("ply")) for a in attempts if a.details.get("correct"))
+    solved_count = len(available & solved)
+    other_kinds = {"general_puzzles": "general_puzzle_solved", "opening_lessons": "opening_lesson_completed",
+                   "opening_challenges": "opening_challenge_completed", "endgame_lessons": "endgame_lesson_completed",
+                   "endgame_challenges": "endgame_challenge_completed"}
+    other = {key: sum(db.scalars(select(Activity.count).where(Activity.kind == kind))) for key, kind in other_kinds.items()}
     return {"phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
             "ratings": ratings, "owner_labels": dict(counts), "player_labels": {k: dict(v) for k, v in by_player.items()},
             "recent_games": recent[:20], "practice": {"attempts": len(attempts), "correct": correct},
+            "training_progress": {"game_puzzles": {"total": len(available), "solved": solved_count,
+                                                    "remaining": len(available) - solved_count}, **other},
             "rating_note": "Ratings are provisional estimates. "
                            "Gambit combines analyzed move quality and practice, starting from Chess.com or 1200."}

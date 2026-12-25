@@ -312,7 +312,8 @@ def record_activity(body: ActivityRequest, db: Session = Depends(get_db)):
 def activity(db: Session = Depends(get_db)):
     from datetime import timedelta
     since = utcnow() - timedelta(days=365)
-    events = db.scalars(select(Activity).where(Activity.occurred_at >= since).order_by(Activity.occurred_at))
+    events = db.scalars(select(Activity).where(Activity.occurred_at >= since,
+                                             Activity.kind != "game_puzzle_solved").order_by(Activity.occurred_at))
     days = {}
     for event in events:
         day = event.occurred_at.date().isoformat()
