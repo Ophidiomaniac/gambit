@@ -1,16 +1,21 @@
 name: gambit
 services:
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: mysql+pymysql://${GAMBIT_DB_USER:-gambit}:${GAMBIT_DB_PASSWORD:?Set GAMBIT_DB_PASSWORD in .env}@mysql:3306/gambit
       GAMBIT_SESSION_SECRET: ${GAMBIT_SESSION_SECRET:?Set GAMBIT_SESSION_SECRET in .env}
       STOCKFISH_PATH: /usr/games/stockfish
       LLM_BASE_URL: http://llm-server:8000
+      LLM_MODEL: mugiwara-9b
+      PYTHONDONTWRITEBYTECODE: '1'
     ports:
       - "127.0.0.1:8001:8000"
     volumes:
       - ./backend:/app
+      - ./ml:/app/ml:ro
       - ${GAMBIT_ASSETS_DIR:-/mnt/d/GambitDB}:/assets
     networks:
       - default

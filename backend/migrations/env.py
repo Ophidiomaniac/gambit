@@ -1,6 +1,7 @@
 from alembic import context
 from app.database import Base, engine
 from app import models
+from ml.coaching import models as coach_models
 
 if context.is_offline_mode():
     context.configure(url=str(engine().url), target_metadata=Base.metadata, literal_binds=True)
