@@ -48,8 +48,9 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
   return <div className="board" ref={ref} aria-label="Chessboard">
     {ranks.flatMap((rank,row)=>columns.map((file,col)=>{
       const sq=file+rank,piece=pieces[sq],dark=(files.indexOf(file)+rank)%2===1;
+      const checked=!!info?.check && piece===(info.turn==="white"?"K":"k");
       return <button key={sq} data-square={sq}
-        className={["square",dark?"dark":"light",selected===sq?"selected":"",last&&(last.slice(0,2)===sq||last.slice(2,4)===sq)?"last":""].join(" ")}
+        className={["square",dark?"dark":"light",selected===sq?"selected":"",checked?"in-check":"",last&&(last.slice(0,2)===sq||last.slice(2,4)===sq)?"last":""].join(" ")}
         aria-label={sq+(piece?" "+(piece===piece.toUpperCase()?"white ":"black ")+piece.toUpperCase():"")}
         onClick={()=>onSelect(sq)}
         onDragOver={e=>{if(free||targets.has(sq)){e.preventDefault();e.dataTransfer.dropEffect="move"}}}

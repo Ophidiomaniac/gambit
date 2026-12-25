@@ -51,8 +51,8 @@ export function sound(kind:"move"|"capture"|"check"|"mate"){
   const notes=kind==="mate"?[440,330,220]:kind==="check"?[660,880]:kind==="capture"?[260,170]:[420];
   notes.forEach((freq,i)=>{
     const ctx=audio!,t=ctx.currentTime+i*.065,osc=ctx.createOscillator(),gain=ctx.createGain();
-    osc.type="sine";osc.frequency.setValueAtTime(freq,t);
-    gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.09,t+.008);
+    osc.type="triangle";osc.frequency.setValueAtTime(freq,t);
+    gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.38,t+.008);
     gain.gain.exponentialRampToValueAtTime(.0001,t+.085);
     osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.09);
   });
