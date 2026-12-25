@@ -318,12 +318,14 @@ def record_activity(body: ActivityRequest, db: Session = Depends(get_db)):
 @router.get("/activity")
 def activity(db: Session = Depends(get_db)):
     from datetime import timedelta
-    since = utcnow() - timedelta(days=365)
+    ist_offset = timedelta(hours=5, minutes=30)
+    today_ist = (utcnow() + ist_offset).date()
+    since = datetime.combine(today_ist - timedelta(days=89), day_time.min) - ist_offset
     events = db.scalars(select(Activity).where(Activity.occurred_at >= since,
                                              Activity.kind.not_in(["game_puzzle_solved", "archived_game"])).order_by(Activity.occurred_at))
     days = {}
     for event in events:
-        day = event.occurred_at.date().isoformat()
+        day = (event.occurred_at + ist_offset).date().isoformat()
         counts = days.setdefault(day, {})
         counts[event.kind] = counts.get(event.kind, 0) + event.count
     return {"days": days}

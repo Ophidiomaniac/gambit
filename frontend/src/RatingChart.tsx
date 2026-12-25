@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { indiaDay } from "./indiaTime";
 import type { Progress } from "./progressApi";
 
 const series=[
@@ -7,7 +8,7 @@ const series=[
   {key:"coach_practice",name:"Puzzle rating",color:"#b582f1"}
 ] as const;
 const day=86400000;
-const dayValue=(date:string)=>Date.parse(date.slice(0,10)+"T00:00:00Z");
+const dayValue=(date:string)=>Date.parse(indiaDay(date)+"T00:00:00Z");
 const dateLabel=(n:number)=>new Date(n).toLocaleDateString(undefined,{month:"short",day:"numeric",timeZone:"UTC"});
 
 export function RatingChart({ratings,duration,setDuration}:{ratings:Progress["ratings"];duration:string;setDuration:(v:string)=>void}){

@@ -3,50 +3,62 @@ import { libraryRequest } from "./libraryApi";
 import { progressRequest, type Progress } from "./progressApi";
 import { ProgressCharts, StudyReports } from "./ProgressCharts";
 import { TrainingProgress } from "./TrainingProgress";
+import { indiaDay } from "./indiaTime";
 
 type Days=Record<string,Record<string,number>>;
-function dayKey(d:Date){return d.toISOString().slice(0,10)}
 function kindName(kind:string){
   return ({import:"Imported games",analysis:"Board analysis",game_review:"Game reviews",
     coach_lesson:"Lessons saved",coach_review:"Lessons reviewed",coach_practice:"Coach practice",bot_game:"Bot games"} as Record<string,string>)[kind]??kind.replaceAll("_"," ");
 }
 export function ActivityView({active}:{active:boolean}){
-  const [days,setDays]=useState<Days>({}),[error,setError]=useState(""),[selected,setSelected]=useState("");
+  const [days,setDays]=useState<Days>({}),[error,setError]=useState("");
+  const [tip,setTip]=useState<{key:string;left:number;top:number}|null>(null);
   const [report,setReport]=useState<Progress|null>(null),[duration,setDuration]=useState("30");
   useEffect(()=>{
     if(active)progressRequest().then(setReport).catch(e=>setError(e.message));
     if(active)libraryRequest<{days:Days}>("activity").then(r=>setDays(r.days)).catch(e=>setError(e.message));
+    if(!active)setTip(null);
   },[active]);
-  const today=new Date(),end=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()));
-  const first=new Date(end);first.setUTCDate(first.getUTCDate()-364);first.setUTCDate(first.getUTCDate()-first.getUTCDay());
-  const cells:Date[]=[];
-  for(let d=new Date(first);d<=end;d.setUTCDate(d.getUTCDate()+1))cells.push(new Date(d));
-  const total=Object.values(days).reduce((sum,k)=>sum+Object.values(k).reduce((a,b)=>a+b,0),0);
-  const breakdown=Object.entries(days[selected]??{}).sort((a,b)=>b[1]-a[1]);
+  const end=Date.parse(indiaDay(new Date())+"T00:00:00Z");
+  const cells=Array.from({length:90},(_,i)=>new Date(end-(89-i)*86400000).toISOString().slice(0,10));
+  const padding=new Date(cells[0]+"T00:00:00Z").getUTCDay();
+  const total=cells.reduce((sum,key)=>sum+Object.values(days[key]??{}).reduce((a,b)=>a+b,0),0);
+  const breakdown=tip?Object.entries(days[tip.key]??{}).sort((a,b)=>b[1]-a[1]):[];
   const count=breakdown.reduce((sum,[,n])=>sum+n,0);
+  function show(key:string,el:HTMLButtonElement){
+    const r=el.getBoundingClientRect();
+    setTip({key,left:Math.max(8,Math.min(window.innerWidth-220,r.left+r.width/2-105)),top:r.top>120?r.top-8:r.bottom+8});
+  }
   return <div className="profile-view"><div className="heading"><div><div className="eyebrow">TRAINING / ACTIVITY</div><h1>Profile</h1>
-    <p>Your recent Gambit activity, grouped by UTC day.</p></div></div>
-    {report&&<><ProgressCharts report={report} duration={duration} setDuration={setDuration}/><ResultsTable results={report.game_results??[]} duration={duration}/><StudyReports report={report}/><TrainingProgress progress={report.training_progress}/></>}
-    <section className="card"><div className="row"><h2>Last 365 days</h2>
-      </div><p className="hint">Each square shows recorded actions for one UTC day. Select a day to see its breakdown.</p><p className="muted">{total} recorded actions</p>
-      {error&&<p className="error">{error}</p>}
-      <div className="heatmap-wrap"><div className="heatmap">{cells.map(d=>{
-        const key=dayKey(d),entries=Object.entries(days[key]??{}),n=entries.reduce((sum,[,v])=>sum+v,0);
-        const description=key+" · "+n+" actions"+entries.map(([k,v])=>" · "+kindName(k)+": "+v).join("");
-        return <button key={key} type="button" className={"heat-cell level-"+(n===0?0:n<3?1:n<8?2:n<20?3:4)}
-          aria-label={description} title={description} onMouseEnter={()=>setSelected(key)}
-          onFocus={()=>setSelected(key)} onClick={()=>setSelected(key)}/>;
-      })}</div></div>
+    <p>Your Gambit activity, grouped by Indian Standard Time (IST).</p></div></div>
+    {error&&<p className="error">{error}</p>}
+    {report&&<><div className="profile-ratings"><ProgressCharts report={report} duration={duration} setDuration={setDuration}/></div>
+      <div className="profile-grid"><ResultsTable results={report.game_results??[]} duration={duration}/><TrainingProgress progress={report.training_progress}/></div>
+      <div className="profile-grid"><StudyReports report={report}/>{Calendar()}</div></>}
+    {!report&&Calendar()}
+    {tip&&<div className="activity-tooltip" role="tooltip" style={{left:tip.left,top:tip.top,transform:tip.top>120?"translateY(-100%)":undefined}}>
+      <strong>{tip.key} · {count} actions</strong>{breakdown.length?breakdown.map(([k,n])=><span key={k}>{kindName(k)} · {n}</span>):<span>No activity</span>}
+    </div>}
+  </div>;
+  function Calendar(){
+    return <section className="card activity-calendar"><h2>Last 90 days</h2>
+      <p className="hint">Daily activity in IST. Hover or focus a square for details.</p><p className="muted">{total} recorded actions</p>
+      <div className="heatmap-wrap"><div className="heatmap">
+        {Array.from({length:padding},(_,i)=><span key={"pad"+i}/>)}
+        {cells.map(key=>{
+          const entries=Object.entries(days[key]??{}),n=entries.reduce((sum,[,v])=>sum+v,0);
+          return <button key={key} type="button" className={"heat-cell level-"} style={{background:n===0?"#29363a":n<3?"#285a48":n<8?"#398061":n<20?"#4ca77d":"#78dfaa"}}
+            aria-label={key+" · "+n+" actions"} onMouseEnter={e=>show(key,e.currentTarget)} onMouseLeave={()=>setTip(null)}
+            onFocus={e=>show(key,e.currentTarget)} onBlur={()=>setTip(null)} onClick={e=>show(key,e.currentTarget)}/>;
+        })}</div></div>
       <p className="hint">Less <span className="heat-legend">{[0,1,2,3,4].map(n=><i key={n} className={"heat-cell level-"+n}/>)}</span> More</p>
-      {selected&&<div className="activity-breakdown"><strong>{selected} · {count} actions</strong>
-        {breakdown.map(([kind,n])=><span key={kind}>{kindName(kind)} · {n}</span>)}</div>}
     </section>
-  </div>
+  }
 }
 
 function ResultsTable({results,duration}:{results:Progress["game_results"];duration:string}){
-  const today=Date.parse(new Date().toISOString().slice(0,10)+"T00:00:00Z");
-  const selected=results.filter(r=>duration==="All"||Date.parse(r.date.slice(0,10)+"T00:00:00Z")>=today-(Number(duration)-1)*86400000);
+  const today=Date.parse(indiaDay(new Date())+"T00:00:00Z");
+  const selected=results.filter(r=>duration==="All"||Date.parse(indiaDay(r.date)+"T00:00:00Z")>=today-(Number(duration)-1)*86400000);
   type Row={name:string;games:typeof selected};
   function table(rows:Row[],label:string){
     return <div className="results-table-wrap"><table className="results-table">
