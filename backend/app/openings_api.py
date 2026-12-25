@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Activity
 from ml.openings.course import COURSE, BY_ID, advance
+from ml.openings import curriculum
+from app.coach_api import call
 
 router = APIRouter(prefix="/api/openings", tags=["openings"])
 
@@ -25,8 +27,12 @@ def completed(db):
 @router.get("")
 def catalog(db: Session = Depends(get_db)):
     done = completed(db)
+    progress = {e.event_key.removeprefix("course:"): e.details for e in db.scalars(
+        select(Activity).where(Activity.kind == "course_progress"))}
     return [{"id": l.id, "title": l.title, "colour": l.colour, "idea": l.idea,
-             "lesson_done": (l.id, "lesson") in done, "challenge_done": (l.id, "challenge") in done}
+             "lesson_done": (l.id, "lesson") in done, "challenge_done": (l.id, "challenge") in done,
+             "started": l.id in progress, "stage": progress.get(l.id, {}).get("stage", 0),
+             "completed": [int(k) for k,v in progress.get(l.id, {}).get("stages", {}).items() if v.get("done")]}
             for l in COURSE]
 
 
@@ -61,3 +67,14 @@ def play(lesson_id: str, body: Attempt, db: Session = Depends(get_db)):
     if body.mode == "challenge":
         state["hint"] = None
     return state
+
+
+class CurriculumAction(BaseModel):
+    action: str = Field(pattern=r"^(open|reset|undo|next|move)$")
+    stage: int | None = Field(default=None, ge=0, le=9)
+    move: str | None = Field(default=None, pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
+
+
+@router.post("/{lesson_id}/session")
+def course_session(lesson_id: str, body: CurriculumAction, db: Session = Depends(get_db)):
+    return call(curriculum.session, db, lesson_id, body.action, body.stage, body.move)
