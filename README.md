@@ -105,6 +105,14 @@ docker compose exec -T backend python -m ml.puzzles.generate --count 240
 docker compose exec -T backend python -m ml.puzzles.generate --advanced --count 40 --seed 2026 --max-candidates 500
 # Optional longer sequences
 docker compose exec -T backend python -m ml.puzzles.generate --long --count 6 --seed 2048 --max-candidates 150
+
+Import a quality-filtered sample of up to 1,500 Lichess puzzles (compressed data is streamed directly into MySQL):
+
+```bash
+docker compose exec -T backend python -m ml.puzzles.import_lichess --limit 1500
+```
+
+Lichess publishes this export under CC0. Gambit stores source IDs, source-game links, ratings, popularity, and theme metadata with imported puzzles.
 ```
 
 These commands add new positions on each run. Use a different seed to expand the bank. Puzzle difficulty is an initial estimate. The first 10 completed general puzzles calibrate the separate puzzle rating. Game practice never changes that rating. Themes can overlap. Profile move statistics cover the owner’s moves in currently retained reviews.

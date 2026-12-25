@@ -3,7 +3,7 @@ import random
 import threading
 
 import chess
-from sqlalchemy import select
+from sqlalchemy import select, func
 
 from app.models import Activity, utcnow
 from app.puzzle_models import Puzzle, PuzzleAttempt
@@ -29,7 +29,8 @@ def stats(db):
             row = themes.setdefault(theme, {"attempts": 0, "solved": 0})
             row["attempts"] += 1
             row["solved"] += int(attempt.status == "solved")
-    return {"rating": attempts[-1].rating_after if attempts else 1200,
+    sources = dict(db.execute(select(Puzzle.source, func.count(Puzzle.id)).group_by(Puzzle.source)).all())
+    return {"sources": sources, "rating": attempts[-1].rating_after if attempts else 1200,
             "calibration_done": min(CALIBRATION, len(attempts)), "calibration_total": CALIBRATION,
             "attempts": len(attempts), "solved": sum(a.status == "solved" for a in attempts),
             "themes": themes, "available": len(list(db.scalars(select(Puzzle.id))))}
@@ -53,7 +54,8 @@ def view(db, attempt):
             "rating": attempt.rating_after if complete else attempt.rating_before,
             "calibration": attempt.calibration, "themes": puzzle.themes if complete else [],
             "solution": puzzle.solution if complete else [], "start_fen": puzzle.fen if complete else None,
-            "puzzle_rating": puzzle.rating if complete else None}
+            "puzzle_rating": puzzle.rating if complete else None, "source": puzzle.source,
+            "source_id": puzzle.source_id if complete else None, "game_url": puzzle.game_url if complete else None}
 
 
 def next_puzzle(db):
@@ -109,6 +111,12 @@ def answer(db, attempt_id, uci=None, give_up=False):
             if move.uci() != puzzle.solution[attempt.ply]:
                 finish(db, attempt, puzzle, False)
             else:
+                after_move = board.copy(stack=False)
+                after_move.push(move)
+                if after_move.is_checkmate():
+                    finish(db, attempt, puzzle, True)
+                    db.commit()
+                    return view(db, attempt)
                 attempt.ply += 1
                 if attempt.ply < len(puzzle.solution):
                     attempt.ply += 1  # Replay the opponent's verified reply.

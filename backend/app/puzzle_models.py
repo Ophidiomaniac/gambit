@@ -14,6 +14,12 @@ class Puzzle(Base):
     solution: Mapped[list] = mapped_column(JSON)
     themes: Mapped[list] = mapped_column(JSON)
     rating: Mapped[int] = mapped_column(Integer, index=True)
+    source: Mapped[str] = mapped_column(String(16), default="generated", server_default="generated")
+    source_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    rating_deviation: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    popularity: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    plays: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    game_url: Mapped[str | None] = mapped_column(String(256), nullable=True)
 
 
 class PuzzleAttempt(Base):
