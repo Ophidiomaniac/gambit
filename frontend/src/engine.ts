@@ -6,6 +6,7 @@ export async function streamAnalysis(fen:string, signal:AbortSignal, update:(a:A
   const response=await fetch("/api/chess/analyse-stream",{
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fen}),signal
   });
+  if(response.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
   if(!response.ok||!response.body)throw new Error("Unable to start Stockfish");
   const reader=response.body.getReader(),decoder=new TextDecoder();
   let buffer="";

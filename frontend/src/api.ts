@@ -10,6 +10,7 @@ export async function post<T>(path: string, body: unknown, signal?: AbortSignal)
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body), signal,
   });
+  if(response.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     throw new Error(typeof data.detail === "string" ? data.detail : "Request failed");

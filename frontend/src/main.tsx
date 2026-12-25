@@ -4,6 +4,7 @@ import { post, type Position, type BoardInfo, type Game, type Analysis } from ".
 import { Board, squares } from "./Board";
 import { Piece } from "./Piece";
 import { Icon } from "./Icon";
+import { AuthGate } from "./AuthGate";
 import { MoveTable } from "./MoveTable";
 import { streamAnalysis } from "./engine";
 import { editFen, pgnFrom, unlockAudio, sound, moveSound } from "./study";
@@ -157,7 +158,7 @@ function App(){
   const branched=positions.length!==original.length||positions.some((p,i)=>p.fen!==original[i]?.fen);
   return <div className="shell">
     <header className="topbar"><div className="brand"><span className="brand-icon">♞</span>Gambit</div>
-      <span className="divider"/><span className="muted">Analysis workspace</span><span className="local">● Local workspace</span>
+      <span className="divider"/><span className="muted">Analysis workspace</span><span className="local">● Local workspace</span><button className="logout" onClick={()=>window.dispatchEvent(new Event("gambit-logout"))}>Sign out</button>
     </header>
     <main>
       <div className="heading"><div><div className="eyebrow">STUDY / ANALYSIS</div><h1>Position analysis</h1>
@@ -251,4 +252,4 @@ function App(){
     </section></div>}
   </div>
 }
-createRoot(document.getElementById("root")!).render(<App/>);
+createRoot(document.getElementById("root")!).render(<AuthGate><App/></AuthGate>);
