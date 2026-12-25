@@ -19,9 +19,16 @@ def test_illegal_move_and_fen(client):
 
 
 def test_engine_pv_is_legal(client):
+    from app import chess_api
+
     fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-    r = client.post("/api/chess/analyse", json={"fen": fen, "seconds": 0.2})
+    with chess_api.stream_engine_slot:
+        r = client.post("/api/chess/analyse", json={"fen": fen, "seconds": 0.2})
     assert r.status_code == 200
+    warm_engine = chess_api.short_engine
+    assert warm_engine is not None
+    assert client.post("/api/chess/analyse", json={"fen": fen, "seconds": 0.2}).status_code == 200
+    assert chess_api.short_engine is warm_engine
     for line in r.json()["lines"]:
         assert line["uci"]
         assert client.post("/api/chess/line", json={"fen": fen, "moves": line["uci"]}).status_code == 200

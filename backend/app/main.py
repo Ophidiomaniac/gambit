@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy import create_engine, text
 
-from app.chess_api import router as chess_router
+from app.chess_api import close_short_engine, router as chess_router
 from app.auth import AuthGate, router as auth_router
 from app.library import router as library_router
 from app.reviews import router as review_router
@@ -20,6 +20,7 @@ from app import puzzle_models
 @asynccontextmanager
 async def lifespan(app):
     yield
+    close_short_engine()
     from ml.human.maia import close
     close()
 

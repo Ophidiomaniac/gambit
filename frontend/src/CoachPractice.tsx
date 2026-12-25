@@ -18,6 +18,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
   const [line,setLine]=useState<Position[]>([]),[cursor,setCursor]=useState(0),[selected,setSelected]=useState<string|null>(null);
   const [info,setInfo]=useState<BoardInfo|null>(null),[result,setResult]=useState<Result|null>(null);
   const [score,setScore]=useState<Pick<EngineLine,"cp"|"mate">|null>(null),[lines,setLines]=useState<EngineLine[]>([]),[showLines,setShowLines]=useState(true);
+  const [engineStatus,setEngineStatus]=useState("");
   const [comment,setComment]=useState(""),[commentBusy,setCommentBusy]=useState(false);
   const [error,setError]=useState(""),[busy,setBusy]=useState(false),[promotion,setPromotion]=useState<string[]>([]);
   const attempt=useRef(attemptId()),commentId=useRef(0);
@@ -30,13 +31,17 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
   useEffect(()=>{
     if(!fen)return;
     const c=new AbortController();setInfo(null);setScore(null);setLines([]);setSelected(null);setPromotion([]);
+    setEngineStatus(result?.correct?"Stockfish is calculating…":"");
     post<BoardInfo>("position",{fen},c.signal).then(setInfo).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
     async function evaluate(){
-      for(let i=0;i<4&&!c.signal.aborted;i++){
-        try{
-          const data=await post<{lines:EngineLine[]}>("analyse",{fen,seconds:result?.correct ? .4 : .25,multipv:result?.correct?3:1},c.signal);
-          if(!c.signal.aborted){setScore(data.lines[0]??null);if(result?.correct)setLines(data.lines)}return;
-        }catch(e){if(c.signal.aborted)return;await new Promise(r=>setTimeout(r,500*(i+1)))}
+      try{
+        const data=await post<{lines:EngineLine[]}>("analyse",{fen,seconds:result?.correct ? .4 : .25,multipv:result?.correct?3:1},c.signal);
+        if(c.signal.aborted)return;
+        setScore(data.lines[0]??null);
+        if(result?.correct)setLines(data.lines);
+        setEngineStatus("");
+      }catch(e){
+        if(!c.signal.aborted)setEngineStatus((e as Error).message);
       }
     }
     void evaluate();
@@ -128,7 +133,10 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
           {commentBusy&&<p className="hint">Coach is reviewing the move…</p>}
           {result?.correct&&<label className="switch"><input type="checkbox" checked={showLines} onChange={e=>setShowLines(e.target.checked)}/>Show lines</label>}
         </section>
-        {result?.correct&&showLines&&<ContinuationLines lines={lines} fen={fen!} onPlay={(l,n)=>void playSuggested(l,n)}/>}</aside>
+        {result?.correct&&showLines&&<>
+          {engineStatus&&<p className="hint" role="status">{engineStatus}</p>}
+          <ContinuationLines lines={lines} fen={fen!} onPlay={(l,n)=>void playSuggested(l,n)}/>
+        </>}</aside>
       </div>
     </>}
   </section>

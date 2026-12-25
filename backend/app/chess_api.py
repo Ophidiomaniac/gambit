@@ -13,7 +13,16 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/chess", tags=["chess"])
-engine_slot = threading.BoundedSemaphore(1)
+stream_engine_slot = threading.BoundedSemaphore(1)
+short_engine_slot = threading.BoundedSemaphore(1)
+short_engine: chess.engine.SimpleEngine | None = None
+
+
+def close_short_engine():
+    global short_engine
+    if short_engine is not None:
+        short_engine.close()
+        short_engine = None
 
 
 class LoadRequest(BaseModel):
@@ -113,17 +122,19 @@ def line(request: LineRequest):
 
 @router.post("/analyse")
 def analyse(request: AnalysisRequest):
+    global short_engine
     board = board_from_fen(request.fen)
     if board.is_game_over():
         return {"lines": [], "engine": None}
-    if not engine_slot.acquire(blocking=False):
+    if not short_engine_slot.acquire(timeout=20):
         raise HTTPException(503, detail="Stockfish is busy. Try again shortly.")
     try:
-        path = os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish")
-        with chess.engine.SimpleEngine.popen_uci(path, timeout=10) as engine:
-            engine.configure({"Threads": 1, "Hash": 64})
-            results = engine.analyse(board, chess.engine.Limit(time=request.seconds), multipv=request.multipv)
-            name = engine.id.get("name", "Stockfish")
+        if short_engine is None:
+            path = os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish")
+            short_engine = chess.engine.SimpleEngine.popen_uci(path, timeout=15)
+            short_engine.configure({"Threads": 1, "Hash": 64})
+        results = short_engine.analyse(board, chess.engine.Limit(time=request.seconds), multipv=request.multipv)
+        name = short_engine.id.get("name", "Stockfish")
         lines = []
         for info in results:
             score = info["score"].white()
@@ -142,9 +153,10 @@ def analyse(request: AnalysisRequest):
             })
         return {"engine": name, "lines": lines}
     except (OSError, chess.engine.EngineError, TimeoutError) as exc:
+        close_short_engine()
         raise HTTPException(503, detail="Stockfish analysis failed") from exc
     finally:
-        engine_slot.release()
+        short_engine_slot.release()
 
 
 @router.post("/analyse-stream")
@@ -158,7 +170,7 @@ def analyse_stream(request: StreamRequest):
         if board.is_game_over():
             yield event({"type": "done", "lines": []})
             return
-        if not engine_slot.acquire(blocking=False):
+        if not stream_engine_slot.acquire(blocking=False):
             yield event({"type": "busy"})
             return
         transport = None
@@ -209,7 +221,7 @@ def analyse_stream(request: StreamRequest):
                 stream.stop()
             if transport is not None:
                 transport.close()
-            engine_slot.release()
+            stream_engine_slot.release()
 
     return StreamingResponse(events(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
