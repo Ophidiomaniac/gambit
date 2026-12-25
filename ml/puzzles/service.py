@@ -61,7 +61,7 @@ def view(db, attempt):
             "calibration": attempt.calibration, "hint_used": attempt.hint_used,
             "themes": puzzle.themes if complete else [],
             "solution": puzzle.solution if complete else [], "start_fen": puzzle.fen if complete else None,
-            "puzzle_rating": puzzle.rating if complete else None, "source": puzzle.source,
+            "puzzle_rating": puzzle.rating, "source": puzzle.source,
             "source_id": puzzle.source_id if complete else None, "game_url": puzzle.game_url if complete else None}
 
 

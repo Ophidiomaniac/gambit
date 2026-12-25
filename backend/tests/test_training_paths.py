@@ -22,6 +22,7 @@ def test_puzzles_resume_multi_move_and_calibrate(client):
     seed(db)
     first = client.post("/api/training/puzzles/next", json={}).json()
     assert first["last_uci"] == "e7e5" and first["solver_moves"] == 2 and not first["themes"]
+    assert 900 <= first["puzzle_rating"] <= 1450 and not first["solution"]
     assert client.post("/api/training/puzzles/next", json={}).json()["id"] == first["id"]
     middle = client.post(f"/api/training/puzzles/{first['id']}", json={"move": "g1f3"}).json()
     assert middle["status"] == "active" and middle["last_uci"] == "b8c6"

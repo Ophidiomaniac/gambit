@@ -7,7 +7,7 @@ type Stats={sources:Record<string,number>;rating:number;calibration_done:number;
 type PuzzlePosition={fen:string;last_uci:string|null};
 type Puzzle={id:number;fen:string;last_uci:string|null;status:"active"|"solved"|"failed";ply:number;
   solver_colour:"w"|"b";wrong_move:boolean;before_reply?:PuzzlePosition|null;
-  solver_moves:number;source:string;source_id:string|null;game_url:string|null;rating:number;rating_change:number|null;calibration:boolean;hint_used:boolean;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number|null};
+  solver_moves:number;source:string;source_id:string|null;game_url:string|null;rating:number;rating_change:number|null;calibration:boolean;hint_used:boolean;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number};
 
 async function api<T>(path:string,body?:unknown):Promise<T>{
   const r=await fetch("/api/training/"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -87,7 +87,7 @@ export function GeneralPuzzles(){
     </section>}
     {puzzle&&<div className="course-layout puzzle-layout"><section className="course-board">
       <div className="course-board-title"><strong>{puzzle.status==="active"?"Find the sequence":puzzle.status==="solved"?"Solved":"Review position"}</strong>
-        <span>{preview?"Solution":Math.min(Math.floor(puzzle.ply/2)+1,puzzle.solver_moves)+" / "+puzzle.solver_moves+" moves"}</span></div>
+        <span>Puzzle rating {puzzle.puzzle_rating} · {preview?"Solution":Math.min(Math.floor(puzzle.ply/2)+1,puzzle.solver_moves)+" / "+puzzle.solver_moves+" moves"}</span></div>
       <Board fen={fen!} info={canPlay?info:null} flipped={puzzle.solver_colour==="b"} selected={canPlay?selected:null}
         hintSquare={canPlay?hintSquare:null} wrongSquare={puzzle.wrong_move?puzzle.last_uci?.slice(2,4):null} moveDuration={260}
         last={preview?preview[cursor]?.uci??null:replyPosition?.last_uci??puzzle.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
@@ -103,7 +103,7 @@ export function GeneralPuzzles(){
       <p className="course-feedback" role="status">{puzzle.wrong_move?"That move misses the solution. Undo it when you’re ready to try again.":
         replyPosition?"Opponent is replying…":puzzle.status==="active"?"Find the strongest move. The opponent replies automatically.":
         puzzle.status==="solved"?"Sequence solved.": "Solution revealed. Replay the full line to see the idea."}</p>
-      {puzzle.status!=="active"&&<><p className="hint">Puzzle difficulty · {puzzle.puzzle_rating}</p>
+      {puzzle.status!=="active"&&<>
         {puzzle.rating_change!=null&&<p className="hint">Your puzzle rating · <strong>{puzzle.rating}</strong> ({puzzle.rating_change>0?"+":""}{puzzle.rating_change})</p>}
         {preview&&<p className="solution-line"><strong>Solution</strong> · {preview.slice(1).map(p=>p.san).filter(Boolean).join(" ")}</p>}
         <p className="hint">Source · {puzzle.source==="lichess"?"Lichess":"Gambit generated"}{puzzle.source_id?" · "+puzzle.source_id:""}</p>
