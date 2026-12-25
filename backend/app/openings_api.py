@@ -1,0 +1,50 @@
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import Activity
+from ml.openings.course import COURSE, BY_ID, advance
+
+router = APIRouter(prefix="/api/openings", tags=["openings"])
+
+
+class Attempt(BaseModel):
+    mode: str = Field(pattern="^(lesson|challenge)$")
+    path: list[str] = Field(default_factory=list, max_length=100)
+    move: str | None = Field(default=None, pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
+
+
+def completed(db):
+    events = db.scalars(select(Activity).where(Activity.kind.in_(
+        ["opening_lesson_completed", "opening_challenge_completed"])))
+    return {(e.details.get("lesson"), e.details.get("mode")) for e in events}
+
+
+@router.get("")
+def catalog(db: Session = Depends(get_db)):
+    done = completed(db)
+    return [{"id": l.id, "title": l.title, "colour": l.colour, "idea": l.idea,
+             "lesson_done": (l.id, "lesson") in done, "challenge_done": (l.id, "challenge") in done}
+            for l in COURSE]
+
+
+@router.post("/{lesson_id}")
+def play(lesson_id: str, body: Attempt, db: Session = Depends(get_db)):
+    lesson = BY_ID.get(lesson_id)
+    if not lesson:
+        raise HTTPException(404, "Opening lesson not found")
+    try:
+        state = advance(lesson, body.path, body.move)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if state["complete"] and body.move is not None:
+        key = f"opening:{lesson_id}:{body.mode}"
+        if not db.scalar(select(Activity.id).where(Activity.event_key == key)):
+            db.add(Activity(event_key=key, kind=f"opening_{body.mode}_completed",
+                            count=1, details={"lesson": lesson_id, "mode": body.mode}))
+            db.commit()
+    if body.mode == "challenge":
+        state["hint"] = None
+    return state

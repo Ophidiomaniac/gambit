@@ -26,3 +26,5 @@
 .report-row{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px;text-transform:capitalize}
 .report-track{flex:1;height:7px;background:#344149;border-radius:6px;overflow:hidden}
 .report-track i{display:block;height:100%;background:#de8340}
+
+.opening-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}.opening-history{line-height:1.7;overflow-wrap:anywhere}.opening-grid .lesson-item h3{margin:.5rem 0}

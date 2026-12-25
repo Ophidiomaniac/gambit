@@ -26,9 +26,9 @@ Maia-3 runs locally and supplies up to three 2600-rated lines and one line using
 
 Personal positions are drawn from analyzed games, shuffled, graded and tracked with a provisional puzzle rating. The practice board supports retry and free exploration after solving. General puzzle import, a persistent spaced-repetition schedule, adaptive difficulty and broader motif validation remain.
 
-## Phase 5 · Opening trainer — planned
+## Phase 5 · Opening trainer — first release implemented
 
-Build White and Black repertoires, lessons, sidelines, transposition handling, recall tests and mastery tracking.
+Eight guided White and Black opening lines include interactive recall challenges, position-based transposition handling for the London lines, and separate completion tracking. Broader repertoires, spaced repetition and mastery calibration remain.
 
 ## Phase 6 · Human-like practice — planned
 
@@ -44,4 +44,4 @@ Add weekly training plans, long-term revision priorities, milestones and adaptiv
 
 ## Recommended next milestone
 
-Finish Phase 4 with a persistent review schedule and due-position queue, then add a general-puzzle source and difficulty calibration. Keep all downloaded datasets on D: or in the database.
+Expand the opening repertoire and add spaced repetition. Phase 4 still needs a persistent review schedule, general-puzzle source and difficulty calibration. Keep all downloaded datasets on D: or in the database.

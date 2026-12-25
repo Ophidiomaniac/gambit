@@ -52,7 +52,7 @@ The workspace starts with the standard chess position. Load a FEN/PGN or enable 
 For access from another device on the same trusted Wi-Fi, run this from WSL in the Gambit directory
 
 ```bash
-docker compose -f compose.yaml -f compose.lan.yaml --profile lan up -d --build lan-web
+docker compose -f compose.yaml -f compose.maia.yaml -f compose.lan.yaml --profile lan up -d --build lan-web
 ```
 
 Open `http://WINDOWS_LAN_IP:8080` on the other device. Find the Windows Wi-Fi IPv4 address with `ipconfig`. If Windows Firewall blocks access, allow TCP 8080 on the Private network profile only. The LAN service serves compiled frontend assets and proxies the API. MySQL remains bound to localhost. Login is required. Use a trusted network because LAN HTTP is unencrypted.
@@ -104,3 +104,7 @@ The single-analysis migration refuses to run if an installation contains multipl
 Keep source code in the Gambit repository. Store downloaded models, tablebases, external game files and documents under `D:\GambitDB` (mounted as `/mnt/d/GambitDB` in WSL), or store application records in the MySQL database. Docker-managed database volumes remain on Docker Desktop's configured D: disk. Do not download datasets or model weights into the repository. Development build output goes to the frontend container's temporary directory, and dependencies live in Docker volumes or images.
 
 After updating the schema, run `docker compose exec -T backend alembic upgrade head`. The backend and frontend share the existing Compose deployment. No additional model download is required for the current coach.
+
+## Opening lessons
+
+Open the Openings tab to practise eight White and Black repertoires. Guided lessons offer move hints, while challenges test recall. Completions are tracked separately in Activity.

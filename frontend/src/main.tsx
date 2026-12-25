@@ -10,6 +10,7 @@ import { ActivityView } from "./ActivityView";
 import { ReviewView } from "./ReviewView";
 import { CoachView } from "./CoachPanel";
 import { CoachPractice } from "./CoachPractice";
+import { OpeningsView } from "./OpeningsView";
 import { recordAnalysis } from "./libraryApi";
 import { MoveTable } from "./MoveTable";
 import { streamAnalysis } from "./engine";
@@ -34,7 +35,7 @@ function lineGroups(fen:string,moves:string[]){
   return groups;
 }
 function App(){
-  const [view,setView]=useState<"analysis"|"games"|"activity"|"review"|"coach"|"practice">("analysis");
+  const [view,setView]=useState<"analysis"|"games"|"activity"|"review"|"coach"|"practice"|"openings">("analysis");
   const [practiceTag,setPracticeTag]=useState("all"),[practiceOpened,setPracticeOpened]=useState(false);
   const [reviewId,setReviewId]=useState<number|null>(null);
   const [reviewTarget,setReviewTarget]=useState<{analysisId:number;ply:number}|null>(null);
@@ -173,8 +174,8 @@ function App(){
   return <div className="shell">
     <header className="topbar"><div className="brand"><span className="brand-icon">♞</span>Gambit</div>
       <span className="divider"/><nav className="main-nav" aria-label="Workspace">
-        {(["analysis","games","activity","coach"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
-          {v==="games"?"Game library":v==="analysis"?"Board analysis":v==="coach"?"Coach":"Activity"}</button>)}
+        {(["analysis","games","activity","coach","openings"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
+          {v==="games"?"Game library":v==="analysis"?"Board analysis":v==="coach"?"Coach":v==="openings"?"Openings":"Activity"}</button>)}
         {practiceOpened&&<button className={view==="practice"?"current":""} onClick={()=>setView("practice")}>Game practice</button>}
       </nav><span className="local">● Local workspace</span><button className="logout" onClick={()=>window.dispatchEvent(new Event("gambit-logout"))}>Sign out</button>
     </header>
@@ -263,6 +264,7 @@ function App(){
       </div>
       <div hidden={view!=="games"}><GameLibrary active={view==="games"} openGame={id=>{setReviewTarget(null);setReviewId(id);setView("review")}}/></div>
       <div hidden={view!=="activity"}><ActivityView active={view==="activity"}/></div>
+      {view==="openings"&&<OpeningsView/>}
       {view==="coach"&&<CoachView openPractice={tag=>{setPracticeTag(tag);setPracticeOpened(true);setView("practice")}} openReview={(id,analysisId,ply)=>{setReviewTarget({analysisId,ply});setReviewId(id);setView("review")}}/>}
       {view==="practice"&&<div className="practice-view"><div className="heading"><div><div className="eyebrow">COACH / PRACTICE</div><h1>Game practice</h1><p>Find the strongest move in positions from your games.</p></div></div><CoachPractice key={practiceTag} tag={practiceTag==="all"?undefined:practiceTag} close={()=>setView("coach")}/></div>}
       {view==="review"&&reviewId!==null&&<ReviewView gameId={reviewId} target={reviewTarget} back={()=>setView(reviewTarget?"coach":"games")}/>}
