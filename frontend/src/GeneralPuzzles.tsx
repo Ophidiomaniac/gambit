@@ -98,7 +98,7 @@ export function GeneralPuzzles(){
           <button disabled={!canPlay||puzzle.hint_used} onClick={()=>void hint()}>{puzzle.hint_used?"Hint used":"Hint · reveal piece"}</button>
           <button disabled={busy||hintBusy} onClick={()=>void answer({give_up:true})}>Reveal full solution</button></>:
         <button onClick={()=>void solution()}>Replay solution</button>}</div>
-      {!preview&&puzzle.status==="active"&&<p className="hint puzzle-help-note">Try as many times as you need. A clean solve earns points. A solve after a retry is worth 0, a solve with a hint costs 2, and a solve after a wrong move following a hint costs 4. Revealing the solution costs 6.</p>}
+      {!preview&&puzzle.status==="active"&&<p className="hint puzzle-help-note">Retry as often as you like. An unaided solve after a mistake is worth 0. A hint, a mistake after a hint, and revealing the solution carry progressively larger penalties scaled to the puzzle’s difficulty relative to your rating.</p>}
     </section><aside className="course-side"><section className="card course-coach"><h2>Training feedback</h2>
       <p className="course-feedback" role="status">{puzzle.wrong_move?"That move misses the solution. Undo it when you’re ready to try again.":
         replyPosition?"Opponent is replying…":puzzle.status==="active"?"Find the strongest move. The opponent replies automatically.":

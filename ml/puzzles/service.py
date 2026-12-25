@@ -92,16 +92,20 @@ def next_puzzle(db):
 
 def finish(db, attempt, puzzle, solved):
     attempt.status = "solved" if solved else "failed"
+    expected = 1 / (1 + 10 ** ((puzzle.rating - attempt.rating_before) / 400))
+    k = 100 if attempt.calibration else 32
+    clean_gain = round(k * (1 - expected))
     if not solved:
-        delta = -6
+        penalty_tier = 3
     elif attempt.hint_used:
-        delta = -4 if attempt.wrong_after_hint else -2
-    elif attempt.had_wrong_move:
-        delta = 0
+        penalty_tier = 2 if attempt.wrong_after_hint else 1
     else:
-        expected = 1 / (1 + 10 ** ((puzzle.rating - attempt.rating_before) / 400))
-        k = 100 if attempt.calibration else 32
-        delta = round(k * (1 - expected))
+        penalty_tier = 0
+    if penalty_tier:
+        # Keep the tiers distinct even when the clean reward rounds to very few points.
+        delta = -max(penalty_tier, round(clean_gain * penalty_tier / 5))
+    else:
+        delta = 0 if attempt.had_wrong_move else clean_gain
     attempt.rating_after = max(600, min(2600, attempt.rating_before + delta))
     attempt.finished_at = utcnow()
     db.add(RatingEvent(event_key=f"general-puzzle:{attempt.id}", kind="general_puzzle",

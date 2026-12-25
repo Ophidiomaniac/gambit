@@ -44,10 +44,10 @@ def test_puzzles_resume_multi_move_and_calibrate(client):
 
 @pytest.mark.parametrize(("actions", "expected"), [
     (["wrong", "wrong"], 0),
-    (["hint"], -2),
-    (["wrong", "hint"], -2),
-    (["hint", "wrong", "wrong"], -4),
-    (["hint", "wrong", "reveal"], -6),
+    (["hint"], -3),
+    (["wrong", "hint"], -3),
+    (["hint", "wrong", "wrong"], -6),
+    (["hint", "wrong", "reveal"], -9),
 ])
 def test_puzzle_retries_and_help_rating(client, actions, expected):
     db = next(app.dependency_overrides[get_db]())
@@ -85,15 +85,21 @@ def test_rating_change_depends_on_player_and_puzzle_ratings():
         def add(self, _):
             pass
 
-    def change(player_rating, puzzle_rating):
+    def change(player_rating, puzzle_rating, *, hint_used=False, wrong_after_hint=False, solved=True):
         puzzle = SimpleNamespace(id=1, rating=puzzle_rating, themes=[])
         attempt = SimpleNamespace(id=1, rating_before=player_rating, calibration=False,
-                                  hint_used=False, had_wrong_move=False)
-        service.finish(Sink(), attempt, puzzle, True)
+                                  hint_used=hint_used, had_wrong_move=wrong_after_hint,
+                                  wrong_after_hint=wrong_after_hint)
+        service.finish(Sink(), attempt, puzzle, solved)
         return attempt.rating_after - player_rating
 
     assert [change(1200, rating) for rating in (1000, 1200, 1400)] == [8, 16, 24]
     assert change(1400, 1200) < change(1200, 1200)
+    assert change(1200, 1063) == 10
+    assert change(1200, 1063, hint_used=True) == -2
+    assert change(1200, 1063, hint_used=True, wrong_after_hint=True) == -4
+    assert change(1200, 1063, solved=False) == -6
+    assert change(1200, 1400, solved=False) == -14
 
 
 def test_game_practice_does_not_change_puzzle_or_gambit_rating(client):
