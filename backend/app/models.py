@@ -28,7 +28,10 @@ class Game(Base):
     __tablename__ = "games"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     source_key: Mapped[str] = mapped_column(String(64), unique=True)
-    url: Mapped[str] = mapped_column(String(512))
+    url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    source: Mapped[str] = mapped_column(String(16), default="chesscom", server_default="chesscom")
+    owner_colour: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    owner_outcome: Mapped[str | None] = mapped_column(String(8), nullable=True)
     pgn: Mapped[str] = mapped_column(Text)
     played_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     white: Mapped[str] = mapped_column(String(64))
@@ -73,3 +76,38 @@ class Activity(Base):
     count: Mapped[int] = mapped_column(Integer, default=1)
     occurred_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     details: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class GameAnalysis(Base):
+    __tablename__ = "game_analyses"
+    __table_args__ = (UniqueConstraint("game_id", "version"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    game_id: Mapped[int] = mapped_column(ForeignKey("games.id"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    mode: Mapped[str] = mapped_column(String(16))
+    settings: Mapped[dict] = mapped_column(JSON)
+    engine: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    completed: Mapped[int] = mapped_column(Integer, default=0)
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AnalyzedMove(Base):
+    __tablename__ = "analyzed_moves"
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("game_analyses.id"), primary_key=True)
+    ply: Mapped[int] = mapped_column(Integer, primary_key=True)
+    fen_before: Mapped[str] = mapped_column(String(128))
+    fen_after: Mapped[str] = mapped_column(String(128))
+    san: Mapped[str] = mapped_column(String(16))
+    uci: Mapped[str] = mapped_column(String(5))
+    colour: Mapped[str] = mapped_column(String(5))
+    move_number: Mapped[int] = mapped_column(Integer)
+    before_score: Mapped[dict] = mapped_column(JSON)
+    after_score: Mapped[dict] = mapped_column(JSON)
+    lines: Mapped[list] = mapped_column(JSON)
+    label: Mapped[str] = mapped_column(String(16))
+    cp_loss: Mapped[int] = mapped_column(Integer)
+    forced: Mapped[bool] = mapped_column(Boolean)
