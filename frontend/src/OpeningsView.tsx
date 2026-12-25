@@ -1,11 +1,23 @@
 import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
+import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo, type Position } from "./api";
 
-type Lesson={id:string;title:string;colour:"white"|"black";idea:string;lesson_done:boolean;challenge_done:boolean};
-type State={fen:string;path:string[];history:{uci:string;san:string}[];complete:boolean;feedback:string|null;hint:string|null};
-type Mode="lesson"|"challenge";
+type Lesson={id:string;title:string;colour:"white"|"black";idea:string;started:boolean;stage:number;completed:number[]};
+type CourseState={stage:number;stages:string[];completed:number[];unit:number;unit_count:number;done:boolean;attempts:number;correct:number;fen:string;history:{uci:string;san:string}[];coach:string;reading:{title:string;body:string}[];examples:{title:string;fen:string;history:{uci:string;san:string}[];positions:Position[]}[];hint:string|null;pending:boolean;wrong:boolean};
 type HumanLines={elo:number;lines:{opening:string;fen:string;lines:{san:string[];uci:string[]}[]}[]};
+const descriptions=[
+  "Understand the position and the plans behind the opening.",
+  "Compare this opening with related systems and identify the differences.",
+  "Follow the main line with the coach explaining each move.",
+  "Play the main line from memory. Hints are available.",
+  "Explore two common variations with move-by-move coaching.",
+  "Practise the variations with optional hints.",
+  "Respond to your opponent's deviations and tactical threats.",
+  "Recognise when the opening ends and how to choose a middlegame plan.",
+  "Solve unfamiliar positions without hints to test your mastery.",
+  "Play the opening against a rating-matched opponent. The coach can explain mistakes and you can undo."
+];
 async function request<T>(path:string,body?:unknown):Promise<T>{
   const r=await fetch("/api/openings"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
@@ -15,78 +27,114 @@ async function request<T>(path:string,body?:unknown):Promise<T>{
 }
 export function OpeningsView(){
   const [catalog,setCatalog]=useState<Lesson[]>([]),[lesson,setLesson]=useState<Lesson|null>(null);
-  const [mode,setMode]=useState<Mode>("lesson"),[state,setState]=useState<State|null>(null),[info,setInfo]=useState<BoardInfo|null>(null);
+  const [state,setState]=useState<CourseState|null>(null),[info,setInfo]=useState<BoardInfo|null>(null);
   const [selected,setSelected]=useState<string|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[hint,setHint]=useState(false);
-  const [human,setHuman]=useState<HumanLines|null>(null),[humanStatus,setHumanStatus]=useState(""),[preview,setPreview]=useState<Position[]|null>(null),[previewIndex,setPreviewIndex]=useState(0);
-  const displayFen=preview?.[previewIndex]?.fen??state?.fen;
-  useEffect(()=>{
-    setHuman(null);setPreview(null);setPreviewIndex(0);setHumanStatus("");
-    if(!lesson)return;
-    let live=true;setHumanStatus("Calculating continuations…");
-    fetch("/api/openings/"+lesson.id+"/maia").then(async r=>{const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Predictions unavailable");return data as HumanLines}).then(data=>{if(live){setHuman(data);setHumanStatus("")}}).catch(e=>{if(live)setHumanStatus(e.message)});
-    return ()=>{live=false};
-  },[lesson?.id]);
+  const [human,setHuman]=useState<HumanLines|null>(null),[humanStatus,setHumanStatus]=useState("");
+  const [preview,setPreview]=useState<Position[]|null>(null),[previewIndex,setPreviewIndex]=useState(0);
+  const [exampleIndex,setExampleIndex]=useState(0),[examplePly,setExamplePly]=useState<number|null>(null);
+  const example=state?.examples[exampleIndex];
+  const examplePosition=example?.positions[examplePly??example.positions.length-1];
+  const fen=preview?.[previewIndex]?.fen??examplePosition?.fen??state?.fen;
   function refresh(){request<Lesson[]>("").then(setCatalog).catch(e=>setError(e.message))}
   useEffect(()=>{refresh()},[]);
   useEffect(()=>{
+    setHuman(null);setHumanStatus("");
+    if(!lesson)return;
+    let live=true;setHumanStatus("Calculating predicted continuations…");
+    request<HumanLines>("/"+lesson.id+"/maia").then(data=>{if(live){setHuman(data);setHumanStatus("")}}).catch(()=>{if(live)setHumanStatus("Predicted continuations are currently unavailable.")});
+    return ()=>{live=false};
+  },[lesson?.id]);
+  useEffect(()=>{
     setInfo(null);setSelected(null);
-    if(!displayFen)return;
+    if(!fen)return;
     const c=new AbortController();
-    post<BoardInfo>("position",{fen:displayFen},c.signal).then(setInfo).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
+    post<BoardInfo>("position",{fen},c.signal).then(setInfo).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
     return ()=>c.abort();
-  },[displayFen]);
-  async function start(l:Lesson,m:Mode){
-    setBusy(true);setError("");setHint(false);
-    try{const s=await request<State>("/"+l.id,{mode:m});setLesson(l);setMode(m);setState(s)}
-    catch(e){setError((e as Error).message)}finally{setBusy(false)}
-  }
-  async function play(uci:string){
-    if(!lesson||!state||state.complete||busy)return;
-    setBusy(true);setError("");setSelected(null);
-    try{const s=await request<State>("/"+lesson.id,{mode,path:state.path,move:uci});setState(s);setHint(false);if(s.complete)refresh()}
-    catch(e){setError((e as Error).message)}finally{setBusy(false)}
-  }
-  async function showHuman(fen:string,moves:string[]){
-    try{const data=await post<{positions:Position[]}>("line",{fen,moves});setPreview(data.positions);setPreviewIndex(0)}catch(e){setError((e as Error).message)}
+  },[fen]);
+  async function action(l:Lesson,act:string,stage?:number,move?:string){
+    if(busy)return;
+    setBusy(true);setError("");setHint(false);setPreview(null);setSelected(null);setExampleIndex(0);setExamplePly(null);
+    try{
+      const s=await request<CourseState>("/"+l.id+"/session",{action:act,stage,move});
+      setLesson(l);setState(s);
+    }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   function move(from:string,to:string){
-    if(preview)return;
+    if(!lesson||!state||preview||busy||state.done||state.pending||state.reading.length)return;
     const choice=info?.legal.find(m=>m.uci.slice(0,2)===from&&m.uci.slice(2,4)===to);
-    if(choice)void play(choice.uci);
+    if(choice)void action(lesson,"move",state.stage,choice.uci);
   }
   function select(sq:string){
-    if(preview)return;
+    if(preview||busy||!state||state.done||state.pending||state.reading.length)return;
     if(selected&&info?.legal.some(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq)){move(selected,sq);return}
     setSelected(info?.legal.some(m=>m.uci.slice(0,2)===sq)&&selected!==sq?sq:null);
   }
-  return <div><div className="heading"><div><div className="eyebrow">TRAINING / OPENINGS</div><h1>Opening lessons</h1>
-    <p>Learn a repertoire through guided moves, then test your recall in a challenge.</p></div></div>
+  async function showHuman(f:string,moves:string[]){
+    try{const data=await post<{positions:Position[]}>("line",{fen:f,moves});setPreview(data.positions);setPreviewIndex(0)}catch(e){setError((e as Error).message)}
+  }
+  function close(){setLesson(null);setState(null);setPreview(null);setError("");refresh()}
+  return <div className="course-view">
+    <div className="heading"><div><div className="eyebrow">TRAINING / OPENINGS</div><h1>Opening courses</h1>
+      <p>Learn a repertoire with guided moves, practice, challenges and a final opening game.</p></div></div>
     {error&&<p className="error" role="alert">{error}</p>}
-    {!lesson||!state?<section className="card"><h2>Opening course</h2><p className="hint">Choose a White or Black opening. Lesson and challenge completions are tracked separately.</p>
-      <div className="opening-grid">{catalog.map(l=><article className="lesson-item" key={l.id}>
-        <span className="pill">Play as {l.colour}</span><h3>{l.title}</h3><p className="hint">{l.idea}</p>
-        <div className="actions"><button disabled={busy} onClick={()=>void start(l,"lesson")}>{l.lesson_done?"Repeat lesson":"Start lesson"}</button>
-          <button disabled={busy} onClick={()=>void start(l,"challenge")}>{l.challenge_done?"Repeat challenge":"Challenge"}</button></div>
-      </article>)}</div></section>:<>
-      <div className="row"><h2>{lesson.title} · {mode==="lesson"?"Lesson":"Challenge"}</h2>
-        <button onClick={()=>{setLesson(null);setState(null);refresh()}}>Back to course</button></div>
-      <div className="workspace"><section className="board-area">
-        <Board fen={displayFen!} info={info} flipped={lesson.colour==="black"} selected={selected}
-          last={preview?preview[previewIndex]?.uci??null:state.history[state.history.length-1]?.uci??null} onSelect={select} onMove={move} arrows={[]} free={false}/>
-        {preview&&<div className="actions"><button onClick={()=>setPreviewIndex(Math.max(0,previewIndex-1))}>‹</button><button onClick={()=>setPreviewIndex(Math.min(preview.length-1,previewIndex+1))}>›</button><button onClick={()=>setPreview(null)}>Return to lesson</button></div>}
-        <div className="actions practice-board-controls"><button disabled={busy} onClick={()=>void start(lesson,mode)}>Restart</button>
-          {state.complete&&<button className="primary" onClick={()=>void start(lesson,mode==="lesson"?"challenge":"lesson")}>{mode==="lesson"?"Try challenge":"Repeat lesson"}</button>}</div>
-      </section><aside className="panels"><section className="card"><h2>{state.complete?"Completed":"Your move"}</h2>
-        <p>{lesson.idea}</p><p className="hint">{state.complete?"Your completion is saved.":"Play as "+lesson.colour+". The opponent replies automatically."}</p>
-        {state.feedback&&<p role="status">{state.feedback}</p>}
-        {!state.complete&&mode==="lesson"&&<><button onClick={()=>setHint(!hint)}>{hint?"Hide hint":"Show hint"}</button>
-          {hint&&<p className="hint">Look for {state.hint??"the next move"}.</p>}</>}
-        <h3>Move sequence</h3><p className="opening-history">{state.history.map((m,i)=><React.Fragment key={i}>{i>0&&" · "}{m.san}</React.Fragment>)}</p>
-      </section><section className="card"><h2>Predicted continuations</h2><p className="hint">Predicted continuations from the end of each opening line{human?" at "+human.elo+" ELO":""}.</p>
-        {humanStatus&&<p className="hint">{humanStatus}</p>}
-        {human?.lines.map((l,i)=><div key={i}><h3>Opening line {i+1}</h3><p className="opening-history">{l.opening}</p>
-          {l.lines.map((v,j)=><button className="maia-line" key={j} onClick={()=>void showHuman(l.fen,v.uci)}>Line {j+1} · {v.san.join(" ")}</button>)}</div>)}
-      </section></aside></div>
+    {!lesson||!state?<div className="course-catalog">
+      {(["white","black"] as const).map(colour=><section className="card" key={colour}>
+        <h2>Play as {colour}</h2><p className="hint">{colour==="white"?"Openings for the first move.":"Defences for the second move."}</p>
+        <div className="opening-grid">{catalog.filter(l=>l.colour===colour).map(l=><article className="lesson-item" key={l.id}>
+          <h3>{l.title}</h3><p className="hint">{l.idea}</p>
+          <div className="course-card-bottom"><span>{l.completed.length}/10 stages</span>
+            <button className="primary" disabled={busy} onClick={()=>void action(l,"open",l.completed.length===10?0:undefined)}>
+              {l.completed.length===10?"Revisit":l.started?"Resume":"Start"}</button></div>
+        </article>)}</div>
+      </section>)}
+    </div>:<>
+      <div className="course-title"><div><span className="pill">Playing as {lesson.colour}</span><h2>{lesson.title}</h2></div>
+        <button onClick={close}>All openings</button></div>
+      <div className="course-layout">
+        <section className="course-board">
+          <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>
+            {state.unit_count>0&&<span>Position {state.unit+1} of {state.unit_count}</span>}</div>
+          <Board fen={fen!} info={info} flipped={lesson.colour==="black"} selected={selected}
+            last={preview?preview[previewIndex]?.uci??null:examplePosition?examplePosition.uci:state.history.at(-1)?.uci??null}
+            onSelect={select} onMove={move} arrows={[]} free={false}/>
+          {preview?<div className="actions course-controls"><button onClick={()=>setPreviewIndex(Math.max(0,previewIndex-1))}>Previous</button>
+            <button onClick={()=>setPreviewIndex(Math.min(preview.length-1,previewIndex+1))}>Next</button><button onClick={()=>setPreview(null)}>Return to course</button></div>:
+            <div className="actions course-controls">
+              {example&&<>
+                {state.examples.length>1&&state.examples.map((e,i)=><button key={e.title} className={i===exampleIndex?"example-active":""} onClick={()=>{setExampleIndex(i);setExamplePly(null)}}>{e.title}</button>)}
+                <button disabled={(examplePly??example.positions.length-1)===0} onClick={()=>setExamplePly(Math.max(0,(examplePly??example.positions.length-1)-1))}>Previous</button>
+                <button disabled={(examplePly??example.positions.length-1)>=example.positions.length-1} onClick={()=>setExamplePly(Math.min(example.positions.length-1,(examplePly??example.positions.length-1)+1))}>Next</button>
+              </>}
+              {state.stage===9&&<button disabled={busy} onClick={()=>void action(lesson,"undo",state.stage)}>Undo</button>}
+              <button disabled={busy} onClick={()=>void action(lesson,"reset",state.stage)}>Restart stage</button>
+              {[2,3,4,5,6].includes(state.stage)&&!state.done&&state.hint&&<button onClick={()=>setHint(!hint)}>{hint?"Hide hint":"Show hint"}</button>}
+              {hint&&<span className="hint">Consider {state.hint}.</span>}
+            </div>}
+        </section>
+        <aside className="course-side">
+          <section className="card course-stages"><h3>Course stages</h3>
+            <p className="hint">{state.completed.length} of {state.stages.length} completed · Jump to any stage.</p>
+            <div className="step-progress"><div style={{width:(state.completed.length/state.stages.length*100)+"%"}}/></div>
+            <div className="stage-list">{state.stages.map((name,i)=><button key={name} className={i===state.stage?"active":""}
+              disabled={busy} onClick={()=>void action(lesson,"open",i)}><span>{state.completed.includes(i)?"✓":i+1}</span>{name}</button>)}</div>
+          </section>
+          <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
+            <p className="hint">{descriptions[state.stage]}</p>
+            {state.reading.map((r,i)=><div className="course-reading" key={i}><h4>{r.title}</h4><p>{r.body}</p></div>)}
+            <p className={state.wrong?"course-feedback wrong":"course-feedback"} role="status">{state.coach}</p>
+            {state.stage===9&&state.pending&&<button onClick={()=>void action(lesson,"undo",9)}>Undo and retry</button>}
+            {state.stage>=2&&state.stage!==7&&state.attempts>0&&<p className="hint">Correct moves: {state.correct} / {state.attempts}</p>}
+            {(state.reading.length>0||state.done)&&state.stage<9&&<button className="primary" disabled={busy} onClick={()=>void action(lesson,"next",state.stage)}>Next stage</button>}
+            {state.done&&state.stage===9&&<p className="course-complete">Opening game completed. Revisit any stage when you like.</p>}
+          </section>
+          <section className="card"><h3>Move sequence</h3><p className="opening-history">{(example?example.history.slice(0,examplePly??example.history.length):state.history).length?(example?example.history.slice(0,examplePly??example.history.length):state.history).map((m,i)=><React.Fragment key={i}>{i>0&&" · "}{m.san}</React.Fragment>):"Starting position"}</p></section>
+          {[2,4,5].includes(state.stage)&&<details className="card"><summary>Predicted continuations</summary>
+            <p className="hint">{human?"Predictions at "+human.elo+" ELO.":humanStatus}</p>
+            {human?.lines.map((l,i)=><div key={i}><h4>Opening line {i+1}</h4><p className="opening-history">{l.opening}</p>
+              {l.lines.map((v,j)=><button className="maia-line" key={j} onClick={()=>void showHuman(l.fen,v.uci)}>Line {j+1} · {v.san.join(" ")}</button>)}</div>)}
+          </details>}
+        </aside>
+      </div>
     </>}
   </div>
 }
