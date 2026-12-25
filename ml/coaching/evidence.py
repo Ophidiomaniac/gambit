@@ -1,8 +1,12 @@
 import chess
 
 from ml.coaching.tactics import clues
+from ml.coaching.strategy import compare, continuation
+from ml.coaching.pressure import move_pressure
+from ml.coaching.move_facts import describe_move
+from ml.coaching.milestones import along
 
-VERSION = "2"
+VERSION = "3"
 
 
 def variation(fen, moves, limit=8):
@@ -22,7 +26,7 @@ def variation(fen, moves, limit=8):
     return {"san": san, "uci": uci}
 
 
-def position_evidence(move, next_move=None):
+def position_evidence(move, next_move=None, rich=False):
     board = chess.Board(move.fen_before)
     played = chess.Move.from_uci(move.uci)
     if played not in board.legal_moves:
@@ -50,8 +54,27 @@ def position_evidence(move, next_move=None):
         pv = variation(move.fen_after, next_move.lines[0].get("uci", []))
         if pv["uci"]:
             reply = pv
-    return {"version": VERSION, "fen": move.fen_before, "after_fen": move.fen_after,
+    result = {"version": VERSION, "fen": move.fen_before, "after_fen": move.fen_after,
             "move": move.san, "colour": move.colour, "number": move.move_number,
             "label": move.label, "cp_loss": move.cp_loss, "tags": tags, "clues": hints,
             "before": move.before_score, "after": move.after_score,
             "lines": lines, "reply": reply}
+
+    if rich:
+        result["played_move_facts"] = describe_move(board, played)
+        result["played_is_top_engine_move"] = bool(lines and lines[0]["uci"][0] == played.uci())
+        result["played_pressure"] = move_pressure(board, played)
+        if lines:
+            best = chess.Move.from_uci(lines[0]["uci"][0])
+            if best != played:
+                result["best_move_facts"] = describe_move(board, best)
+                result["best_pressure"] = move_pressure(board, best)
+        result["strategy"] = compare(board, played, lines[0]["uci"][0] if lines else None,
+                                     reply["uci"] if reply else [])
+        result["best_line_events"] = continuation(board, lines[0]["uci"] if lines else [])
+        result["best_line_milestones"] = along(board, lines[0]["uci"] if lines else [])
+        if reply:
+            played_board = board.copy(stack=False)
+            played_board.push(played)
+            result["played_reply_milestones"] = along(played_board, reply["uci"])
+    return result

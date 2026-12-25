@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import AccountGame, Activity, AnalyzedMove, Game, GameAnalysis, utcnow
-from ml.coaching import evidence, llm, prompts
+from ml.coaching import evidence, learner, llm, prompts
 from ml.coaching.models import CoachLesson, CoachMessage, CoachThread
 
 generation_lock = threading.Lock()
@@ -26,7 +26,7 @@ def position(db: Session, analysis_id: int, ply: int):
         raise CoachError(404, "Analyzed move not found")
     following = db.get(AnalyzedMove, (analysis_id, ply + 1))
     try:
-        return evidence.position_evidence(move, following)
+        return evidence.position_evidence(move, following, rich=True)
     except ValueError as exc:
         raise CoachError(422, "Stored position is invalid") from exc
 
@@ -60,6 +60,7 @@ def ask(db, analysis_id, ply, question):
     try:
         thread = thread_for(db, analysis_id, ply)
         history = history_for(db, thread)
+        facts["learner_context"] = learner.context(db, analysis_id, facts)
         try:
             answer, model = llm.complete(prompts.messages(facts, history, question))
         except llm.CoachUnavailable as exc:
