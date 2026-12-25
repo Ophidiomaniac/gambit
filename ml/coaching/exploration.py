@@ -63,7 +63,7 @@ def context(fen, uci):
     played_san = board.san(move)
     board.push(move)
     after_lines = [] if board.is_game_over() else clean_lines(analyse(AnalysisRequest(fen=board.fen(), seconds=.3)))
-    return {"fen": board.fen(), "san": played_san, "description": description,
+    return {"fen": board.fen(), "fen_before": fen, "san": played_san, "description": description,
             "before_lines": before_lines, "lines": after_lines}
 
 
@@ -84,10 +84,38 @@ def comment(fen, uci):
         import json
         messages = [{"role": "system", "content": "You are a concise chess teacher. Explain only the move just played and its concrete purpose or drawback. Use the supplied legal lines as evidence. Do not mention centipawns, numerical evaluations, future coaching steps, or invented tactics. Reply in two short sentences."},
                     {"role": "user", "content": json.dumps(evidence)}]
-        body, model = llm.complete(messages, max_tokens=512, reasoning_budget=128, timeout=45)
+        body, model = llm.complete(messages, max_tokens=4096, reasoning_budget=2048, timeout=180)
         return {"body": plain_coach_text(body[:1800], fallback), "model": model}
     except llm.CoachUnavailable:
         return {"body": fallback, "model": "board-rules"}
+    finally:
+        _coach_slot.release()
+
+
+def stream_comment(data):
+    fallback = data["description"]
+    if data["before_lines"]:
+        best = data["before_lines"][0]["san"][0]
+        fallback += " Stockfish also prefers this move." if best == data["san"] else f" Stockfish instead prefers {best}."
+    if data["lines"]:
+        fallback += " The strongest reply starts " + data["lines"][0]["san"][0] + "."
+    evidence = {"position_before": data["fen_before"], "played": data["san"], "facts": data["description"],
+                "engine_alternatives": [l["san"][:4] for l in data["before_lines"]],
+                "replies": [l["san"][:4] for l in data["lines"]]}
+    import json
+    messages = [{"role": "system", "content": "You are a careful chess teacher. Explain only the move just played, its concrete purpose or drawback, and what the supplied legal lines support. Do not invent tactics or claim a line is forced. Do not mention centipawns or numerical evaluations. Give at most two short sentences and stay within 256 visible tokens."},
+                {"role": "user", "content": json.dumps(evidence)}]
+    _coach_slot.acquire()
+    sent = False
+    try:
+        for chunk in llm.stream(messages, max_tokens=4096, reasoning_budget=2048, timeout=180):
+            sent = True
+            yield chunk
+        if not sent:
+            yield fallback
+    except llm.CoachUnavailable:
+        if not sent:
+            yield fallback
     finally:
         _coach_slot.release()
 

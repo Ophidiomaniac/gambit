@@ -49,6 +49,8 @@ The optional service stores data in a Docker named volume. Configure Docker's st
 
 Host an OpenAI-compatible server exposing `/v1/chat/completions`, or use an existing reachable server. Set its base URL and served model name in `.env`. Coaching can fall back to board-derived explanations when the LLM is unavailable.
 
+Coach requests ask for high reasoning effort, a 2,048-token reasoning budget and up to 4,096 generated tokens. Visible explanations are kept concise, around 256 tokens maximum. Move-exploration and game-practice explanations stream into the page. The server's model chat template must support reasoning controls for those settings to take effect. Streaming makes generation observable, but it does not guarantee factual correctness. Coach prompts are grounded in supplied legal lines and engine evidence.
+
 ## Start
 
 For an existing MySQL service:
@@ -113,6 +115,8 @@ docker compose exec -T backend python -m ml.puzzles.import_lichess --limit 1500
 ```
 
 Lichess publishes this export under CC0. Gambit stores source IDs, source-game links, ratings, popularity, and theme metadata with imported puzzles.
+
+General-puzzle hints highlight only the solution piece's starting square. Using a hint slightly reduces the rating gained for a solved puzzle. A wrong move lowers the puzzle rating. Revealing the full solution ends the attempt and applies a larger rating penalty than a wrong move.
 ```
 
 These commands add new positions on each run. Use a different seed to expand the bank. Puzzle difficulty is an initial estimate. The first 10 completed general puzzles calibrate the separate puzzle rating. Game practice never changes that rating. Themes can overlap. Profile move statistics cover the owner’s moves in currently retained reviews.

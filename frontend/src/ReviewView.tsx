@@ -3,7 +3,7 @@ import { post, type BoardInfo, type Game, type Position } from "./api";
 import { Board } from "./Board";
 import { Icon } from "./Icon";
 import { libraryRequest } from "./libraryApi";
-import { evaluation, reviewRequest, type ReviewDetail, type ReviewRun, type StudyLine } from "./reviewApi";
+import { evaluation, reviewRequest, reviewStreamRequest, type ReviewDetail, type ReviewRun, type StudyLine } from "./reviewApi";
 import { labels, quality, symbols } from "./classifications";
 import { moveRows, moveSound, sound, unlockAudio } from "./study";
 import { LineChart } from "./LineChart";
@@ -91,9 +91,12 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         try{data=await reviewRequest(""+runId+"/explore",payload);break}
         catch(e){if(attempt>=3)throw e;await new Promise(r=>setTimeout(r,500*(attempt+1)))}
       }
-      if(activeAnnotation.current===key)setAnnotation({ply:uci.length,uci:uci[uci.length-1],body:"",model:"",lines:data.lines});
-      const coach=await reviewRequest<{body:string;model:string}>(""+runId+"/explore/coach",payload);
-      return {ply:uci.length,uci:uci[uci.length-1],...coach,lines:data.lines};
+      const base={ply:uci.length,uci:uci[uci.length-1],model:"Local coach",lines:data.lines};
+      if(activeAnnotation.current===key)setAnnotation({...base,body:""});
+      const body=await reviewStreamRequest(""+runId+"/explore/coach",payload,text=>{
+        if(activeAnnotation.current===key)setAnnotation({...base,body:text});
+      });
+      return {...base,body};
     })();
     annotations.current.set(key,task);void task.catch(()=>annotations.current.delete(key));return task;
   }

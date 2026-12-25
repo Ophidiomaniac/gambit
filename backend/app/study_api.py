@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -39,7 +40,9 @@ def explore(analysis_id: int, body: ExploreRequest, db: Session = Depends(get_db
 def explore_coach(analysis_id: int, body: ExploreRequest, db: Session = Depends(get_db)):
     def run():
         _, before = exploration.resolve(db, analysis_id, body.root_ply, body.moves)
-        return exploration.comment(before, body.moves[-1])
+        data = exploration.context(before, body.moves[-1])
+        return StreamingResponse(exploration.stream_comment(data), media_type="text/plain; charset=utf-8",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
     return call(run)
 
 

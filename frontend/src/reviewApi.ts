@@ -17,6 +17,16 @@ export async function reviewRequest<T>(path:string,body?:unknown):Promise<T>{
   if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Review request failed");
   return data as T;
 }
+export async function reviewStreamRequest(path:string,body:unknown,onText:(text:string)=>void):Promise<string>{
+  const response=await fetch("/api/reviews/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(response.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
+  if(!response.ok)throw new Error((await response.text())||"Coach request failed");
+  if(!response.body)throw new Error("This browser could not open the coach stream.");
+  const reader=response.body.getReader(),decoder=new TextDecoder();let text="";
+  try{for(;;){const {done,value}=await reader.read();if(done)break;text+=decoder.decode(value,{stream:true});onText(text)}}
+  finally{reader.releaseLock()}
+  return text;
+}
 export function evaluation(cp:number|null,mate:number|null){
   return mate!==null?(mate>0?"+":"−")+"M"+Math.abs(mate):cp===null?"—":(cp>0?"+":"")+(cp/100).toFixed(2);
 }

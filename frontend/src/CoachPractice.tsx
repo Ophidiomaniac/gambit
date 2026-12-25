@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { post, type BoardInfo, type EngineLine, type Position } from "./api";
 import { Board } from "./Board";
 import { quality } from "./classifications";
-import { coachRequest, tagName } from "./coachApi";
+import { coachRequest, coachStreamRequest, tagName } from "./coachApi";
 import { TeacherIcon } from "./TeacherIcon";
 import { evaluation } from "./reviewApi";
 import { ContinuationLines, type Continuation } from "./ContinuationLines";
@@ -44,8 +44,10 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
   },[fen,result?.correct]);
   function explain(before:string,uci:string,fallback:string){
     const token=++commentId.current;setComment(fallback);setCommentBusy(true);
-    coachRequest<Comment>("practice/explain",{fen:before,uci}).then(r=>{
-      if(token===commentId.current)setComment(r.body);
+    coachStreamRequest("practice/explain",{fen:before,uci},text=>{
+      if(token===commentId.current)setComment(text);
+    }).then(text=>{
+      if(token===commentId.current)setComment(text);
     }).catch(()=>{}).finally(()=>{if(token===commentId.current)setCommentBusy(false)});
   }
   async function play(uci:string){

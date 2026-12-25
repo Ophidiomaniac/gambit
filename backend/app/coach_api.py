@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -65,4 +66,6 @@ class PracticeMove(BaseModel):
 
 @router.post("/practice/explain")
 def explain_practice_move(body: PracticeMove):
-    return call(exploration.comment, body.fen, body.uci)
+    data = call(exploration.context, body.fen, body.uci)
+    return StreamingResponse(exploration.stream_comment(data), media_type="text/plain; charset=utf-8",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

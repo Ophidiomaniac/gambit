@@ -90,16 +90,15 @@ def test_exploration_comment_and_saved_annotation(client, monkeypatch):
         return {"lines": [{"san": [board.san(move)], "uci": [move.uci()]}]}
 
     monkeypatch.setattr(exploration, "analyse", analyse)
-    monkeypatch.setattr(llm, "complete", lambda *a, **kw: ("The pawn controls the centre.", "test-model"))
+    monkeypatch.setattr(llm, "stream", lambda *a, **kw: iter(("The pawn ", "controls the centre.")))
     exploration.context.cache_clear()
-    exploration.comment.cache_clear()
     payload = {"root_ply": 0, "moves": ["e2e4"]}
     base = "/api/reviews/" + str(run_id)
     lines = client.post(base + "/explore", json=payload)
     assert lines.status_code == 200
     coach = client.post(base + "/explore/coach", json=payload)
-    assert coach.json()["model"] == "test-model"
-    annotation = {"ply": 1, "uci": "e2e4", **coach.json(), "lines": lines.json()["lines"]}
+    assert coach.text == "The pawn controls the centre."
+    annotation = {"ply": 1, "uci": "e2e4", "body": coach.text, "model": "Local coach", "lines": lines.json()["lines"]}
     saved = client.post(base + "/branches", json={**payload, "annotations": [annotation]})
     assert saved.status_code == 200
     assert saved.json()["annotations"][0]["body"] == "The pawn controls the centre."
