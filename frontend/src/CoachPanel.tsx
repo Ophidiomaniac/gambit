@@ -30,6 +30,15 @@ export function CoachPanel({analysisId,ply}:{analysisId:number;ply:number}){
     <div className="row"><h2>Gambit Coach</h2><span className="pill">Local LLM</span></div>
     <p className="hint">Discuss this saved move using its Stockfish analysis.</p>
     {session&&<>
+      <details className="coach-evidence"><summary>Position evidence</summary>
+        <p className="hint">Played: {session.evidence.move}
+          {session.evidence.played_is_top_engine_move?" · Top engine choice":""}</p>
+        {session.evidence.best_move_facts&&<p className="hint">Engine alternative: {session.evidence.best_move_facts.san}
+          {" · "}{session.evidence.best_move_facts.piece} from {session.evidence.best_move_facts.from} to {session.evidence.best_move_facts.to}</p>}
+        {session.evidence.lines[0]&&<p className="hint">Top line: {session.evidence.lines[0].san.slice(0,6).join(" ")}</p>}
+        {session.evidence.reply&&<p className="hint">After the played move: {session.evidence.reply.san.slice(0,4).join(" ")}</p>}
+      </details>
+      {busy&&<p className="hint" role="status">Coach is analysing the position…</p>}
       <div className="coach-tags">{session.evidence.tags.filter(t=>t!=="forced").map(t=><span key={t} className="pill">{tagName(t)}</span>)}</div>
       {session.messages.length>0&&<div className="coach-chat">{session.messages.map(m=><div key={m.id} className={"coach-message "+m.role}>
         <strong>{m.role==="user"?"You":"Coach"}</strong><p>{m.content}</p></div>)}</div>}

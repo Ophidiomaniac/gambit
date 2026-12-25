@@ -1,6 +1,9 @@
 export type CoachMessage={id:number;role:"user"|"assistant";content:string;model:string|null;created_at:string};
 export type Evidence={move:string;label:string;tags:string[];clues:Record<string,unknown>;
-  lines:{san:string[];uci:string[]}[];reply:{san:string[];uci:string[]}|null};
+  lines:{san:string[];uci:string[]}[];reply:{san:string[];uci:string[]}|null;
+  played_is_top_engine_move?:boolean;best_move_facts?:{san:string;piece:string;from:string;to:string};
+  played_move_facts?:{san:string;piece:string;from:string;to:string};
+};
 export type CoachSession={evidence:Evidence;messages:CoachMessage[];saved:boolean};
 export type Lesson={id:number;analysis_id:number;game_id:number;ply:number;tags:string[];content:string;due_at:string;repetitions:number};
 
