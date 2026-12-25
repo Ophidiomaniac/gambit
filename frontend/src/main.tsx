@@ -198,7 +198,7 @@ function App(){
           </div>
           {draft!==null&&<div className="editor">
             <p>Move any piece, or select a piece to place on the board.</p>
-            <div className="actions editor-actions"><button onClick={()=>setDraft(empty)}>Clear board</button><button onClick={()=>setDraft(start.fen)}>Use starting position</button></div>
+            <div className="actions editor-actions"><button onClick={()=>setDraft(empty)}>Clear board</button></div>
             <div className="palette">{["move","erase",..."KQRBNPkqrbnp"].map(p=><button key={p} className={tool===p?"active":""} onClick={()=>{setTool(p);setSelected(null)}}>
               {p==="move"?"Move":p==="erase"?"Erase":<span className="palette-piece"><Piece piece={p}/></span>}</button>)}</div>
             <div className="actions"><label>Turn <select value={draft.split(" ")[1]} onChange={e=>setDraft(editFen(draft,{},e.target.value))}>
