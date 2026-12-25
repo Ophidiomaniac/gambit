@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { post, type BoardInfo, type EngineLine, type Position } from "./api";
 import { Board } from "./Board";
+import { quality } from "./classifications";
 import { coachRequest, tagName } from "./coachApi";
 import { TeacherIcon } from "./TeacherIcon";
 import { evaluation } from "./reviewApi";
@@ -117,7 +118,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
         </section>
         <aside className="panels"><section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
           <h3>{result?.correct?"Position solved":result?"Try again":"Your task"}</h3>
-          {!result&&item.label&&<p className="hint">{item.label==="Blunder"?"You made a blunder here.":item.label==="Miss"?"You missed an opportunity here.":"Your "+item.label.toLowerCase()+" move could be improved."} The red arrow shows your original move.</p>}
+          {!result&&item.label&&<p className="hint">{item.label==="Miss"?"You missed an opportunity here.":<>Your move was <strong className={quality(item.label)}>{item.label}</strong>.</>} The red arrow shows your original move.</p>}
           {!result&&<p>Find the strongest move for {item.colour}. Look for threats and the opponent’s best reply.</p>}
           {result&&!result.correct&&<p>Review the explanation, then retry the position.</p>}
           {result?.correct&&!comment&&<p>You can explore further moves on the board. I’ll explain each move you try.</p>}

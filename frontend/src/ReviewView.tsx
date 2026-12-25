@@ -285,12 +285,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <p className="hint">Counts show how each player’s moves were classified.</p>
           <table className="classification-table"><thead><tr><th>Class</th>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><th key={c}>{c==="white"?"White":"Black"} {meta?.colour===c&&"(You)"}</th>)}
-          </tr></thead><tbody>{labels.map(label=><tr key={label}><td><span className={quality(label)}>{symbols[label]} {label}</span></td>
+          </tr></thead><tbody>{[{name:"Standout",labels:["Brilliant","Great"]},{name:"Progress",labels:["Best","Excellent","Good","Book"]},{name:"Practical",labels:["Tricky"]},{name:"Issues",labels:["Inaccuracy","Mistake","Miss","Blunder"]}].flatMap(group=>group.labels.map((label,i)=><tr key={label}><td><span className={quality(label)}>{symbols[label]} {label}</span></td>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><td key={c}><button disabled={!counts[c as "white"|"black"][label]} onClick={()=>{
               const found=[...moves.slice(index),...moves.slice(0,index)].find(m=>m.colour===c&&m.label===label);
               if(found)mainGo(found.ply);
             }}>{counts[c as "white"|"black"][label]??0}</button></td>)}
-          </tr>)}</tbody></table>
+            {i===0&&<td rowSpan={group.labels.length} className="classification-group">{group.name}</td>}
+          </tr>))}</tbody></table>
         </section>}
         <section className="card"><div className="row"><h2>Saved branches</h2>
           </div>

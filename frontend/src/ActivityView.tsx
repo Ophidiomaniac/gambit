@@ -62,9 +62,11 @@ function ResultsTable({results,duration}:{results:Progress["game_results"];durat
     {name:"Other",games:selected.filter(g=>g.source!=="chesscom"&&g.source!=="bot")},
     {name:"Total",games:selected}];
   const ranges:Row[]=[];
-  for(let min=800;min<2600;min+=200){
-    const low=min===800?0:min,high=min+200;
-    ranges.push({name:min===800?"Under 1000":min+"–"+(high-1),games:selected.filter(g=>g.opponent_rating!=null&&g.opponent_rating>=low&&g.opponent_rating<high)});
+  let low=0;
+  for(const high of [600,1000,1200,1500,1800,2000,2100,2300,2600]){
+    const floor=low;
+    ranges.push({name:floor===0?"Under "+high:floor+"–"+(high-1),games:selected.filter(g=>g.opponent_rating!=null&&g.opponent_rating>=floor&&g.opponent_rating<high)});
+    low=high;
   }
   ranges.push({name:"2600+",games:selected.filter(g=>g.opponent_rating!=null&&g.opponent_rating>=2600)},
     {name:"Unknown",games:selected.filter(g=>!g.opponent_rating)});
