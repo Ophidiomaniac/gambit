@@ -2,8 +2,9 @@ import chess
 
 from app.database import get_db
 from app.main import app
-from app.models import AnalyzedMove, Game, GameAnalysis, utcnow
-from ml.coaching import evidence, llm
+from app.models import AnalyzedMove, GameAnalysis
+from app.study_models import CoachPosition, StudyLine
+from ml.coaching import evidence, study
 
 
 def seed(client):
@@ -33,36 +34,71 @@ def seed(client):
         generator.close()
 
 
-def test_chat_persists_and_lesson_can_be_reviewed(client, monkeypatch):
+def test_coaching_steps_and_saved_branches(client):
     run = seed(client)
-    monkeypatch.setattr(llm, "complete", lambda messages: ("Consider the engine line.", "test-model"))
-    url = f"/api/coach/reviews/{run}/moves/1"
-    assert client.get(url).json()["messages"] == []
-    response = client.post(url + "/messages", json={"question": "Why?"})
-    assert response.status_code == 200
-    assert [m["role"] for m in response.json()["messages"]] == ["user", "assistant"]
-    assert client.get(url).json()["messages"][1]["content"] == "Consider the engine line."
-    assert client.post(url + "/lesson").status_code == 200
-    assert client.post(url + "/lesson").status_code == 200
-    lessons = client.get("/api/coach/lessons").json()
-    assert len(lessons) == 1 and lessons[0]["ply"] == 1
-    assert client.post(f'/api/coach/lessons/{lessons[0]["id"]}/review').json()["repetitions"] == 1
-    # Only the owner's white move contributes, not Black's.
-    assert client.get("/api/coach/weaknesses").json()["move_accuracy"] == 1
+    review = client.get(f"/api/reviews/{run}").json()
+    assert len(review["coaching"]["1"]["steps"]) == 2
+    ids = {b["id"] for b in review["branches"]}
+    assert review["coaching"]["1"]["steps"][0]["line_id"] in ids
+    saved = client.post(f"/api/reviews/{run}/branches", json={"root_ply": 0, "moves": ["d2d4", "d7d5"]})
+    assert saved.status_code == 200
+    assert saved.json()["kind"] == "user"
+    assert client.post(f"/api/reviews/{run}/branches", json={"root_ply": 0, "moves": ["e2e5"]}).status_code == 422
+    assert client.post(f"/api/reviews/{run}/branches", json={"root_ply": 0, "moves": ["d2d4", "d7d5"]}).json()["id"] == saved.json()["id"]
+    assert client.get(f"/api/reviews/{run}").json()["branches"][-1]["id"] == saved.json()["id"]
 
 
-def test_unavailable_model_does_not_persist_partial_chat(client, monkeypatch):
+def test_reanalysis_preserves_user_branches(client):
     run = seed(client)
-    def fail(_):
-        raise llm.CoachUnavailable("Unavailable")
-    monkeypatch.setattr(llm, "complete", fail)
-    url = f"/api/coach/reviews/{run}/moves/1"
-    assert client.post(url + "/messages", json={"question": "Why?"}).status_code == 503
-    assert client.get(url).json()["messages"] == []
-    assert client.post(url + "/lesson").status_code == 409
-    assert client.get(f"/api/coach/reviews/{run}/moves/99").status_code == 404
+    generator = app.dependency_overrides[get_db]()
+    db = next(generator)
+    game_id = db.get(GameAnalysis, run).game_id
+    generator.close()
+    saved = client.post(f"/api/reviews/{run}/branches", json={"root_ply": 0, "moves": ["d2d4"]}).json()
+    response = client.post(f"/api/reviews/games/{game_id}", json={"mode": "quick"})
+    assert response.status_code == 202 and response.json()["id"] == run
+    review = client.get(f"/api/reviews/{run}").json()
+    assert any(b["id"] == saved["id"] and b["kind"] == "user" for b in review["branches"])
 
 
 def test_variations_stop_at_illegal_moves():
-    result = evidence.variation(chess.STARTING_FEN, ["e2e4", "e2e3", "e7e5"])
-    assert result == {"san": ["e4"], "uci": ["e2e4"]}
+    assert evidence.variation(chess.STARTING_FEN, ["e2e4", "e2e3", "e7e5"]) == {"san": ["e4"], "uci": ["e2e4"]}
+
+
+def test_refined_steps_are_cached_without_chat(client, monkeypatch):
+    run = seed(client)
+    review = client.get(f"/api/reviews/{run}").json()
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        bind = db.get_bind()
+    finally:
+        gen.close()
+    monkeypatch.setattr(study.llm, "complete", lambda _: (
+        '{"wrong":"The reply creates a threat.","better":"The alternative improves the position."}', "test-model"))
+    study.refine(run, None, bind)
+    result = client.get(f"/api/reviews/{run}").json()
+    assert result["coaching"]["1"]["model"] == "test-model"
+    assert result["coaching"]["1"]["steps"][0]["body"] == "The reply creates a threat."
+    assert client.post(f"/api/coach/reviews/{run}/moves/1/messages", json={"question": "Why?"}).status_code == 404
+
+
+def test_game_rating_is_not_counted_twice_on_reanalysis(client):
+    from sqlalchemy import select
+    from app.study_models import RatingEvent
+    run = seed(client)
+    review = client.get(f"/api/reviews/{run}").json()
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        game_id = db.get(GameAnalysis, run).game_id
+    finally:
+        gen.close()
+    assert client.post(f"/api/reviews/games/{game_id}", json={"mode":"quick"}).status_code == 202
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        events = list(db.scalars(select(RatingEvent).where(RatingEvent.kind == "gambit")))
+        assert len(events) == 1 and events[0].details["game_id"] == game_id
+    finally:
+        gen.close()

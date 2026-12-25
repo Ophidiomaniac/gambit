@@ -81,7 +81,7 @@ The Game library imports public Chess.com Rapid games by username. Imports run s
 
 Board Analysis is a temporary workspace for arbitrary FENs, PGNs and variations. It runs Stockfish and does not save positions, games or engine lines. Its activity can be counted in the calendar.
 
-Game Review opens a saved library game. Choose Quick, Standard or Deep and start analysis. Gambit stores the evaluation and candidate lines for each position, move classifications and engine settings in a new version. Reopening a completed version uses the saved results. Reanalysis creates another version.
+Game Review stores one analysis per game. Choose Quick, Standard or Deep. Reanalysis replaces engine results and generated coach lines while preserving saved user branches. Explore legal moves on the board, save a line explicitly, or return to the actual game to discard an unsaved exploration.
 
 The classifier uses engine evaluations, a small curated opening list and conservative sacrifice/alternative-move heuristics. Labels follow the familiar Chess.com vocabulary but are Gambit's own approximations. Forced moves are also marked in the detail panel.
 
@@ -89,11 +89,15 @@ PGNs imported from other sites can be saved through the library. The game schema
 
 ## Coaching
 
-The top-level `ml/coaching/` package owns evidence extraction, prompts, calls to the existing local LLM, conversation persistence, lessons and practice selection. The FastAPI routes in `backend/app/coach_api.py` are thin adapters. Both run in the existing backend deployment. There is no separate coaching service.
+The top-level `ml/coaching/` package owns evidence, prompts, local model calls, coaching steps and practice selection. The backend exposes thin API routes in the same deployment.
 
-Open a saved game review, select a move and choose Explain this move. Follow-up messages and saved lessons persist in MySQL. The Coach tab shows patterns from the owner's moves in the latest completed review of each game. Select a category to practice choosing the top engine move from saved positions. Tactical clues are heuristics and should be reviewed alongside the engine line.
+Moves below Excellent receive two one-way coaching steps. Each step links to a saved legal engine line. Board-derived explanations are available immediately and the local model enriches them in the background. The model can make mistakes, so the engine lines remain available for verification. Coaching has no chat or conversation history.
 
-The coach uses `LLM_BASE_URL` and `LLM_MODEL` in the backend environment. The default points to the existing `mugiwara-9b` model on the ml_env network. The coach includes sample-aware phase patterns from up to ten recent owner games. The coach compares board-derived piece activity, pawn structure, king exposure and legal tactical replies, including changes along the top engine line. Coach requests use a 2,048-token output limit and a 1,024-token reasoning budget. Only the final answer is stored. Model responses can be mistaken. Stockfish variations are the source of truth for offered practice answers. A separate rated puzzle run, Maia integration and a calibrated Gambit rating remain future work.
+Practice draws shuffled positions from the owner's analyzed games. Move on the board to receive feedback, replay the engine line or opponent reply, and retry. Rating estimates are provisional, with Gambit initialized from the latest Chess.com rating or 1200 and updated from analyzed game move quality and practice results. Reanalysis updates the existing game event instead of counting it twice. Coach practice has its own provisional rating. These estimates are not calibrated Elo ratings.
+
+The Activity and Coach views show rating trends, phase error counts, opening results and recent analyzed games. The existing local `mugiwara-9b` model uses a 2,048-token output limit and a 1,024-token reasoning budget for coaching.
+
+The single-analysis migration refuses to run if an installation contains multiple legacy analyses for a game. It preserves existing records. Archive duplicates separately before applying the migration if needed.
 
 ## Storage boundaries
 

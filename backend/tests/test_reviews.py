@@ -12,7 +12,7 @@ def test_classification_uses_mover_perspective():
     assert classify(board, chess.Move.from_uci("e2e4"), before, after, lines)[0] == "Book"
 
 
-def test_saved_reviews_are_versioned(client):
+def test_reanalysis_overwrites_single_review(client):
     pgn = '[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 *'
     game = client.post("/api/library/games/import-pgn", json={"pgn": pgn, "colour": "white"}).json()
     url = "/api/reviews/games/" + str(game["id"])
@@ -24,9 +24,11 @@ def test_saved_reviews_are_versioned(client):
     assert run["moves"][0]["label"] == "Book"
     assert run["moves"][0]["fen_after"] == run["moves"][1]["fen_before"]
     second = client.post(url, json={"mode": "quick"}).json()
-    assert second["version"] == 2
-    assert len(client.get(url).json()) == 2
-    assert client.get("/api/reviews/" + str(first.json()["id"])).json()["moves"] == run["moves"]
+    assert second["id"] == first.json()["id"]
+    assert len(client.get(url).json()) == 1
+    refreshed = client.get("/api/reviews/" + str(second["id"])).json()
+    assert refreshed["status"] == "complete"
+    assert len(refreshed["moves"]) == 4
 
 
 def test_board_analysis_is_temporary(client):
