@@ -38,7 +38,7 @@ def close():
 atexit.register(close)
 
 
-def predict(fen, self_elo, opponent_elo, count=3):
+def predict(fen, self_elo, opponent_elo, count=3, sample=False):
     global _engine
     try:
         board = chess.Board(fen)
@@ -55,7 +55,7 @@ def predict(fen, self_elo, opponent_elo, count=3):
                     sys.executable, "-m", "maia3.uci", "--model", "maia3-5m",
                     "--checkpoint-path", str(checkpoint()), "--device", "cpu", "--no-use-amp",
                 ], timeout=90)
-            _engine.configure({"SelfElo": self_elo, "OppoElo": opponent_elo, "Temperature": 0.0, "TopP": 1.0})
+            _engine.configure({"SelfElo": self_elo, "OppoElo": opponent_elo, "Temperature": 1.0 if sample else 0.0, "TopP": .95 if sample else 1.0})
             infos = _engine.analyse(board, chess.engine.Limit(nodes=1), multipv=count)
             moves = []
             for info in infos:

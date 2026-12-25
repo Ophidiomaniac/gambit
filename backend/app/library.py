@@ -203,7 +203,8 @@ def games(account_id: int | None = None, colour: str | None = None, outcome: str
     perspective = func.coalesce(AccountGame.colour, Game.owner_colour)
     result = func.coalesce(AccountGame.outcome, Game.owner_outcome)
     query = select(Game, AccountGame, ChessAccount).outerjoin(AccountGame, AccountGame.game_id == Game.id).outerjoin(
-        ChessAccount, ChessAccount.id == AccountGame.account_id)
+        ChessAccount, ChessAccount.id == AccountGame.account_id).where(
+        (Game.source != "bot") | (Game.owner_outcome != "playing") | Game.owner_outcome.is_(None))
     if account_id is not None:
         query = query.where(AccountGame.account_id == account_id)
     if source in ("chesscom", "pgn", "bot"):

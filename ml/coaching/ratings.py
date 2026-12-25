@@ -54,6 +54,11 @@ def gambit_event(db, key, score, opponent, k, details, occurred_at=None):
 
 def game_event(db, run):
     game = db.get(Game, run.game_id)
+    if game and game.source == "bot":
+        from app.study_models import RatingEvent
+        event = db.scalar(select(RatingEvent).where(RatingEvent.event_key == f"gambit-game:{game.id}"))
+        if event and event.details.get("source") == "bot_play":
+            return
     colour = owner_colour(db, game) if game else None
     if not colour:
         return
