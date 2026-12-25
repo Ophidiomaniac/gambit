@@ -1,0 +1,107 @@
+import math
+import chess
+
+CLASSIFIER_VERSION = "gambit-v1"
+VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
+BOOK_LINES = [
+    "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7",
+    "e4 e5 Nf3 Nc6 Bc4 Bc5",
+    "e4 e5 Nf3 Nc6 d4 exd4",
+    "e4 c5 Nf3 d6 d4 cxd4",
+    "e4 c5 Nf3 Nc6",
+    "e4 c5 Nf3 e6",
+    "e4 e6 d4 d5",
+    "e4 c6 d4 d5",
+    "d4 d5 c4 e6 Nc3 Nf6",
+    "d4 d5 c4 c6",
+    "d4 Nf6 c4 e6 Nc3 Bb4",
+    "d4 Nf6 c4 g6 Nc3 Bg7",
+    "c4 e5", "Nf3 d5",
+]
+
+
+def book_moves():
+    result = set()
+    for line in BOOK_LINES:
+        board = chess.Board()
+        for san in line.split():
+            move = board.parse_san(san)
+            result.add((board.fen(), move.uci()))
+            board.push(move)
+    return result
+
+
+BOOK = book_moves()
+
+
+def score_data(score):
+    white = score.white()
+    numeric = white.score(mate_score=10000)
+    numeric = numeric if numeric is not None else 0
+    mate = white.mate()
+    if mate == 0:
+        mate = 1 if numeric > 0 else -1
+    probability = 1 / (1 + math.exp(-max(-2000, min(2000, numeric)) / 250))
+    return {"cp": white.score(), "mate": mate, "numeric": numeric, "white_probability": round(probability, 5)}
+
+
+def perspective(data, colour):
+    return data["white_probability"] if colour == chess.WHITE else 1 - data["white_probability"]
+
+
+def material(board, colour):
+    return sum(value * (len(board.pieces(piece, colour)) - len(board.pieces(piece, not colour)))
+                        for piece, value in VALUES.items())
+
+
+def sacrifice(board, move, line):
+    pv = line.get("uci", [])
+    if len(pv) < 4 or pv[0] != move.uci():
+        return False
+    cursor = board.copy()
+    colour, initial = board.turn, material(board, board.turn)
+    try:
+        cursor.push(move)
+        reply = chess.Move.from_uci(pv[1])
+        if reply not in cursor.legal_moves or not cursor.is_capture(reply) or reply.to_square != move.to_square:
+            return False
+        cursor.push(reply)
+        for uci in pv[2:4]:
+            m = chess.Move.from_uci(uci)
+            if m not in cursor.legal_moves:
+                return False
+            cursor.push(m)
+        return material(cursor, colour) <= initial - 2
+    except ValueError:
+        return False
+
+
+def classify(board, move, before, after, lines):
+    colour = board.turn
+    p_before, p_after = perspective(before, colour), perspective(after, colour)
+    best = bool(lines and lines[0]["uci"] and lines[0]["uci"][0] == move.uci())
+    loss = 0 if best else max(0, p_before - p_after)
+    sign = 1 if colour else -1
+    cp_loss = 0 if best else max(0, min(10000, (before["numeric"] - after["numeric"]) * sign))
+    forced = board.legal_moves.count() == 1
+    if (board.fen(), move.uci()) in BOOK and loss <= .04:
+        label = "Book"
+    elif best and p_before >= .4 and sacrifice(board, move, lines[0]):
+        label = "Brilliant"
+    elif best and not forced and len(lines) > 1 and p_before - perspective(lines[1], colour) >= .16:
+        label = "Great"
+    elif best or forced:
+        label = "Best"
+    elif p_before >= .75 and p_after <= .55:
+        label = "Miss"
+    elif loss <= .02:
+        label = "Excellent"
+    elif loss <= .05:
+        label = "Good"
+    elif loss <= .10:
+        label = "Inaccuracy"
+    elif loss <= .20:
+        label = "Mistake"
+    else:
+        label = "Blunder"
+    return label, int(cp_loss), forced
