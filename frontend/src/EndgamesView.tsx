@@ -1,0 +1,76 @@
+import React, { useEffect, useState } from "react";
+import { Board } from "./Board";
+import { TeacherIcon } from "./TeacherIcon";
+import { post, type BoardInfo } from "./api";
+
+type Course={id:string;title:string;idea:string;started:boolean;stage:number;completed:number[]};
+type State={stage:number;stages:string[];completed:number[];fen:string;last_uci:string|null;done:boolean;
+  unit:number;unit_count:number;attempts:number;correct:number;coach:string;plan:string;hint:string|null};
+async function api<T>(path:string,body?:unknown):Promise<T>{
+  const r=await fetch("/api/training/endgames"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof data.detail==="string"?data.detail:"Endgame request failed");
+  return data as T;
+}
+export function EndgamesView(){
+  const [courses,setCourses]=useState<Course[]>([]),[course,setCourse]=useState<Course|null>(null),[state,setState]=useState<State|null>(null);
+  const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null),[hint,setHint]=useState(false);
+  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[promotion,setPromotion]=useState<string[]>([]);
+  function refresh(){api<Course[]>("").then(setCourses).catch(e=>setError(e.message))}
+  useEffect(()=>{refresh()},[]);
+  useEffect(()=>{
+    setInfo(null);setSelected(null);
+    if(!state?.fen)return;
+    const c=new AbortController();post<BoardInfo>("position",{fen:state.fen},c.signal).then(setInfo).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
+    return ()=>c.abort();
+  },[state?.fen]);
+  async function action(c:Course,act:string,stage?:number,move?:string){
+    if(busy)return;
+    setBusy(true);setError("");setHint(false);setSelected(null);setPromotion([]);
+    try{setState(await api<State>("/"+c.id,{action:act,stage,move}));setCourse(c)}
+    catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
+  function move(from:string,to:string){
+    if(!course||!state||state.stage===0||state.done||busy)return;
+    const options=info?.legal.filter(m=>m.uci.slice(0,2)===from&&m.uci.slice(2,4)===to)??[];
+    if(options.length>1)setPromotion(options.map(m=>m.uci));
+    else if(options[0])void action(course,"move",state.stage,options[0].uci);
+  }
+  function select(sq:string){
+    if(!state||state.stage===0||state.done||busy)return;
+    if(selected&&info?.legal.some(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq)){move(selected,sq);return}
+    setSelected(info?.legal.some(m=>m.uci.slice(0,2)===sq)&&selected!==sq?sq:null);
+  }
+  return <div><div className="heading"><div><div className="eyebrow">TRAINING / ENDGAMES</div><h1>Endgame courses</h1>
+    <p>Study key endgame ideas with guided moves, practice and mastery positions.</p></div></div>
+    {error&&<p className="error" role="alert">{error}</p>}
+    {!course||!state?<section className="card"><h2>Endgame catalogue</h2>
+      <div className="opening-grid">{courses.map(c=><article className="lesson-item" key={c.id}><h3>{c.title}</h3><p className="hint">{c.idea}</p>
+        <div className="course-card-bottom"><span>{c.completed.length}/5 stages</span>
+          <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===5?0:undefined)}>{c.completed.length===5?"Revisit":c.started?"Resume":"Start"}</button></div></article>)}</div>
+    </section>:<>
+      <div className="course-title"><h2>{course.title}</h2><button onClick={()=>{setCourse(null);setState(null);refresh()}}>All endgames</button></div>
+      <div className="course-layout"><section className="course-board">
+        <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>{state.unit_count>0&&<span>Position {state.unit+1} / {state.unit_count}</span>}</div>
+        <Board fen={state.fen} info={info} flipped={false} selected={selected} last={state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+        {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void action(course,"move",state.stage,m)}>{m[4].toUpperCase()}</button>)}</div>}
+        <div className="actions course-controls"><button disabled={busy} onClick={()=>void action(course,"reset",state.stage)}>Restart stage</button>
+          {[1,2].includes(state.stage)&&!state.done&&state.hint&&<button onClick={()=>setHint(!hint)}>{hint?"Hide hint":"Show hint"}</button>}
+          {hint&&<span className="hint">Consider {state.hint}</span>}</div>
+      </section><aside className="course-side">
+        <section className="card course-stages"><h3>Course stages</h3><p className="hint">{state.completed.length} / {state.stages.length} completed</p>
+          <div className="step-progress"><div style={{width:100*state.completed.length/state.stages.length+"%"}}/></div>
+          <div className="stage-list">{state.stages.map((name,i)=><button key={name} className={i===state.stage?"active":""} disabled={busy}
+            onClick={()=>void action(course,"open",i)}><span>{state.completed.includes(i)?"✓":i+1}</span>{name}</button>)}</div></section>
+        <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
+          <p className="course-feedback" role="status">{state.coach}</p>
+          <p className="hint">{state.stage>=3?"Challenge mode has no hints.":state.stage===0?"Study the plan, then practise it on the board.":"Play the move on the board. The opponent replies automatically."}</p>
+          {state.attempts>0&&<p className="hint">Correct moves {state.correct} / {state.attempts}</p>}
+          {(state.stage===0||state.done)&&state.stage<4&&<button className="primary" disabled={busy} onClick={()=>void action(course,"next",state.stage)}>Next stage</button>}
+          {state.done&&state.stage===4&&<p className="course-complete">Mastery completed.</p>}
+        </section>
+      </aside></div>
+    </>}
+  </div>
+}

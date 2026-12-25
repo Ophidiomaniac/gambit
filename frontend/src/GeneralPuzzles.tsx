@@ -1,0 +1,90 @@
+import React, { useEffect, useState } from "react";
+import { Board } from "./Board";
+import { post, type BoardInfo, type Position } from "./api";
+
+type Stats={rating:number;calibration_done:number;calibration_total:number;attempts:number;solved:number;
+  themes:Record<string,{attempts:number;solved:number}>;available:number};
+type Puzzle={id:number;fen:string;last_uci:string|null;status:"active"|"solved"|"failed";ply:number;
+  solver_moves:number;rating:number;calibration:boolean;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number|null};
+
+async function api<T>(path:string,body?:unknown):Promise<T>{
+  const r=await fetch("/api/training/"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof data.detail==="string"?data.detail:"Training request failed");
+  return data as T;
+}
+export function GeneralPuzzles(){
+  const [stats,setStats]=useState<Stats|null>(null),[puzzle,setPuzzle]=useState<Puzzle|null>(null);
+  const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null);
+  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[promotion,setPromotion]=useState<string[]>([]);
+  const [preview,setPreview]=useState<Position[]|null>(null),[cursor,setCursor]=useState(0);
+  const fen=preview?.[cursor]?.fen??puzzle?.fen;
+  function refresh(){api<Stats>("puzzles").then(setStats).catch(e=>setError(e.message))}
+  async function next(){
+    setBusy(true);setError("");setPreview(null);setCursor(0);setSelected(null);setPromotion([]);
+    try{setPuzzle(await api<Puzzle>("puzzles/next",{}));refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
+  useEffect(()=>{void next()},[]);
+  useEffect(()=>{
+    setInfo(null);setSelected(null);setPromotion([]);
+    if(!fen)return;
+    const c=new AbortController();
+    post<BoardInfo>("position",{fen},c.signal).then(setInfo).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
+    return ()=>c.abort();
+  },[fen]);
+  async function answer(uci?:string,give_up=false){
+    if(!puzzle||busy||puzzle.status!=="active")return;
+    setBusy(true);setError("");setSelected(null);setPromotion([]);
+    try{const p=await api<Puzzle>("puzzles/"+puzzle.id,{move:uci,give_up});setPuzzle(p);if(p.status!=="active")refresh()}
+    catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
+  function move(from:string,to:string){
+    if(preview||busy||puzzle?.status!=="active")return;
+    const choices=info?.legal.filter(m=>m.uci.slice(0,2)===from&&m.uci.slice(2,4)===to)??[];
+    if(choices.length>1)setPromotion(choices.map(m=>m.uci));else if(choices[0])void answer(choices[0].uci);
+  }
+  function select(sq:string){
+    if(preview||busy||puzzle?.status!=="active")return;
+    if(selected&&info?.legal.some(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq)){move(selected,sq);return}
+    setSelected(info?.legal.some(m=>m.uci.slice(0,2)===sq)&&selected!==sq?sq:null);
+  }
+  async function solution(){
+    if(!puzzle?.start_fen)return;
+    try{const r=await post<{positions:Position[]}>("line",{fen:puzzle.start_fen,moves:puzzle.solution});setPreview(r.positions);setCursor(0)}
+    catch(e){setError((e as Error).message)}
+  }
+  return <div><div className="heading"><div><div className="eyebrow">TRAINING / PUZZLES</div><h1>General puzzles</h1>
+    <p>Find the tactical sequence and build a separate puzzle rating.</p></div></div>
+    {error&&<p className="error" role="alert">{error}</p>}
+    {stats&&<section className="card puzzle-summary"><div><span className="hint">Puzzle rating</span><strong>{stats.rating}</strong></div>
+      <div><span className="hint">Calibration</span><strong>{stats.calibration_done} / {stats.calibration_total}</strong></div>
+      <div><span className="hint">Solved</span><strong>{stats.solved} / {stats.attempts}</strong></div>
+      <p className="hint">{stats.calibration_done<stats.calibration_total?"The first 10 results use larger rating adjustments.":"Puzzles now match your current rating."}</p>
+    </section>}
+    {puzzle&&<div className="course-layout puzzle-layout"><section className="course-board">
+      <div className="course-board-title"><strong>{puzzle.status==="active"?"Find the sequence":puzzle.status==="solved"?"Solved":"Review position"}</strong>
+        <span>{preview?"Solution":Math.min(Math.floor(puzzle.ply/2)+1,puzzle.solver_moves)+" / "+puzzle.solver_moves+" moves"}</span></div>
+      <Board fen={fen!} info={info} flipped={(puzzle.start_fen??puzzle.fen).split(" ")[1]==="b"} selected={selected}
+        last={preview?preview[cursor]?.uci??null:puzzle.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+      {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void answer(m)}>{m[4].toUpperCase()}</button>)}</div>}
+      <div className="actions course-controls">{preview?<><button disabled={!cursor} onClick={()=>setCursor(cursor-1)}>Previous</button>
+        <button disabled={cursor>=preview.length-1} onClick={()=>setCursor(cursor+1)}>Next</button><button onClick={()=>setPreview(null)}>Return</button></>:
+        puzzle.status==="active"?<button disabled={busy} onClick={()=>void answer(undefined,true)}>Show solution</button>:
+        <button onClick={()=>void solution()}>Replay solution</button>}</div>
+    </section><aside className="course-side"><section className="card course-coach"><h2>Training feedback</h2>
+      <p className="course-feedback">{puzzle.status==="active"?"Find the strongest move for the side to move. The opponent replies automatically.":
+        puzzle.status==="solved"?"Sequence solved. Review the themes and replay the line if you like.":"The move differed from the puzzle solution. Replay the line to see the idea."}</p>
+      {puzzle.status!=="active"&&<><p className="hint">Puzzle difficulty · {puzzle.puzzle_rating}</p>
+        <div className="theme-pills">{puzzle.themes.map(t=><span className="pill" key={t}>{t}</span>)}</div>
+        <button className="primary" disabled={busy} onClick={()=>void next()}>Next puzzle</button></>}
+    </section></aside></div>}
+    {stats&&<section className="card puzzle-themes"><h2>Performance by theme</h2>
+      <p className="hint">Each completed puzzle contributes to every theme it contains.</p>
+      {Object.keys(stats.themes).length?<table className="move-stats-table"><thead><tr><th>Theme</th><th>Solved</th><th>Attempts</th><th>Success</th></tr></thead>
+        <tbody>{Object.entries(stats.themes).sort((a,b)=>b[1].attempts-a[1].attempts).map(([t,v])=><tr key={t}><th>{t}</th>
+          <td>{v.solved}</td><td>{v.attempts}</td><td><div className="theme-rate"><i style={{width:100*v.solved/v.attempts+"%"}}/></div>{Math.round(100*v.solved/v.attempts)}%</td></tr>)}</tbody></table>:
+        <p className="empty">Complete a puzzle to see your theme statistics.</p>}
+    </section>}
+  </div>
+}
