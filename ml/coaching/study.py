@@ -8,9 +8,10 @@ import chess
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AnalyzedMove, GameAnalysis
+from app.models import AnalyzedMove, Game, GameAnalysis
 from app.study_models import CoachPosition, StudyLine
 from ml.coaching import evidence, llm, prompts
+from ml.coaching.learner import owner_colour
 from ml.coaching.move_facts import describe_move
 from ml.coaching.service import CoachError
 
@@ -152,6 +153,8 @@ def refine(analysis_id, finished_at, bind):
                 move = db.get(AnalyzedMove, (analysis_id, ply))
                 following = db.get(AnalyzedMove, (analysis_id, ply + 1))
                 facts = evidence.position_evidence(move, following, rich=True)
+                game = db.get(Game, run.game_id)
+                facts["learner_colour"] = owner_colour(db, game) if game else None
             prompt = prompts.messages(facts, [], "Return a JSON object with exactly two string fields: "
                 "wrong (why the played move is worse and how the opponent can respond) and "
                 "better (what the top move achieves, why it matters compared to the played move, and one idea "

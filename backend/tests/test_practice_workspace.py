@@ -26,8 +26,13 @@ def test_recent_game_card_includes_owner_ratings_and_result(client):
 
 def test_practice_explanation_returns_only_comment(client, monkeypatch):
     import chess
-    monkeypatch.setattr(exploration, "stream_comment", lambda data: iter(("The pawn controls the centre.",)))
-    response = client.post("/api/coach/practice/explain", json={"fen": chess.STARTING_FEN, "uci": "e2e4"})
+    def stream_comment(data, learner_colour):
+        assert learner_colour == "black"
+        return iter(("The pawn controls the centre.",))
+
+    monkeypatch.setattr(exploration, "stream_comment", stream_comment)
+    response = client.post("/api/coach/practice/explain", json={
+        "fen": chess.STARTING_FEN, "uci": "e2e4", "learner_colour": "black"})
     assert response.status_code == 200
     assert response.text == "The pawn controls the centre."
     assert client.post("/api/coach/practice/explain", json={"fen": chess.STARTING_FEN, "uci": "bad"}).status_code == 422

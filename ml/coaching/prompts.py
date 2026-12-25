@@ -1,5 +1,6 @@
 import json
 
+from ml.coaching.evidence import coloured_line
 VERSION = "coach-v2"
 
 
@@ -12,7 +13,10 @@ def messages(evidence, history, question):
         "plain language, then give one actionable lesson. Adapt to follow-up questions. "
         "Lead with what the move accomplishes and why that matters in this position. "
         "A ranking or description of where a piece moved is insufficient. Give a concrete cue the player can reuse. "
-        "If you compare engine choices, use 'Stockfish prefers X compared to Y.' "
+        "Name White or Black for each side. Use 'you' only for learner_colour when it is known. "
+        "In 'Stockfish prefers X compared to Y,' X must be the first move of the engine's top line "
+        "and Y the played move. Both moves are played by the same colour from the same position. "
+        "The first move in reply is the other side's response. Describe it separately and never use it in that comparison. "
         "The first line is the engine's top choice. If played_is_top_engine_move is true, "
         "the played move is the top choice and no different move should be called best. "
         "Use played_move_facts and best_move_facts for piece locations and attacked enemy pieces. "
@@ -38,10 +42,11 @@ def messages(evidence, history, question):
                         if mate is not None else {"white_advantage_cp": score.get("cp")})
     if any(evidence[key].get("mate") is not None for key in ("before", "after")):
         compact["cp_loss"] = None
-    compact["lines"] = [{**line, "san": line["san"][:6], "uci": line["uci"][:6]}
+    compact["lines"] = [{"moves": coloured_line(evidence["fen"], line["uci"], limit=6),
+                         "cp": line.get("cp"), "mate": line.get("mate")}
                         for line in evidence["lines"][:2]]
     if compact["reply"]:
-        compact["reply"] = {k: v[:4] for k, v in compact["reply"].items()}
+        compact["reply"] = coloured_line(evidence["after_fen"], compact["reply"]["uci"])
     context = json.dumps(compact, separators=(",", ":"))
     result = [{"role": "system", "content": system}]
     result.extend({"role": item.role, "content": item.content[:1400]} for item in history[-4:])

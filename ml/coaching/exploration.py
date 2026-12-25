@@ -7,7 +7,7 @@ import threading
 import chess
 
 from app.chess_api import AnalysisRequest, analyse
-from ml.coaching import llm
+from ml.coaching import evidence, llm
 from ml.coaching.move_facts import describe_move
 from ml.coaching.service import CoachError
 
@@ -68,27 +68,43 @@ def context(fen, uci):
             "before_lines": before_lines, "lines": after_lines}
 
 
-def comment_inputs(data):
+def comment_inputs(data, learner_colour=None):
     fallback = data["description"]
-    facts = {"position_before": data["fen_before"], "played": data["san"], "played_facts": data["description"],
-             "engine_alternatives": [line["san"][:4] for line in data["before_lines"]],
-             "replies": [line["san"][:4] for line in data["lines"]]}
+    before = chess.Board(data["fen_before"])
+    after = chess.Board(data["fen"])
+    mover = chess.COLOR_NAMES[before.turn]
+    responder = chess.COLOR_NAMES[after.turn]
+    facts = {
+        "learner_colour": learner_colour,
+        "position_before": data["fen_before"],
+        "played": {"colour": mover, "san": data["san"], "facts": data["description"]},
+        "alternatives_to_played_move": [evidence.coloured_line(data["fen_before"], line["uci"])
+                                        for line in data["before_lines"]],
+        "responses_after_played_move": [evidence.coloured_line(data["fen"], line["uci"])
+                                        for line in data["lines"]],
+    }
     if data["before_lines"]:
         best = data["before_lines"][0]
-        facts["top_move_facts"] = move_description(chess.Board(data["fen_before"]), chess.Move.from_uci(best["uci"][0]))
+        best_description = move_description(before, chess.Move.from_uci(best["uci"][0]))
+        facts["top_alternative"] = {"colour": mover, "san": best["san"][0], "facts": best_description}
         if best["san"][0] != data["san"]:
-            fallback += f" Stockfish prefers {best['san'][0]} compared to {data['san']}. {facts['top_move_facts']}"
+            fallback += f" For {mover.title()}, Stockfish prefers {best['san'][0]} compared to {data['san']}. {best_description}"
     if data["lines"]:
         reply = chess.Move.from_uci(data["lines"][0]["uci"][0])
-        facts["top_reply_facts"] = move_description(chess.Board(data["fen"]), reply)
-        fallback += " In the engine line, " + facts["top_reply_facts"]
+        reply_description = move_description(after, reply)
+        facts["top_response"] = {"colour": responder, "san": after.san(reply), "facts": reply_description}
+        fallback += f" {responder.title()} can reply with {after.san(reply)}. {reply_description}"
     messages = [
         {"role": "system", "content": (
             "You are Gambit, a practical chess teacher. Lead with the concrete reason the played move helps or hurts. "
             "Explain what it changes and why that matters now, using a supplied square, piece, or legal reply as evidence. "
-            "If the engine's alternative is relevant, say what it accomplishes compared to the played move. "
+            "Use the supplied colour labels. Say 'you' only for the learner's colour. If the learner's colour is unknown, "
+            "name White or Black. For a Stockfish preference comparison, X must be the first move in top_alternative "
+            "and Y must be played. They share the same side and starting position. Say 'Stockfish prefers X compared to Y.' "
+            "A response after the played move is by the other colour. Introduce it separately, such as 'Black can reply with X.' "
+            "Never compare a reply or a later move in a continuation with the played move. "
             "Give the learner one thing to look for on their next move. Avoid restating notation, piece travel, or engine rankings "
-            "as the whole explanation. If you compare engine choices, use 'Stockfish prefers X compared to Y.' "
+            "as the whole explanation. "
             "Use only supplied facts and legal lines. Qualify uncertain ideas and avoid invented tactics, forced claims, "
             "centipawns, and numerical evaluations. Keep the answer to two or three short sentences."
         )},
@@ -110,8 +126,8 @@ def comment(fen, uci):
         _coach_slot.release()
 
 
-def stream_comment(data):
-    messages, fallback = comment_inputs(data)
+def stream_comment(data, learner_colour=None):
+    messages, fallback = comment_inputs(data, learner_colour)
     _coach_slot.acquire()
     sent = False
     try:

@@ -49,7 +49,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
   },[fen,result?.correct]);
   function explain(before:string,uci:string,fallback:string){
     const token=++commentId.current;setComment(fallback);setCommentBusy(true);
-    coachStreamRequest("practice/explain",{fen:before,uci},text=>{
+    coachStreamRequest("practice/explain",{fen:before,uci,learner_colour:item?.colour},text=>{
       if(token===commentId.current)setComment(text);
     }).then(text=>{
       if(token===commentId.current)setComment(text);

@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -62,10 +64,11 @@ def human_position(body: HumanPosition):
 class PracticeMove(BaseModel):
     fen: str = Field(max_length=200)
     uci: str = Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
+    learner_colour: Literal["white", "black"] | None = None
 
 
 @router.post("/practice/explain")
 def explain_practice_move(body: PracticeMove):
     data = call(exploration.context, body.fen, body.uci)
-    return StreamingResponse(exploration.stream_comment(data), media_type="text/plain; charset=utf-8",
+    return StreamingResponse(exploration.stream_comment(data, body.learner_colour), media_type="text/plain; charset=utf-8",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

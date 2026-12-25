@@ -5,7 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.coach_api import call
 from app.database import get_db
+from app.models import Game, GameAnalysis
 from ml.coaching import study, exploration, human_steps
+from ml.coaching.learner import owner_colour
 
 router = APIRouter(prefix="/api/reviews", tags=["study"])
 
@@ -41,7 +43,10 @@ def explore_coach(analysis_id: int, body: ExploreRequest, db: Session = Depends(
     def run():
         _, before = exploration.resolve(db, analysis_id, body.root_ply, body.moves)
         data = exploration.context(before, body.moves[-1])
-        return StreamingResponse(exploration.stream_comment(data), media_type="text/plain; charset=utf-8",
+        run = db.get(GameAnalysis, analysis_id)
+        game = db.get(Game, run.game_id)
+        learner_colour = owner_colour(db, game) if game else None
+        return StreamingResponse(exploration.stream_comment(data, learner_colour), media_type="text/plain; charset=utf-8",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
     return call(run)
 

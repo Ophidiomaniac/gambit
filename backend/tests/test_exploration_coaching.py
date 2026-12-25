@@ -90,14 +90,14 @@ def test_exploration_comment_and_saved_annotation(client, monkeypatch):
         return {"lines": [{"san": [board.san(move)], "uci": [move.uci()]}]}
 
     monkeypatch.setattr(exploration, "analyse", analyse)
+    prompts = []
+
     def stream(messages):
         import json
         facts = json.loads(messages[-1]["content"])
+        prompts.append(facts)
         assert "why that matters" in messages[0]["content"]
         assert "Stockfish prefers X compared to Y." in messages[0]["content"]
-        assert facts["played"] == "e4"
-        assert "control" in facts["played_facts"]
-        assert facts["top_move_facts"] and facts["top_reply_facts"]
         return iter(("The pawn ", "controls the centre."))
 
     monkeypatch.setattr(llm, "stream", stream)
@@ -108,6 +108,16 @@ def test_exploration_comment_and_saved_annotation(client, monkeypatch):
     assert lines.status_code == 200
     coach = client.post(base + "/explore/coach", json=payload)
     assert coach.text == "The pawn controls the centre."
+    opponent_move = client.post(base + "/explore/coach", json={"root_ply": 0, "moves": ["e2e4", "e7e5"]})
+    assert opponent_move.status_code == 200
+    for facts, mover, reply, san in [(prompts[0], "white", "black", "e4"), (prompts[1], "black", "white", "e5")]:
+        assert facts["learner_colour"] == "white"
+        assert facts["played"]["colour"] == mover and facts["played"]["san"] == san
+        assert "control" in facts["played"]["facts"]
+        assert facts["top_alternative"]["colour"] == mover
+        assert facts["top_response"]["colour"] == reply
+        assert facts["alternatives_to_played_move"][0][0]["colour"] == mover
+        assert facts["responses_after_played_move"][0][0]["colour"] == reply
     annotation = {"ply": 1, "uci": "e2e4", "body": coach.text, "model": "Local coach", "lines": lines.json()["lines"]}
     saved = client.post(base + "/branches", json={**payload, "annotations": [annotation]})
     assert saved.status_code == 200

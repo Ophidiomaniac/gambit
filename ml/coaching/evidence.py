@@ -26,6 +26,15 @@ def variation(fen, moves, limit=8):
     return {"san": san, "uci": uci}
 
 
+def coloured_line(fen, moves, limit=4):
+    turn = chess.Board(fen).turn
+    line = []
+    for san in variation(fen, moves, limit)["san"]:
+        line.append({"colour": chess.COLOR_NAMES[turn], "san": san})
+        turn = not turn
+    return line
+
+
 def position_evidence(move, next_move=None, rich=False):
     board = chess.Board(move.fen_before)
     played = chess.Move.from_uci(move.uci)
