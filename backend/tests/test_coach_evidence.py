@@ -55,7 +55,7 @@ def test_llm_uses_bounded_reasoning_and_keeps_only_answer(monkeypatch):
     monkeypatch.setattr(llm.httpx, "post", post)
     answer, _ = llm.complete([{"role": "user", "content": "Why?"}])
     assert answer == "Explanation"
-    assert captured["max_tokens"] == 4096 and captured["reasoning_budget_tokens"] == 1024
+    assert captured["max_tokens"] == 1024 and captured["reasoning_budget_tokens"] == 512
     assert captured["chat_template_kwargs"]["reasoning_effort"] == "medium"
 
 
@@ -86,8 +86,8 @@ def test_coach_stream_requests_medium_reasoning_and_forwards_visible_deltas(monk
         return Response()
     monkeypatch.setattr(llm.httpx, "stream", open_stream)
     assert "".join(llm.stream([{"role": "user", "content": "Why?"}])) == "The move wins space."
-    assert captured["stream"] is True and captured["max_tokens"] == 4096
-    assert captured["reasoning_budget_tokens"] == 1024
+    assert captured["stream"] is True and captured["max_tokens"] == 1024
+    assert captured["reasoning_budget_tokens"] == 512
     assert captured["chat_template_kwargs"]["reasoning_effort"] == "medium"
 
 

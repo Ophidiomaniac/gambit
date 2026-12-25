@@ -25,7 +25,7 @@ def _visible(text, limit=1100):
     return clipped + "…"
 
 
-def complete(messages, max_tokens=4096, reasoning_budget=1024, timeout=180):
+def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180):
     base = os.environ.get("LLM_BASE_URL", "http://llm-server:8000").rstrip("/")
     model = os.environ.get("LLM_MODEL", "local-model")
     try:
@@ -42,7 +42,7 @@ def complete(messages, max_tokens=4096, reasoning_budget=1024, timeout=180):
         raise CoachUnavailable("The local coaching model could not finish its answer. Try again later.") from exc
 
 
-def stream(messages, max_tokens=4096, reasoning_budget=1024, timeout=180, visible_limit=1100):
+def stream(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100):
     """Yield only user-facing content deltas. Private reasoning stays server-side."""
     base = os.environ.get("LLM_BASE_URL", "http://llm-server:8000").rstrip("/")
     sent = 0
