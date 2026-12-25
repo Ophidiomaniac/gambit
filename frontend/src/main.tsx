@@ -5,6 +5,9 @@ import { Board, squares } from "./Board";
 import { Piece } from "./Piece";
 import { Icon } from "./Icon";
 import { AuthGate } from "./AuthGate";
+import { GameLibrary } from "./GameLibrary";
+import { ActivityView } from "./ActivityView";
+import { recordAnalysis } from "./libraryApi";
 import { MoveTable } from "./MoveTable";
 import { streamAnalysis } from "./engine";
 import { editFen, pgnFrom, unlockAudio, sound, moveSound } from "./study";
@@ -26,6 +29,7 @@ function lineGroups(fen:string,moves:string[]){
   return groups;
 }
 function App(){
+  const [view,setView]=useState<"analysis"|"games"|"activity">("analysis");
   const [positions,setPositions]=useState<Position[]>([start]);
   const [original,setOriginal]=useState<Position[]>([start]);
   const [index,setIndex]=useState(0),[info,setInfo]=useState<BoardInfo|null>(null);
@@ -56,7 +60,7 @@ function App(){
     return ()=>c.abort();
   },[fen,draft!==null]);
   useEffect(()=>{
-    if(draft!==null||playing||!info||info.fen!==fen)return;
+    if(view!=="analysis"||draft!==null||playing||!info||info.fen!==fen)return;
     const c=new AbortController();let timer:ReturnType<typeof setTimeout>;
     async function run(){
       if(c.signal.aborted)return;
@@ -72,26 +76,27 @@ function App(){
     }
     timer=setTimeout(()=>void run(),250);
     return ()=>{c.abort();clearTimeout(timer);setBusy(false)};
-  },[fen,info,playing,draft!==null]);
+  },[fen,info,playing,draft!==null,view]);
   function stop(){playback.current++;setPlaying(false)}
   function go(i:number){
-    stop();setIndex(Math.max(0,Math.min(positions.length-1,i)));setError("");
+    recordAnalysis();stop();setIndex(Math.max(0,Math.min(positions.length-1,i)));setError("");
   }
   useEffect(()=>{
     const handler=(e:KeyboardEvent)=>{
       const target=e.target as HTMLElement;
-      if(dialog||draft!==null||target.isContentEditable||["INPUT","TEXTAREA","SELECT"].includes(target.tagName))return;
+      if(view!=="analysis"||dialog||draft!==null||target.isContentEditable||["INPUT","TEXTAREA","SELECT"].includes(target.tagName))return;
       if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
         e.preventDefault();e.stopPropagation();go(index+(e.key==="ArrowLeft"?-1:1));
       }
     };
     window.addEventListener("keydown",handler,true);
     return ()=>window.removeEventListener("keydown",handler,true);
-  },[index,positions,dialog,draft]);
+  },[index,positions,dialog,draft,view]);
   async function load(kind:"pgn"|"fen",value:string){
     stop();setError("");
     try{
       const g=await post<Game>("load",{[kind]:value});
+      recordAnalysis();
       previous.current=g.positions[g.positions.length-1].fen;
       setPositions(g.positions);setOriginal(g.positions);
       setIndex(g.positions.length-1);setDialog(null);setDraft(null);
@@ -107,6 +112,7 @@ function App(){
     const token=playback.current;
     try{
       const r=await post<{positions:Position[]}>("line",{fen,moves});
+      recordAnalysis();
       if(token!==playback.current)return;
       const next=r.positions.slice(1).map((p,i)=>({...p,ply:index+i+1}));
       if(!next.length)return;
@@ -158,9 +164,13 @@ function App(){
   const branched=positions.length!==original.length||positions.some((p,i)=>p.fen!==original[i]?.fen);
   return <div className="shell">
     <header className="topbar"><div className="brand"><span className="brand-icon">♞</span>Gambit</div>
-      <span className="divider"/><span className="muted">Analysis workspace</span><span className="local">● Local workspace</span><button className="logout" onClick={()=>window.dispatchEvent(new Event("gambit-logout"))}>Sign out</button>
+      <span className="divider"/><nav className="main-nav" aria-label="Workspace">
+        {(["analysis","games","activity"] as const).map(v=><button key={v} className={view===v?"current":""} onClick={()=>setView(v)}>
+          {v==="games"?"Game library":v==="analysis"?"Analysis":"Activity"}</button>)}
+      </nav><span className="local">● Local workspace</span><button className="logout" onClick={()=>window.dispatchEvent(new Event("gambit-logout"))}>Sign out</button>
     </header>
     <main>
+      <div hidden={view!=="analysis"}>
       <div className="heading"><div><div className="eyebrow">STUDY / ANALYSIS</div><h1>Position analysis</h1>
         <p>Explore positions and engine lines at your own pace.</p></div>
         <div className="actions"><button onClick={()=>open("fen")}>Load FEN</button>
@@ -241,6 +251,9 @@ function App(){
           </section>
         </aside>
       </div>
+      </div>
+      <div hidden={view!=="games"}><GameLibrary openGame={pgn=>{setView("analysis");void load("pgn",pgn)}}/></div>
+      <div hidden={view!=="activity"}><ActivityView active={view==="activity"}/></div>
     </main>
     {notice&&<div className="toast" role="status">{notice}</div>}
     {dialog&&<div className="overlay"><section className="dialog" role="dialog" aria-modal="true" aria-label={"Load "+dialog}>

@@ -138,3 +138,33 @@ button,select{font-size:14px}
 .login-card label{display:grid;gap:6px;font-size:14px;color:#b5c4c4}
 .login-card input{font:inherit;background:#10191c;color:#eef3f2;border:1px solid #3b4a50;border-radius:8px;padding:10px}
 .logout{font-size:12px;padding:5px 9px}
+
+.main-nav{display:flex;align-items:center;gap:5px}
+.main-nav button{border:0;background:transparent;color:#a9b9bc;padding:8px 11px}
+.main-nav .current{background:#263c36;color:#91e7ca}
+.import-card,.library-card{margin-top:16px}
+.import-form,.filters,.pagination,.account-list{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.import-form{margin-top:14px}
+.import-form label,.filters label{display:grid;gap:5px;font-size:12px;color:#a9b7bc}
+.import-form input,.filters input,.filters select{font:inherit;color:#e9eef1;background:#202c30;border:1px solid #38474b;border-radius:8px;padding:8px 10px;min-width:0}
+.filters{margin:16px 0}.filters input[type=number]{width:90px}
+.account-list,.job-status{margin-top:12px;font-size:13px;color:#adcbc5}
+.account-list button{font-size:12px;padding:5px 8px}
+.library-table-wrap,.heatmap-wrap{overflow-x:auto}
+.library-table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+.library-table th,.library-table td{padding:10px 8px;border-bottom:1px solid #344248}
+.library-table th{font-size:12px;color:#9cabb0}
+.result{display:inline-block;border-radius:14px;padding:3px 8px;background:#344149}
+.result.win{background:#26483b;color:#91e7ca}.result.loss{background:#493033;color:#f0aaaa}
+.pagination{justify-content:space-between;align-items:center;margin-top:14px;font-size:13px}
+.heatmap{display:grid;grid-template-rows:repeat(7,12px);grid-auto-columns:12px;grid-auto-flow:column;gap:3px;width:max-content;margin:15px 0}
+.heat-cell{width:12px;height:12px;border-radius:2px;background:#29363a;display:inline-block}
+.level-1{background:#285a48}.level-2{background:#398061}.level-3{background:#4ca77d}.level-4{background:#78dfaa}
+.heat-legend{display:inline-flex;gap:3px;vertical-align:middle}
+@media(max-width:850px){
+ .topbar{gap:8px;flex-wrap:wrap;height:auto;min-height:60px;padding-block:8px}
+ .topbar .divider,.topbar .local{display:none}
+ .main-nav button{padding:6px;font-size:12px}
+ .topbar .brand{font-size:18px}.topbar .brand-icon{width:28px;height:28px;font-size:20px}
+ .logout{margin-left:auto}
+}
