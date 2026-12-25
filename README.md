@@ -1,6 +1,6 @@
 # Gambit
 
-Local chess training and post-game analysis for one user. The original requirements document is kept locally and ignored by Git.
+Local chess training and post-game analysis for one user. The original requirements document is stored under D:\GambitDB\documents.
 
 ## Development environment
 
@@ -11,7 +11,7 @@ Run commands in WSL from the Gambit directory.
 - Engine: Stockfish installed in the backend image, using CPU.
 - Database: the existing ml_env MySQL 8.4 service, with a separate gambit database and restricted user.
 - Assets: /mnt/d/GambitDB for future models, datasets and tablebases.
-- Local LLM: the existing ml_env llm-server. Integration is planned.
+- Local LLM: the existing ml_env llm-server, used by the coaching package under ml/.
 
 Docker Desktop stores its Linux disk on D: on this laptop. MySQL uses the ml_env_mysql_data named volume. MongoDB is optional and currently stopped.
 
@@ -47,7 +47,7 @@ The free position editor allows arbitrary placement and removal. Apply a valid p
 
 ## Progressive analysis and LAN access
 
-The workspace starts with an empty position editor. Choose Starting position, load a FEN/PGN, or place pieces and apply the position. Stockfish publishes its first three lines at depth 10, then updates them as it searches up to depth 25 or a 30-second safety limit.
+The workspace starts with the standard chess position. Load a FEN/PGN or enable the free position editor to place pieces. Stockfish publishes its first three lines at depth 10, then updates them as it searches up to depth 25 or a 30-second safety limit.
 
 For access from another device on the same trusted Wi-Fi, run this from WSL in the Gambit directory
 
@@ -55,7 +55,7 @@ For access from another device on the same trusted Wi-Fi, run this from WSL in t
 docker compose -f compose.yaml -f compose.lan.yaml --profile lan up -d --build lan-web
 ```
 
-Open `http://WINDOWS_LAN_IP:8080` on the other device. Find the Windows Wi-Fi IPv4 address with `ipconfig`. If Windows Firewall blocks access, allow TCP 8080 on the Private network profile only. The LAN service serves compiled frontend assets and proxies the chess API. MySQL remains bound to localhost. LAN access has no login, so use it only on a trusted network.
+Open `http://WINDOWS_LAN_IP:8080` on the other device. Find the Windows Wi-Fi IPv4 address with `ipconfig`. If Windows Firewall blocks access, allow TCP 8080 on the Private network profile only. The LAN service serves compiled frontend assets and proxies the API. MySQL remains bound to localhost. Login is required. Use a trusted network because LAN HTTP is unencrypted.
 
 Stop LAN access with
 
@@ -85,4 +85,18 @@ Game Review opens a saved library game. Choose Quick, Standard or Deep and start
 
 The classifier uses engine evaluations, a small curated opening list and conservative sacrifice/alternative-move heuristics. Labels follow the familiar Chess.com vocabulary but are Gambit's own approximations. Forced moves are also marked in the detail panel.
 
-PGNs imported from other sites can be saved through the library. The game schema supports a bot source and player perspective for future Gambit bot games. Bot play and LLM coaching are planned for later phases.
+PGNs imported from other sites can be saved through the library. The game schema supports a bot source and player perspective for future Gambit bot games. Bot play is planned for a later phase.
+
+## Coaching
+
+The top-level `ml/coaching/` package owns evidence extraction, prompts, calls to the existing local LLM, conversation persistence, lessons and practice selection. The FastAPI routes in `backend/app/coach_api.py` are thin adapters. Both run in the existing backend deployment. There is no separate coaching service.
+
+Open a saved game review, select a move and choose Explain this move. Follow-up messages and saved lessons persist in MySQL. The Coach tab shows patterns from the owner's moves in the latest completed review of each game. Select a category to practice choosing the top engine move from saved positions. Tactical clues are heuristics and should be reviewed alongside the engine line.
+
+The coach uses `LLM_BASE_URL` and `LLM_MODEL` in the backend environment. The default points to the existing `mugiwara-9b` model on the ml_env network. Model responses can be mistaken. Stockfish variations are the source of truth for offered practice answers. A separate rated puzzle run, Maia integration and a calibrated Gambit rating remain future work.
+
+## Storage boundaries
+
+Keep source code in the Gambit repository. Store downloaded models, tablebases, external game files and documents under `D:\GambitDB` (mounted as `/mnt/d/GambitDB` in WSL), or store application records in the MySQL database. Docker-managed database volumes remain on Docker Desktop's configured D: disk. Do not download datasets or model weights into the repository. Development build output goes to the frontend container's temporary directory, and dependencies live in Docker volumes or images.
+
+After updating the schema, run `docker compose exec -T backend alembic upgrade head`. The backend and frontend share the existing Compose deployment. No additional model download is required for the current coach.
