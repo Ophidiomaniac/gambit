@@ -21,7 +21,7 @@ def test_opening_challenge_and_completion_are_persistent(client):
     assert state["hint"] is None
     wrong = client.post("/api/openings/italian", json={"mode": "challenge", "path": [], "move": "a2a3"})
     assert wrong.json()["path"] == []
-    lesson = COURSE[0]
+    lesson = next(l for l in COURSE if l.id == "italian")
     guided = advance(lesson, [])
     while not guided["complete"]:
         move = chess.Board(guided["fen"]).parse_san(guided["hint"]).uci()
@@ -29,7 +29,7 @@ def test_opening_challenge_and_completion_are_persistent(client):
             "mode": "challenge", "path": guided["path"], "move": move})
         assert response.status_code == 200
         guided = advance(lesson, guided["path"], move)
-    item = client.get("/api/openings").json()[0]
+    item = next(l for l in client.get("/api/openings").json() if l["id"] == "italian")
     assert item["challenge_done"] and not item["lesson_done"]
     assert client.get("/api/coach/progress").json()["training_progress"]["opening_challenges"] == 1
     assert client.post("/api/openings/italian", json={"mode": "lesson", "path": ["e2e5"]}).status_code == 422
