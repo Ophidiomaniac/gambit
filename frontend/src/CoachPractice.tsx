@@ -6,7 +6,7 @@ import { TeacherIcon } from "./TeacherIcon";
 import { evaluation } from "./reviewApi";
 import { ContinuationLines, type Continuation } from "./ContinuationLines";
 
-type Exercise={analysis_id:number;game_id:number;ply:number;fen:string;colour:"white"|"black";tags:string[];players:string;last_uci?:string|null};
+type Exercise={analysis_id:number;game_id:number;ply:number;fen:string;colour:"white"|"black";tags:string[];players:string;last_uci?:string|null;played_uci?:string;label?:string};
 type Result={correct:boolean;explanation:string};
 type Comment={body:string;model:string};
 function attemptId(){
@@ -105,7 +105,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
             <div className="eval-column"><div className="eval-score">{score?evaluation(score.cp,score.mate):"—"}</div>
               <div className={"vertical-eval "+(item.colour==="black"?"flipped":"")}><div className="white-share" style={{height:share+"%"}}/></div></div>
             <Board fen={fen!} info={info} flipped={item.colour==="black"} selected={selected}
-              last={line[cursor]?.uci??item.last_uci??null} onSelect={select} onMove={move} free={false} arrows={result?.correct&&showLines?lines.map(l=>l.uci[0]).filter(Boolean):[]}/>
+              last={line[cursor]?.uci??item.last_uci??null} onSelect={select} onMove={move} free={false} warningArrow={!result?.correct&&!line.length?item.played_uci:null} arrows={result?.correct&&showLines?lines.map(l=>l.uci[0]).filter(Boolean):[]}/>
           </div>
           {promotion.length>0&&<div className="actions">Promote {promotion.map(m=><button key={m} onClick={()=>void play(m)}>{m[4].toUpperCase()}</button>)}</div>}
           <div className="practice-board-controls">
@@ -117,6 +117,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
         </section>
         <aside className="panels"><section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
           <h3>{result?.correct?"Position solved":result?"Try again":"Your task"}</h3>
+          {!result&&item.label&&<p className="hint">{item.label==="Blunder"?"You made a blunder here.":item.label==="Miss"?"You missed an opportunity here.":"Your "+item.label.toLowerCase()+" move could be improved."} The red arrow shows your original move.</p>}
           {!result&&<p>Find the strongest move for {item.colour}. Look for threats and the opponent’s best reply.</p>}
           {result&&!result.correct&&<p>Review the explanation, then retry the position.</p>}
           {result?.correct&&!comment&&<p>You can explore further moves on the board. I’ll explain each move you try.</p>}

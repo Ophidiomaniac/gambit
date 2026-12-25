@@ -45,7 +45,7 @@ def pool(db, tag=None):
 
 def exercises(db, tag=None):
     items = [{"analysis_id": r.id, "game_id": g.id, "ply": m.ply, "fen": m.fen_before,
-              "colour": m.colour, "label": m.label, "tags": f["tags"],
+              "colour": m.colour, "label": m.label, "played_uci": m.uci, "tags": f["tags"],
               "players": g.white + " vs " + g.black} for r, g, m, f in pool(db, tag)]
     for item in items:
         previous = db.scalar(select(AnalyzedMove).where(AnalyzedMove.analysis_id == item["analysis_id"],
