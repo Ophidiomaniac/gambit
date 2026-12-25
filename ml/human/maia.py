@@ -1,5 +1,4 @@
 """Optional Maia-3 UCI adapter. Stockfish remains the source of position evaluations."""
-import atexit
 import os
 import sys
 import threading
@@ -35,8 +34,6 @@ def close():
         _engine = None
 
 
-atexit.register(close)
-
 
 def predict(fen, self_elo, opponent_elo, count=3, sample=False):
     global _engine
@@ -51,10 +48,12 @@ def predict(fen, self_elo, opponent_elo, count=3, sample=False):
     with _lock:
         try:
             if _engine is None:
+                threads = os.environ.get("GAMBIT_MAIA_THREADS", "1")
+                env = {**os.environ, "OMP_NUM_THREADS": threads, "MKL_NUM_THREADS": threads}
                 _engine = chess.engine.SimpleEngine.popen_uci([
                     sys.executable, "-m", "maia3.uci", "--model", "maia3-5m",
                     "--checkpoint-path", str(checkpoint()), "--device", "cpu", "--no-use-amp",
-                ], timeout=90)
+                ], timeout=90, env=env)
             _engine.configure({"SelfElo": self_elo, "OppoElo": opponent_elo, "Temperature": 1.0 if sample else 0.0, "TopP": .95 if sample else 1.0})
             infos = _engine.analyse(board, chess.engine.Limit(nodes=1), multipv=count)
             moves = []

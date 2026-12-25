@@ -1,5 +1,6 @@
 import os
 import subprocess
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from sqlalchemy import create_engine, text
@@ -14,7 +15,14 @@ from app.study_api import router as study_router
 from app.openings_api import router as openings_router
 from app.bots_api import router as bots_router
 
-app = FastAPI(title="Gambit")
+@asynccontextmanager
+async def lifespan(app):
+    yield
+    from ml.human.maia import close
+    close()
+
+
+app = FastAPI(title="Gambit", lifespan=lifespan)
 app.add_middleware(AuthGate)
 app.include_router(auth_router)
 app.include_router(chess_router)
