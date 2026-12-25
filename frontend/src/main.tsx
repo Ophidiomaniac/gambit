@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { AuthGate } from "./AuthGate";
 import { GameLibrary } from "./GameLibrary";
 import { ActivityView } from "./ActivityView";
+import { ReviewView } from "./ReviewView";
 import { recordAnalysis } from "./libraryApi";
 import { MoveTable } from "./MoveTable";
 import { streamAnalysis } from "./engine";
@@ -29,7 +30,8 @@ function lineGroups(fen:string,moves:string[]){
   return groups;
 }
 function App(){
-  const [view,setView]=useState<"analysis"|"games"|"activity">("analysis");
+  const [view,setView]=useState<"analysis"|"games"|"activity"|"review">("analysis");
+  const [reviewId,setReviewId]=useState<number|null>(null);
   const [positions,setPositions]=useState<Position[]>([start]);
   const [original,setOriginal]=useState<Position[]>([start]);
   const [index,setIndex]=useState(0),[info,setInfo]=useState<BoardInfo|null>(null);
@@ -165,14 +167,14 @@ function App(){
   return <div className="shell">
     <header className="topbar"><div className="brand"><span className="brand-icon">♞</span>Gambit</div>
       <span className="divider"/><nav className="main-nav" aria-label="Workspace">
-        {(["analysis","games","activity"] as const).map(v=><button key={v} className={view===v?"current":""} onClick={()=>setView(v)}>
-          {v==="games"?"Game library":v==="analysis"?"Analysis":"Activity"}</button>)}
+        {(["analysis","games","activity"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
+          {v==="games"?"Game library":v==="analysis"?"Board analysis":"Activity"}</button>)}
       </nav><span className="local">● Local workspace</span><button className="logout" onClick={()=>window.dispatchEvent(new Event("gambit-logout"))}>Sign out</button>
     </header>
     <main>
       <div hidden={view!=="analysis"}>
-      <div className="heading"><div><div className="eyebrow">STUDY / ANALYSIS</div><h1>Position analysis</h1>
-        <p>Explore positions and engine lines at your own pace.</p></div>
+      <div className="heading"><div><div className="eyebrow">STUDY / ANALYSIS</div><h1>Board analysis</h1>
+        <p>Explore temporary positions and Stockfish lines at your own pace.</p></div>
         <div className="actions"><button onClick={()=>open("fen")}>Load FEN</button>
           <button className="primary" onClick={()=>open("pgn")}>Load PGN</button></div>
       </div>
@@ -252,8 +254,9 @@ function App(){
         </aside>
       </div>
       </div>
-      <div hidden={view!=="games"}><GameLibrary openGame={pgn=>{setView("analysis");void load("pgn",pgn)}}/></div>
+      <div hidden={view!=="games"}><GameLibrary openGame={id=>{setReviewId(id);setView("review")}}/></div>
       <div hidden={view!=="activity"}><ActivityView active={view==="activity"}/></div>
+      {view==="review"&&reviewId!==null&&<ReviewView gameId={reviewId} back={()=>setView("games")}/>}
     </main>
     {notice&&<div className="toast" role="status">{notice}</div>}
     {dialog&&<div className="overlay"><section className="dialog" role="dialog" aria-modal="true" aria-label={"Load "+dialog}>

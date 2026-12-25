@@ -1,0 +1,22 @@
+import type { EngineLine } from "./api";
+
+export type ReviewScore={cp:number|null;mate:number|null;numeric:number;white_probability:number};
+export type ReviewLine=EngineLine & ReviewScore;
+export type ReviewedMove={ply:number;fen_before:string;fen_after:string;san:string;uci:string;colour:"white"|"black";
+  move_number:number;before_score:ReviewScore;after_score:ReviewScore;lines:ReviewLine[];label:string;cp_loss:number;forced:boolean};
+export type ReviewRun={id:number;game_id:number;version:number;status:string;mode:string;engine:string|null;
+  completed:number;total:number;error:string|null;created_at:string;settings:Record<string,unknown>};
+export type ReviewDetail=ReviewRun & {moves:ReviewedMove[]};
+
+export async function reviewRequest<T>(path:string,body?:unknown):Promise<T>{
+  const response=await fetch("/api/reviews/"+path,body===undefined?undefined:{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)
+  });
+  if(response.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
+  const data=await response.json();
+  if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Review request failed");
+  return data as T;
+}
+export function evaluation(cp:number|null,mate:number|null){
+  return mate!==null?(mate>0?"+":"−")+"M"+Math.abs(mate):cp===null?"—":(cp>0?"+":"")+(cp/100).toFixed(2);
+}
