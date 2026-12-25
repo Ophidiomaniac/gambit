@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from ml.coaching import service
+from ml.coaching import practice, service
 
 router = APIRouter(prefix="/api/coach", tags=["coach"])
 
@@ -50,3 +50,18 @@ def review_lesson(lesson_id: int, db: Session = Depends(get_db)):
 @router.get("/weaknesses")
 def weaknesses(db: Session = Depends(get_db)):
     return service.weaknesses(db)
+
+
+class PracticeAnswer(BaseModel):
+    choice: str = Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
+    attempt: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+@router.get("/practice/{tag}")
+def practice_positions(tag: str, db: Session = Depends(get_db)):
+    return call(practice.exercises, db, tag)
+
+
+@router.post("/practice/{tag}/{analysis_id}/{ply}")
+def practice_answer(tag: str, analysis_id: int, ply: int, body: PracticeAnswer, db: Session = Depends(get_db)):
+    return call(practice.answer, db, tag, analysis_id, ply, body.choice, body.attempt)

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { CoachPractice } from "./CoachPractice";
 import { coachRequest, tagName, type CoachSession, type Lesson } from "./coachApi";
 
 export function CoachPanel({analysisId,ply}:{analysisId:number;ply:number}){
@@ -47,6 +48,7 @@ export function CoachPanel({analysisId,ply}:{analysisId:number;ply:number}){
 export function CoachView({openReview}:{openReview:(gameId:number,analysisId:number,ply:number)=>void}){
   const [lessons,setLessons]=useState<Lesson[]>([]),[counts,setCounts]=useState<Record<string,number>>({});
   const [error,setError]=useState(""),[expanded,setExpanded]=useState<number|null>(null);
+  const [practice,setPractice]=useState<string|null>(null);
   async function load(){
     const [l,c]=await Promise.all([coachRequest<Lesson[]>("lessons"),coachRequest<Record<string,number>>("weaknesses")]);
     setLessons(l);setCounts(c);
@@ -60,7 +62,8 @@ export function CoachView({openReview}:{openReview:(gameId:number,analysisId:num
     <p>Review lessons and patterns from your saved game analyses.</p></div></div>
     {error&&<p className="error">{error}</p>}
     <section className="card"><h2>Weakness report</h2><p className="hint">Your moves in the latest completed analysis of each game. Tactical clues are candidates for review.</p>
-      {Object.keys(counts).length?<div className="coach-tags">{Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([t,n])=><span className="pill" key={t}>{tagName(t)} · {n}</span>)}</div>:<p className="empty">Analyse a game with a known playing colour to build this report.</p>}</section>
+      {Object.keys(counts).length?<div className="coach-tags">{Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([t,n])=><button className="pill" key={t} onClick={()=>setPractice(t)}>{tagName(t)} · {n} · Practice</button>)}</div>:<p className="empty">Analyse a game with a known playing colour to build this report.</p>}</section>
+    {practice&&<CoachPractice key={practice} tag={practice} close={()=>setPractice(null)}/>}
     <section className="card coach-lessons"><div className="row"><h2>Saved lessons</h2><span className="pill">{due} due</span></div>
       {!lessons.length&&<p className="empty">Open a saved game review, ask the coach about a move, and save a lesson.</p>}
       {lessons.map(l=><article key={l.id} className="lesson-item">
