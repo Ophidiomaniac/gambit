@@ -17,7 +17,7 @@ data/
 *.pt
 *.nnue
 
-# Runtime assets and local databases belong in GambitDB or MySQL.
+# Runtime assets and local databases belong in the configured assets directory or MySQL.
 *.sqlite
 *.sqlite3
 *.bin

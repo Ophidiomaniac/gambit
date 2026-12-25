@@ -1,0 +1,19 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${GAMBIT_DB_NAME:-gambit}
+      MYSQL_USER: ${GAMBIT_DB_USER:-gambit}
+      MYSQL_PASSWORD: ${GAMBIT_DB_PASSWORD:?Set GAMBIT_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${GAMBIT_DB_ROOT_PASSWORD:?Set GAMBIT_DB_ROOT_PASSWORD in .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - services_net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+volumes:
+  mysql_data:

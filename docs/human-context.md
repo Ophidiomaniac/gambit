@@ -6,9 +6,11 @@ Explorations request a fresh explanation and Stockfish continuations for the mov
 
 ## Enable Maia
 
-From Windows PowerShell, run `./scripts/download-maia.ps1`. The checkpoint is stored in `D:\GambitDB\Models\Maia3`. Use `-Assets` if your assets directory differs and point `GAMBIT_ASSETS_DIR` at the same directory in WSL.
+On Windows, run `./scripts/download-maia.ps1 -Assets "<host-assets-directory>"` in PowerShell. The checkpoint is stored under `Models/Maia3` within that directory. Set `GAMBIT_ASSETS_DIR` in `.env` to the same directory as seen by Docker Compose.
 
-From the project directory in WSL, run
+For another operating system, obtain the [5M checkpoint](https://huggingface.co/UofTCSSLab/Maia3-5M) and place it at `Models/Maia3/maia3-5m.pt` under the assets directory.
+
+From the project directory, run
 
 ```bash
 docker compose -f compose.yaml -f compose.maia.yaml build backend
@@ -16,4 +18,4 @@ docker compose -f compose.yaml -f compose.maia.yaml run --rm backend alembic upg
 docker compose -f compose.yaml -f compose.maia.yaml up -d
 ```
 
-The optional image includes CPU PyTorch and Maia. Stockfish remains the objective analysis engine. Maia starts on demand. The [Maia-3 code](https://github.com/CSSLab/maia3) is AGPL-3.0, and its terms should be reviewed before distribution or network deployment. The [5M checkpoint](https://huggingface.co/UofTCSSLab/Maia3-5M) stays outside the repository.
+Include `-f compose.mysql.yaml` if using the bundled database. The optional image includes CPU PyTorch and Maia. Stockfish remains the objective analysis engine. Maia starts on demand. The [Maia-3 code](https://github.com/CSSLab/maia3) is AGPL-3.0. Review its terms before distribution or network deployment.

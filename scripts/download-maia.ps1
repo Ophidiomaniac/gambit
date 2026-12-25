@@ -1,4 +1,4 @@
-param([string]$Assets = "D:\GambitDB")
+param([Parameter(Mandatory = $true)][string]$Assets)
 $ErrorActionPreference = "Stop"
 $directory = Join-Path $Assets "Models\Maia3"
 New-Item -ItemType Directory -Force -Path $directory | Out-Null
