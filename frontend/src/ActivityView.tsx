@@ -26,7 +26,7 @@ export function ActivityView({active}:{active:boolean}){
   const count=breakdown.reduce((sum,[,n])=>sum+n,0);
   return <div className="profile-view"><div className="heading"><div><div className="eyebrow">TRAINING / ACTIVITY</div><h1>Profile</h1>
     <p>Your recent Gambit activity, grouped by UTC day.</p></div></div>
-    {report&&<><ResultsTable results={report.game_results??[]} duration={duration}/><ProgressCharts report={report} duration={duration} setDuration={setDuration}/><StudyReports report={report}/><TrainingProgress progress={report.training_progress}/></>}
+    {report&&<><ProgressCharts report={report} duration={duration} setDuration={setDuration}/><ResultsTable results={report.game_results??[]} duration={duration}/><StudyReports report={report}/><TrainingProgress progress={report.training_progress}/></>}
     <section className="card"><div className="row"><h2>Last 365 days</h2>
       </div><p className="hint">Each square shows recorded actions for one UTC day. Select a day to see its breakdown.</p><p className="muted">{total} recorded actions</p>
       {error&&<p className="error">{error}</p>}
@@ -47,10 +47,32 @@ export function ActivityView({active}:{active:boolean}){
 function ResultsTable({results,duration}:{results:Progress["game_results"];duration:string}){
   const today=Date.parse(new Date().toISOString().slice(0,10)+"T00:00:00Z");
   const selected=results.filter(r=>duration==="All"||Date.parse(r.date.slice(0,10)+"T00:00:00Z")>=today-(Number(duration)-1)*86400000);
-  const wins=selected.filter(r=>r.outcome==="win").length, losses=selected.filter(r=>r.outcome==="loss").length, draws=selected.filter(r=>r.outcome==="draw").length;
-  const known=wins+losses+draws;
-  return <section className="card"><h2>Game results</h2><p className="hint">Results for the rating chart's selected duration. Win rate uses games with a known result.</p>
-    <div className="result-sources">{[["Chess.com","chesscom"],["Gambit bots","bot"],["Other","other"]].map(([label,key])=><span key={key}>{label} · {selected.filter(r=>key==="other"?r.source!=="chesscom"&&r.source!=="bot":r.source===key).length}</span>)}</div>
-    <table className="results-table"><thead><tr><th>Games played</th><th>Wins</th><th>Draws</th><th>Losses</th><th>Win rate</th></tr></thead>
-      <tbody><tr><td>{selected.length}</td><td>{wins}</td><td>{draws}</td><td>{losses}</td><td>{known?(100*wins/known).toFixed(1)+"%":"—"}</td></tr></tbody></table></section>
+  type Row={name:string;games:typeof selected};
+  function table(rows:Row[],label:string){
+    return <div className="results-table-wrap"><table className="results-table">
+      <thead><tr><th>{label}</th><th>Played</th><th>Win</th><th>Draw</th><th>Loss</th><th>Win rate</th></tr></thead>
+      <tbody>{rows.map(({name,games})=>{
+        const win=games.filter(g=>g.outcome==="win").length,draw=games.filter(g=>g.outcome==="draw").length,loss=games.filter(g=>g.outcome==="loss").length;
+        const known=win+draw+loss;
+        return <tr key={name}><th scope="row">{name}</th><td>{games.length}</td><td>{win}</td><td>{draw}</td><td>{loss}</td><td>{known?(100*win/known).toFixed(1)+"%":"—"}</td></tr>
+      })}</tbody></table></div>
+  }
+  const platforms:Row[]=[{name:"Chess.com",games:selected.filter(g=>g.source==="chesscom")},
+    {name:"Gambit",games:selected.filter(g=>g.source==="bot")},
+    {name:"Other",games:selected.filter(g=>g.source!=="chesscom"&&g.source!=="bot")},
+    {name:"Total",games:selected}];
+  const ranges:Row[]=[];
+  for(let min=800;min<2600;min+=200){
+    const low=min===800?0:min,high=min+200;
+    ranges.push({name:min===800?"Under 1000":min+"–"+(high-1),games:selected.filter(g=>g.opponent_rating!=null&&g.opponent_rating>=low&&g.opponent_rating<high)});
+  }
+  ranges.push({name:"2600+",games:selected.filter(g=>g.opponent_rating!=null&&g.opponent_rating>=2600)},
+    {name:"Unknown",games:selected.filter(g=>!g.opponent_rating)});
+  return <section className="card results-section"><h2>Game results</h2>
+    <p className="hint">Results for the rating chart's selected duration. Win rate uses known results.</p>
+    <h3>By platform</h3>{table(platforms,"Platform")}
+    <h3>By opponent rating</h3><p className="hint">Results grouped by the opponent's recorded rating.</p>
+    {table(ranges.filter(r=>r.games.length>0),"Opponent ELO")}
+    {!selected.length&&<p className="hint">No games in this period.</p>}
+  </section>
 }

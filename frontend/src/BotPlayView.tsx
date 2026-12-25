@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
 import { post, type BoardInfo, type Position } from "./api";
+import { progressRequest } from "./progressApi";
 
 type BotGame={id:number;colour:"white"|"black";engine:"maia"|"stockfish";rating:number;outcome:"playing"|"win"|"loss"|"draw";positions:Position[]};
 type Colour="random"|"white"|"black";
@@ -12,15 +13,20 @@ async function request<T>(path:string,body?:unknown):Promise<T>{
   return data as T;
 }
 export function BotPlayView(){
-  const [colour,setColour]=useState<Colour>("random"),[engine,setEngine]=useState<"maia"|"stockfish">("maia"),[rating,setRating]=useState(1500);
+  const [colour,setColour]=useState<Colour>("random"),[engine,setEngine]=useState<"maia"|"stockfish">("maia"),[rating,setRating]=useState(1200);
   const [game,setGame]=useState<BotGame|null>(null),[cursor,setCursor]=useState(0),[info,setInfo]=useState<BoardInfo|null>(null);
   const [selected,setSelected]=useState<string|null>(null),[promotion,setPromotion]=useState<string[]>([]);
   const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[confirm,setConfirm]=useState(false);
   const position=game?.positions[cursor],fen=position?.fen;
   useEffect(()=>{
     let live=true;
-    request<BotGame[]>("/active").then(g=>{if(live&&g.length){setGame(g[0]);setCursor(g[0].positions.length-1)}})
-      .catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)});
+    Promise.all([request<BotGame[]>("/active"),progressRequest().catch(()=>null)]).then(([g,report])=>{
+      if(!live)return;
+      if(g.length){setGame(g[0]);setCursor(g[0].positions.length-1)}
+      const points=report?.ratings.gambit??[];
+      const latest=[...points].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))[0]?.rating;
+      if(latest!=null)setRating(Math.max(600,Math.min(2600,latest)));
+    }).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)});
     return ()=>{live=false};
   },[]);
   useEffect(()=>{
@@ -87,7 +93,7 @@ export function BotPlayView(){
           <p>{engine==="maia"?"Human-style play at your chosen rating.":"Strength-limited engine play."}</p></div>
         <div className="bot-setting"><div className="bot-label"><label htmlFor="bot-rating">Opponent rating</label><strong>{rating}</strong></div>
           <input id="bot-rating" style={{"--range-progress":((rating-(engine==="maia"?600:1320))/(2600-(engine==="maia"?600:1320))*100)+"%"} as React.CSSProperties}
-            type="range" min={engine==="maia"?600:1320} max={2600} step={20} value={rating} onChange={e=>setRating(Number(e.target.value))}/>
+            type="range" min={engine==="maia"?600:1320} max={2600} step={1} value={rating} onChange={e=>setRating(Number(e.target.value))}/>
           <div className="bot-range-labels"><span>{engine==="maia"?600:1320}</span><span>2600</span></div></div>
         <div className="bot-setting"><div className="bot-label">Your colour</div><div className="bot-segments">
           {(["random","white","black"] as const).map(c=><button key={c} aria-pressed={colour===c} className={colour===c?"chosen":""} onClick={()=>setColour(c)}>
