@@ -7,12 +7,14 @@ import chess.engine
 import chess.pgn
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.classification import CLASSIFIER_VERSION, classify, score_data
 from app.database import get_db
 from app.models import Activity, AnalyzedMove, Game, GameAnalysis, utcnow
+from app.study_models import CoachPosition, StudyLine
+from ml.coaching import ratings, study
 
 router = APIRouter(prefix="/api/reviews", tags=["reviews"])
 review_lock = threading.Lock()
@@ -91,23 +93,29 @@ def run_review(run_id, db_engine):
                     label, loss, forced = classify(before_board, move, before, after, label_lines)
                     rows.append(AnalyzedMove(analysis_id=run_id, ply=ply, fen_before=fen, fen_after=board.fen(),
                         san=san, uci=move.uci(), colour="white" if colour else "black", move_number=number,
-                        before_score=before, after_score=after, lines=label_lines, label=label, cp_loss=loss, forced=forced))
+                        before_score=before, after_score=after, lines=label_lines, after_lines=next_lines, label=label, cp_loss=loss, forced=forced))
                     before, lines = after, next_lines
                     if ply % 5 == 0:
                         run.completed = ply
                         db.commit()
+            # Replace results only after Stockfish finishes successfully. User branches survive.
+            clear_generated(db, run_id)
+            db.execute(delete(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id))
             db.add_all(rows)
             run.completed = len(moves)
             run.status = "complete"
             run.finished_at = utcnow()
-            db.add(Activity(event_key="review:" + str(run_id), kind="game_review", count=1,
+            run.settings = {**run.settings, "study_built": False}
+            db.add(Activity(event_key="review:" + str(run_id) + ":" + run.finished_at.strftime("%Y%m%d%H%M%S%f"), kind="game_review", count=1,
                             details={"game_id": run.game_id, "analysis_id": run_id}))
             db.commit()
+            prepare_study(db, run)
     except Exception as exc:
         with Session(db_engine) as db:
             run = db.get(GameAnalysis, run_id)
             if run:
-                run.status = "failed"
+                has_previous = db.scalar(select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == run_id).limit(1))
+                run.status = "complete" if has_previous else "failed"
                 run.error = str(exc)[:500]
                 run.finished_at = utcnow()
                 db.commit()
@@ -119,17 +127,37 @@ def run_data(run):
                                          "completed", "total", "error", "created_at", "finished_at", "settings")}
 
 
+def clear_generated(db, run_id):
+    db.execute(delete(CoachPosition).where(CoachPosition.analysis_id == run_id))
+    db.execute(delete(StudyLine).where(StudyLine.analysis_id == run_id, StudyLine.kind != "user"))
+
+
+
+def prepare_study(db, run):
+    if run.status == "complete" and not run.settings.get("study_built"):
+        study.build_positions(db, run.id)
+        run.settings = {**run.settings, "study_built": True}
+        db.commit()
+    if run.status == "complete":
+        if not run.settings.get("rating_recorded"):
+            ratings.game_event(db, run)
+            run.settings = {**run.settings, "rating_recorded": True}
+            db.commit()
+        study.schedule(run.id, run.finished_at, db.get_bind())
+
+
 @router.get("/games/{game_id}")
 def list_reviews(game_id: int, db: Session = Depends(get_db)):
     if not db.get(Game, game_id):
         raise HTTPException(404, "Game not found")
-    runs = list(db.scalars(select(GameAnalysis).where(GameAnalysis.game_id == game_id).order_by(GameAnalysis.version.desc())))
-    if not review_lock.locked():
-        for run in runs:
-            if run.status in ("pending", "running"):
-                run.status, run.error, run.finished_at = "failed", "Review interrupted by restart", utcnow()
+    run = db.scalar(select(GameAnalysis).where(GameAnalysis.game_id == game_id))
+    if not run:
+        return []
+    if run.status in ("pending", "running") and not review_lock.locked():
+        has_previous = db.scalar(select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == run.id).limit(1))
+        run.status, run.error = ("complete" if has_previous else "failed"), "Review interrupted by restart"
         db.commit()
-    return [run_data(run) for run in runs]
+    return [run_data(run)]
 
 
 @router.post("/games/{game_id}", status_code=202)
@@ -144,12 +172,12 @@ def start_review(game_id: int, body: ReviewRequest, tasks: BackgroundTasks, db: 
     if not review_lock.acquire(blocking=False):
         raise HTTPException(409, "Another game review is running")
     try:
-        for old in db.scalars(select(GameAnalysis).where(GameAnalysis.status.in_(["pending", "running"]))):
-            old.status, old.error, old.finished_at = "failed", "Review interrupted by restart", utcnow()
-        version = (db.scalar(select(func.max(GameAnalysis.version)).where(GameAnalysis.game_id == game_id)) or 0) + 1
-        run = GameAnalysis(game_id=game_id, version=version, mode=body.mode, total=len(moves),
-                           settings={**MODES[body.mode], "classifier": CLASSIFIER_VERSION})
-        db.add(run)
+        run = db.scalar(select(GameAnalysis).where(GameAnalysis.game_id == game_id))
+        if not run:
+            run = GameAnalysis(game_id=game_id, version=1, mode=body.mode)
+            db.add(run)
+        run.status, run.mode, run.total, run.completed, run.error = "pending", body.mode, len(moves), 0, None
+        run.settings = {**MODES[body.mode], "classifier": CLASSIFIER_VERSION}
         db.commit()
         result = run_data(run)
         tasks.add_task(run_review, run.id, db.get_bind())
@@ -165,11 +193,19 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
     if not run:
         raise HTTPException(404, "Review not found")
     if run.status in ("pending", "running") and not review_lock.locked():
-        run.status, run.error, run.finished_at = "failed", "Review interrupted by restart", utcnow()
+        has_previous = db.scalar(select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == run.id).limit(1))
+        run.status, run.error = ("complete" if has_previous else "failed"), "Review interrupted by restart"
         db.commit()
     result = run_data(run)
     result["moves"] = []
+    result["branches"] = []
+    result["coaching"] = {}
     if run.status == "complete":
+        prepare_study(db, run)
+        result["branches"] = [study.line_data(line) for line in db.scalars(
+            select(StudyLine).where(StudyLine.analysis_id == run_id).order_by(StudyLine.id))]
+        result["coaching"] = {str(p.ply): {"steps": p.steps, "model": p.model} for p in db.scalars(
+            select(CoachPosition).where(CoachPosition.analysis_id == run_id))}
         moves = db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id).order_by(AnalyzedMove.ply))
         result["moves"] = [{k: getattr(m, k) for k in ("ply", "fen_before", "fen_after", "san", "uci", "colour",
             "move_number", "before_score", "after_score", "lines", "label", "cp_loss", "forced")} for m in moves]

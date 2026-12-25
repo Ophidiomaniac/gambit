@@ -9,6 +9,8 @@ from app.auth import AuthGate, router as auth_router
 from app.library import router as library_router
 from app.reviews import router as review_router
 from app.coach_api import router as coach_router
+from app import study_models
+from app.study_api import router as study_router
 
 app = FastAPI(title="Gambit")
 app.add_middleware(AuthGate)
@@ -17,6 +19,7 @@ app.include_router(chess_router)
 app.include_router(library_router)
 app.include_router(review_router)
 app.include_router(coach_router)
+app.include_router(study_router)
 
 
 @app.get("/api/health")
