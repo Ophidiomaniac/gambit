@@ -62,3 +62,7 @@ Stop LAN access with
 ```bash
 docker compose -f compose.yaml -f compose.lan.yaml --profile lan stop lan-web
 ```
+
+## Artwork
+
+Chess piece vectors are adapted from “Chess board with pieces set for strategy games” by Nendra Wahyu on Vecteezy (asset 85633439). Attribution appears in the analysis workspace. The supplied license information recommends attribution for Free License downloads. Check the applicable Vecteezy terms before redistributing the artwork.
