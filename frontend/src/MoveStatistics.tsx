@@ -3,25 +3,40 @@ import type { Progress } from "./progressApi";
 import { quality, symbols } from "./classifications";
 
 const standard=["Brilliant","Great","Tricky","Best","Excellent","Good","Book","Inaccuracy","Mistake","Miss","Blunder"];
-const traits=["Fork","Pin","Skewer","Discovered attack","Sacrifice","Check","Capture","Castling","Promotion","Passed pawn","Development","Central control","Quiet move"];
-
+const groups=[
+  {name:"Tactical strengths",kind:"strength",labels:["Fork","Pin","Skewer","Discovered attack","Sacrifice","Check","Capture"]},
+  {name:"Useful progress",kind:"progress",labels:["Castling","Promotion","Passed pawn","Development","Central control"]},
+  {name:"Risks and missed chances",kind:"risk",labels:["Hanging piece","Loose piece","King exposed","Missed tactic","Material or positional error"]},
+  {name:"Move style",kind:"neutral",labels:["Quiet move"]},
+];
 export function MoveStatistics({report}:{report:Progress}){
   const total=report.retained_moves;
-  function table(names:string[],counts:Record<string,number>,standardTable:boolean){
-    return <table className="move-stats-table"><thead><tr><th>{standardTable?"Classification":"Theme"}</th><th>Moves</th><th>Share</th></tr></thead>
-      <tbody>{names.map(name=><tr key={name}><th scope="row">{standardTable?<span className={quality(name)}>{symbols[name]} {name}</span>:name}</th>
-        <td>{counts[name]??0}</td><td>{total?(100*(counts[name]??0)/total).toFixed(1)+"%":"—"}</td></tr>)}</tbody>
-      <tfoot><tr><th>Total moves</th><td>{total}</td><td>{total?"100%":"—"}</td></tr></tfoot></table>
-  }
   return <section className="move-statistics"><div><h2>Move statistics</h2>
-    <p className="hint">Your moves from currently retained game reviews. Archived games are excluded.</p></div>
-    <div className="profile-grid"><article className="card"><h3>Move classifications</h3>
-      <p className="hint">One classification per move, ordered from best to worst.</p>
-      {table(standard,report.retained_labels??{},true)}
-      <p className="hint">Tricky is a custom standout label for a practical tactical threat.</p>
-    </article><article className="card"><h3>Tactical and positional themes</h3>
-      <p className="hint">Themes can overlap on a move, so shares may add up to more than 100%.</p>
-      {table(traits,report.retained_traits??{},false)}
-    </article></div>
+    <p className="hint">Your moves in the 30 retained game reviews. Archived reviews are excluded. Tactical themes may overlap.</p></div>
+    <div className="move-stats-layout">
+      <article className="card move-quality-card"><h3>Move classifications</h3>
+        <p className="hint">One class per move, from standout to error.</p>
+        <table className="move-stats-table quality-stats-table"><colgroup><col/><col style={{width:42}}/><col style={{width:46}}/></colgroup>
+          <thead><tr><th>Class</th><th>Moves</th><th>Share</th></tr></thead><tbody>{standard.map(name=><tr key={name}>
+            <th scope="row"><span className={quality(name)}>{symbols[name]} {name}</span></th>
+            <td>{report.retained_labels?.[name]??0}</td><td>{total?(100*(report.retained_labels?.[name]??0)/total).toFixed(1)+"%":"—"}</td>
+          </tr>)}</tbody>
+          <tfoot><tr><th>Total</th><td>{total}</td><td>{total?"100%":"—"}</td></tr></tfoot>
+        </table>
+        <p className="hint">Tricky is shown as a purple standout class.</p>
+      </article>
+      <article className="card move-theme-card"><h3>Tactical and positional themes</h3>
+        <p className="hint">Positive ideas and mistakes are tracked independently of the move class.</p>
+        <div className="theme-groups">{groups.map(g=><section className={"theme-group theme-"+g.kind} key={g.name}>
+          <table className="theme-stats-table"><colgroup><col/><col style={{width:42}}/><col style={{width:46}}/></colgroup>
+            <thead><tr><th>Theme</th><th>Moves</th><th>Share</th></tr></thead><tbody>{g.labels.map(name=>{
+              const count=report.retained_traits?.[name]??0;
+              return <tr key={name}><th scope="row"><span>{name}</span></th><td>{count}</td>
+                <td>{total?(100*count/total).toFixed(1)+"%":"—"}</td></tr>
+            })}</tbody>
+          </table><span className="theme-bracket">{g.name}</span>
+        </section>)}</div>
+      </article>
+    </div>
   </section>
 }

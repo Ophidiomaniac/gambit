@@ -2,10 +2,10 @@ import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
 import { post, type BoardInfo, type Position } from "./api";
 
-type Stats={rating:number;calibration_done:number;calibration_total:number;attempts:number;solved:number;
+type Stats={sources:Record<string,number>;rating:number;calibration_done:number;calibration_total:number;attempts:number;solved:number;
   themes:Record<string,{attempts:number;solved:number}>;available:number};
 type Puzzle={id:number;fen:string;last_uci:string|null;status:"active"|"solved"|"failed";ply:number;
-  solver_moves:number;rating:number;calibration:boolean;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number|null};
+  solver_moves:number;source:string;source_id:string|null;game_url:string|null;rating:number;calibration:boolean;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number|null};
 
 async function api<T>(path:string,body?:unknown):Promise<T>{
   const r=await fetch("/api/training/"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -60,6 +60,7 @@ export function GeneralPuzzles(){
     {stats&&<section className="card puzzle-summary"><div><span className="hint">Puzzle rating</span><strong>{stats.rating}</strong></div>
       <div><span className="hint">Calibration</span><strong>{stats.calibration_done} / {stats.calibration_total}</strong></div>
       <div><span className="hint">Solved</span><strong>{stats.solved} / {stats.attempts}</strong></div>
+      <span className="hint">Bank · {Object.entries(stats.sources).map(([name,n])=>name+" "+n).join(" · ")}</span>
       <p className="hint">{stats.calibration_done<stats.calibration_total?"The first 10 results use larger rating adjustments.":"Puzzles now match your current rating."}</p>
     </section>}
     {puzzle&&<div className="course-layout puzzle-layout"><section className="course-board">
@@ -76,6 +77,8 @@ export function GeneralPuzzles(){
       <p className="course-feedback">{puzzle.status==="active"?"Find the strongest move for the side to move. The opponent replies automatically.":
         puzzle.status==="solved"?"Sequence solved. Review the themes and replay the line if you like.":"The move differed from the puzzle solution. Replay the line to see the idea."}</p>
       {puzzle.status!=="active"&&<><p className="hint">Puzzle difficulty · {puzzle.puzzle_rating}</p>
+        <p className="hint">Source · {puzzle.source==="lichess"?"Lichess":"Gambit generated"}{puzzle.source_id?" · "+puzzle.source_id:""}</p>
+        {puzzle.game_url&&<a className="puzzle-source-link" href={puzzle.game_url} target="_blank" rel="noreferrer">View source game on Lichess</a>}
         <div className="theme-pills">{puzzle.themes.map(t=><span className="pill" key={t}>{t}</span>)}</div>
         <button className="primary" disabled={busy} onClick={()=>void next()}>Next puzzle</button></>}
     </section></aside></div>}
