@@ -3,14 +3,14 @@ import io
 import re
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, time as day_time, timedelta, timezone
 from urllib.parse import unquote, urlparse
 
 import chess.pgn
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import select, func, case
 from sqlalchemy.orm import Session
 
 from app.database import get_db, engine
@@ -193,7 +193,9 @@ def lookup(username: str, db: Session = Depends(get_db)):
 
 @router.get("/games")
 def games(account_id: int | None = None, colour: str | None = None, outcome: str | None = None,
-          search: str = "", offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=100),
+          search: str = "", after: date | None = None, before: date | None = None,
+          min_rating: int | None = Query(None, ge=0), max_rating: int | None = Query(None, ge=0),
+          offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=100),
           db: Session = Depends(get_db)):
     query = select(Game, AccountGame, ChessAccount).join(AccountGame, AccountGame.game_id == Game.id).join(
         ChessAccount, ChessAccount.id == AccountGame.account_id)
@@ -203,6 +205,15 @@ def games(account_id: int | None = None, colour: str | None = None, outcome: str
         query = query.where(AccountGame.colour == colour)
     if outcome in ("win", "loss", "draw"):
         query = query.where(AccountGame.outcome == outcome)
+    if after:
+        query = query.where(Game.played_at >= datetime.combine(after, day_time.min))
+    if before:
+        query = query.where(Game.played_at < datetime.combine(before + timedelta(days=1), day_time.min))
+    rating = case((AccountGame.colour == "white", Game.white_rating), else_=Game.black_rating)
+    if min_rating is not None:
+        query = query.where(rating >= min_rating)
+    if max_rating is not None:
+        query = query.where(rating <= max_rating)
     if search.strip():
         term = "%" + search.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
         query = query.where((Game.white.like(term, escape="!")) | (Game.black.like(term, escape="!")) |
