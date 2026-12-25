@@ -3,8 +3,9 @@ import { post, type BoardInfo, type Position } from "./api";
 import { Board } from "./Board";
 import { coachRequest, tagName } from "./coachApi";
 import { Walkthrough } from "./walkthrough";
+import { reviewRequest, type ReviewDetail } from "./reviewApi";
 
-type Exercise={analysis_id:number;game_id:number;ply:number;fen:string;colour:"white"|"black";label:string;tags:string[];players:string};
+type Exercise={analysis_id:number;game_id:number;ply:number;fen:string;colour:"white"|"black";label:string;tags:string[];players:string;last_uci?:string|null};
 type Result={correct:boolean;best:string;line:string[];best_uci:string[];punishment:string[];punishment_uci:string[];explanation:string};
 function attemptId(){
   return Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
@@ -14,6 +15,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
   const [line,setLine]=useState<Position[]>([]),[cursor,setCursor]=useState(0),[selected,setSelected]=useState<string|null>(null);
   const [info,setInfo]=useState<BoardInfo|null>(null),[result,setResult]=useState<Result|null>(null);
   const [error,setError]=useState(""),[busy,setBusy]=useState(false),[promotion,setPromotion]=useState<string[]>([]);
+  const [lesson,setLesson]=useState<ReviewDetail["coaching"][string]|null>(null);
   const attempt=useRef(attemptId());
   useEffect(()=>{
     let live=true;
@@ -21,6 +23,11 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
     return ()=>{live=false};
   },[tag]);
   const item=items?.[index],fen=line[cursor]?.fen??item?.fen;
+  useEffect(()=>{
+    let live=true;setLesson(null);
+    if(item)reviewRequest<ReviewDetail>(String(item.analysis_id)).then(r=>{if(live)setLesson(r.coaching[String(item.ply)]??null)}).catch(()=>{});
+    return ()=>{live=false};
+  },[item]);
   useEffect(()=>{
     if(!fen)return;
     const c=new AbortController();setInfo(null);setSelected(null);setPromotion([]);
@@ -72,12 +79,13 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
       <div className="step-progress"><div style={{width:((index+(result?1:0))/(items?.length||1)*100)+"%"}}/></div>
       <p className="hint">{index+1} / {items?.length} · {item.players} · {item.colour} to move</p>
       <div className="practice-board"><Board fen={fen!} info={info} flipped={item.colour==="black"} selected={selected}
-        last={line[cursor]?.uci??null} onSelect={select} onMove={move} free={false} arrows={[]}/></div>
+        last={line[cursor]?.uci??item.last_uci??null} onSelect={select} onMove={move} free={false} arrows={[]}/></div>
       {promotion.length>0&&<div className="actions">Promote {promotion.map(m=><button key={m} onClick={()=>void play(m)}>{m[4].toUpperCase()}</button>)}</div>}
       {result&&<div className="practice-feedback" role="status"><strong>{result.correct?"Good choice":"Try again"}</strong>
         <p>{result.explanation}</p><p className="hint">Engine line · {result.line.slice(0,8).join(" ")}</p>
         <div className="actions"><button disabled={busy} onClick={()=>void showLine("best")}>Show best line</button>
           {!!result.punishment_uci.length&&!result.correct&&<button disabled={busy} onClick={()=>void showLine("punishment")}>Show reply</button>}</div>
+        {lesson&&<div className="practice-coach"><h3>Coach feedback</h3>{lesson.steps.map(step=><div key={step.title}><strong>{step.title}</strong><p>{step.body}</p></div>)}</div>}
         <p className="hint">You can keep moving pieces to explore this position.</p></div>}
       <div className="actions nav"><button disabled={!cursor} onClick={()=>setCursor(cursor-1)}>‹</button>
         <button disabled={cursor>=line.length-1} onClick={()=>setCursor(cursor+1)}>›</button>

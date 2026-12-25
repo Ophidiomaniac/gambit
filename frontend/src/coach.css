@@ -16,3 +16,26 @@ button.heat-cell{padding:0;border:0;min-width:0;cursor:pointer}
 .coach-practice{margin-top:14px}.practice-board{width:min(100%,420px);margin:12px 0}
 
 .coach-evidence{margin:10px 0;font-size:13px}.coach-evidence summary{cursor:pointer;color:#91e7ca}
+
+.line-chart{width:100%;margin:12px 0 0}
+.line-chart svg{display:block;width:100%;height:auto;overflow:visible;cursor:crosshair}
+.line-chart svg text{fill:#b4c2c4;font-size:11px}
+.line-chart svg .axis-title{fill:#e4eeee;font-size:12px;font-weight:600}
+.chart-readout{min-height:22px;font-size:12px;color:#adbec0}
+.chart-controls{display:flex;justify-content:flex-end;align-items:center;margin:8px 0}
+.chart-controls label{display:flex;gap:8px;align-items:center;font-size:13px}
+.classification-grid{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px;align-items:center;gap:5px 8px}
+.classification-grid strong:first-child,.classification-grid>span{text-align:left}
+.classification-grid strong:not(:first-child),.classification-grid button{text-align:center}
+.classification-grid button{padding:4px}
+.review-line{display:flex;align-items:center;gap:10px;margin:8px 0;min-width:0}
+.review-line>strong{font-size:12px;white-space:nowrap}
+.review-line>div{display:flex;overflow-x:auto;gap:3px}
+.review-line button{font-size:12px;padding:4px 6px;white-space:nowrap}
+.practice-filters{gap:8px;align-items:center;margin:12px 0}
+button.compact{padding:5px 9px;font-size:12px}
+.recent-games-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}
+.recent-game-card{border:1px solid #344248;background:#202c30;border-radius:10px;padding:12px;min-width:0}
+.recent-game-card .row{gap:8px;flex-wrap:wrap}
+.recent-game-card button{font-size:12px;padding:5px 8px}
+.practice-coach{border-top:1px solid #344248;margin-top:10px}

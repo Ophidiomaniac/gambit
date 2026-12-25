@@ -7,6 +7,7 @@ import { evaluation, reviewRequest, type ReviewDetail, type ReviewRun, type Stud
 import { labels, quality, symbols } from "./classifications";
 import { moveRows, moveSound, sound, unlockAudio } from "./study";
 import { Walkthrough } from "./walkthrough";
+import { LineChart } from "./LineChart";
 
 type Metadata={white:string;black:string;source:string;played_at:string;pgn:string;colour:string|null};
 type Branch={root:number;positions:Position[];index:number;id?:number;title:string};
@@ -117,14 +118,14 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     if(selected&&info?.legal.some(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq)){move(selected,sq);return}
     setSelected(info?.legal.some(m=>m.uci.slice(0,2)===sq)&&selected!==sq?sq:null);
   }
-  async function openLine(line:StudyLine,whichStep?:number){
+  async function openLine(line:StudyLine,whichStep?:number,upto=1){
     if(!positions[line.root_ply])return;
     const token=++requestId.current;setBusy(true);setError("");
     try{
       const result=await post<{positions:Position[]}>("line",{fen:positions[line.root_ply].fen,moves:line.moves});
       if(token!==requestId.current)return;
       if(!branch)returnIndex.current=index;
-      setBranch({root:line.root_ply,positions:result.positions,index:Math.min(1,result.positions.length-1),id:line.id,title:line.title});
+      setBranch({root:line.root_ply,positions:result.positions,index:Math.min(upto,result.positions.length-1),id:line.id,title:line.title});
       if(whichStep!==undefined)setStep(whichStep);
     }catch(e){setError((e as Error).message)}finally{if(token===requestId.current)setBusy(false)}
   }
@@ -161,7 +162,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   return <div className="review-view">
     <div className="heading"><div><div className="eyebrow">LIBRARY / GAME REVIEW</div>
       <h1>{meta?meta.white+" vs "+meta.black:"Game review"}</h1><p>{meta?meta.source+" · "+meta.played_at.slice(0,10):"Loading game…"}</p></div>
-      <button onClick={back}>Back to {target?"coach":"library"}</button></div>
+      <div className="actions"><Walkthrough title="Game review walkthrough" steps={["Select a move in the history to inspect the game position.","Read the coach steps and click an engine move to explore its continuation.","Save an exploration to keep it, or return to the actual game.","Use the evaluation graph and classifications to find critical moves."]}/><button onClick={back}>Back to {target?"coach":"library"}</button></div></div>
     {error&&<div className="error" role="alert">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
     <div className="workspace">
       <section className="board-area">
@@ -186,9 +187,21 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         {moves.length>0&&<section className="card graph-card"><h2>Evaluation graph</h2><EvalGraph moves={moves} index={index} go={mainGo}/></section>}
       </section>
       <aside className="panels">
+        <section className="card"><div className="row"><h2>Move history</h2>
+          {branch&&<button onClick={returnGame}>Return to game</button>}</div>
+          <div className="move-table review-table"><div className="table-head"><span>Move</span><span>White</span><span>Black</span></div>
+            {moveRows(positions).map(row=><div className="table-row" key={row.number}><span className="move-number">{row.number}.</span>
+              {(["white","black"] as const).map(c=>{
+                const ply=row[c],m=ply?moves[ply-1]:undefined;
+                return ply?<button key={c} className={!branch&&index===ply?"active":""} onClick={()=>mainGo(ply)}>
+                  {positions[ply]?.san} {m&&<small className={quality(m.label)} title={m.label}>{symbols[m.label]} {m.label}</small>}</button>:<span key={c} className="blank">—</span>;
+              })}</div>)}
+          </div>
+        </section>
+
         {selectedMove&&lesson&&<section className="card coach-panel">
           <div className="row"><h2>Coach · {selectedMove.move_number}. {selectedMove.san}</h2>
-            <Walkthrough title="Coaching walkthrough" steps={["Read what happened in the played line.","Step through the engine alternative and compare the positions.","Save any variation you explore to revisit it later."]}/></div>
+            </div>
           <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
           <p className="hint">Step {step+1} of {steps.length} · {lesson.model==="board-rules"?"Engine evidence":"Local coach"}</p>
           <h3>{activeStep?.title}</h3><p className="lesson-content">{activeStep?.body}</p>
@@ -202,19 +215,9 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <span className={quality(selectedMove.label)}>{symbols[selectedMove.label]} {selectedMove.label}</span></div>
           <p className="hint">{selectedMove.label==="Excellent"||selectedMove.label==="Best"||selectedMove.label==="Brilliant"||selectedMove.label==="Great"?"A strong move.":"No coaching lesson for this move."}</p>
           {selectedMove.lines[0]&&<p className="hint">Engine line: {selectedMove.lines[0].san.slice(0,6).join(" ")}</p>}</section>}
-        <section className="card"><div className="row"><h2>Move history</h2>
-          {branch&&<button onClick={returnGame}>Return to game</button>}</div>
-          <div className="move-table review-table"><div className="table-head"><span>Move</span><span>White</span><span>Black</span></div>
-            {moveRows(positions).map(row=><div className="table-row" key={row.number}><span className="move-number">{row.number}.</span>
-              {(["white","black"] as const).map(c=>{
-                const ply=row[c],m=ply?moves[ply-1]:undefined;
-                return ply?<button key={c} className={!branch&&index===ply?"active":""} onClick={()=>mainGo(ply)}>
-                  {positions[ply]?.san} {m&&<small className={quality(m.label)} title={m.label}>{symbols[m.label]} {m.label}</small>}</button>:<span key={c} className="blank">—</span>;
-              })}</div>)}
-          </div>
-        </section>
+        {selectedMove?.lines?.length>0&&<section className="card"><h2>Engine continuations</h2><p className="hint">From the position before the selected move. Select a move to explore through it.</p>{selectedMove.lines.map((line,i)=><div className="review-line" key={i}><strong>Line {i+1}</strong><div>{line.san.slice(0,8).map((san,j)=><button key={j} onClick={()=>void openLine({id:0,root_ply:selectedMove.ply-1,kind:"engine",title:"Engine line "+(i+1),moves:line.uci},undefined,j+1)}>{san}</button>)}</div></div>)}</section>}
         {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>
-          <Walkthrough title="Move classifications" steps={["Counts are split by White and Black.","Select a count to jump to the next move of that type.","Colours and badges match the board."]}/></div>
+          </div>
           <div className="classification-grid"><strong>Class</strong><strong>White</strong><strong>Black</strong>
             {labels.map(label=><React.Fragment key={label}><span className={quality(label)}>{symbols[label]} {label}</span>
               {(["white","black"] as const).map(c=><button key={c} disabled={!counts[c][label]} onClick={()=>{
@@ -224,7 +227,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           </div>
         </section>}
         <section className="card"><div className="row"><h2>Saved branches</h2>
-          <Walkthrough title="Exploring branches" steps={["Move a piece on the board to explore a legal variation.","Save line keeps the entire variation. Unsaved exploration is discarded when you return.","Open any saved branch to replay it. The main move history remains the actual game."]}/></div>
+          </div>
           <p className="hint">Lines near the current game move</p>
           {nearby.length?nearby.map(b=><button className="branch-link" key={b.id} onClick={()=>void openLine(b)}>{b.title} · {b.kind==="user"?"Saved":"Coach"}</button>):<p className="empty">No saved lines at this move.</p>}
           {!!run?.branches.length&&<details><summary>All saved branches ({run.branches.length})</summary>
@@ -244,13 +247,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
 
 function EvalGraph({moves,index,go}:{moves:ReviewDetail["moves"];index:number;go:(n:number)=>void}){
   const values=[moves[0].before_score,...moves.map(m=>m.after_score)];
-  const x=(i:number)=>i*600/Math.max(1,values.length-1),y=(n:number)=>60-52*Math.tanh(n/300);
-  const points=values.map((s,i)=>x(i)+","+y(s.numeric)).join(" ");
-  return <div className="eval-graph"><svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-label="Evaluation graph"
-    onClick={e=>{const r=e.currentTarget.getBoundingClientRect();go(Math.round((e.clientX-r.left)/r.width*moves.length))}}>
-    <rect width="600" height="120" fill="#263236"/><polygon points={"0,120 "+points+" 600,120"} fill="#39484b"/>
-    <polygon points={"0,60 "+points+" 600,60"} fill="#cddcc8" opacity=".75"/>
-    <polyline points={points} fill="none" stroke="#72d7ae" strokeWidth="2"/>
-    <line x1={x(index)} x2={x(index)} y1="0" y2="120" stroke="#f3ca69" strokeWidth="2"/></svg>
-    <input aria-label="Navigate evaluation graph" type="range" min="0" max={moves.length} value={index} onChange={e=>go(Number(e.target.value))}/></div>
+  return <LineChart points={values.map((v,i)=>({x:i,y:v.numeric,label:(i===0?"Start":"Ply "+i)+" · "+(v.numeric>0?"White":v.numeric<0?"Black":"Equal")+" "+evaluation(v.cp,v.mate)}))}
+    xLabel="Ply" yLabel="Evaluation" formatX={n=>Math.round(n).toString()} formatY={n=>(n>0?"+":"")+(n/100).toFixed(1)}
+    split selected={index} onPick={go}/>;
 }

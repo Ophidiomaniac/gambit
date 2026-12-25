@@ -25,10 +25,10 @@ export function ActivityView({active}:{active:boolean}){
   const breakdown=Object.entries(days[selected]??{}).sort((a,b)=>b[1]-a[1]);
   const count=breakdown.reduce((sum,[,n])=>sum+n,0);
   return <div><div className="heading"><div><div className="eyebrow">TRAINING / ACTIVITY</div><h1>Activity</h1>
-    <p>Your recent Gambit activity, grouped by UTC day.</p></div></div>
+    <p>Your recent Gambit activity, grouped by UTC day.</p></div><Walkthrough title="Activity walkthrough" steps={["Switch rating series and duration to compare progress.","Hover the calendar to inspect daily actions.","Study reports summarize opening and phase results."]}/></div>
     {report&&<><ProgressCharts report={report}/><StudyReports report={report}/></>}
     <section className="card"><div className="row"><h2>Last 365 days</h2>
-      <Walkthrough title="Activity calendar" steps={["Each square represents a UTC day.","Hover or focus a square to see its action breakdown.","Darker squares indicate more recorded activity."]}/></div><p className="muted">{total} recorded actions</p>
+      </div><p className="muted">{total} recorded actions</p>
       {error&&<p className="error">{error}</p>}
       <div className="heatmap-wrap"><div className="heatmap">{cells.map(d=>{
         const key=dayKey(d),entries=Object.entries(days[key]??{}),n=entries.reduce((sum,[,v])=>sum+v,0);
