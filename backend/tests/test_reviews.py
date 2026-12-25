@@ -33,3 +33,24 @@ def test_board_analysis_is_temporary(client):
     response = client.post("/api/chess/position", json={"fen": chess.STARTING_FEN})
     assert response.status_code == 200
     assert client.get("/api/library/games").json()["total"] == 0
+
+
+def test_future_bot_games_share_library(client):
+    from app.database import get_db
+    from app.main import app
+    from app.models import Game, utcnow
+    generator = app.dependency_overrides[get_db]()
+    db = next(generator)
+    try:
+        db.add(Game(source_key="bot-test", source="bot", url=None, pgn="1. e4 e5 *",
+                    played_at=utcnow(), white="Owner", black="Bot", white_result="draw",
+                    black_result="draw", time_control="600", rated=False,
+                    owner_colour="white", owner_outcome="draw"))
+        db.commit()
+    finally:
+        generator.close()
+    result = client.get("/api/library/games", params={"source": "bot", "colour": "white"}).json()
+    assert result["total"] == 1
+    assert result["games"][0]["source"] == "bot"
+    assert result["games"][0]["account_id"] is None
+    assert result["games"][0]["outcome"] == "draw"

@@ -76,3 +76,13 @@ For a new installation, copy .env.example to .env, set the MySQL credentials, an
 Create the owner locally before enabling the optional LAN service. LAN HTTP traffic is unencrypted. Use only a trusted network, and enable secure cookies when deploying behind HTTPS.
 
 The Game library imports public Chess.com Rapid games by username. Imports run sequentially, retain the original PGN, deduplicate by game URL and refresh recent archives on subsequent imports. Browse by player, opening, date, colour, result and rating, then open a saved game in Analysis. The Activity view records imported games and analysis sessions. Chess.com public archive freshness depends on its API cache.
+
+## Board Analysis and Game Review
+
+Board Analysis is a temporary workspace for arbitrary FENs, PGNs and variations. It runs Stockfish and does not save positions, games or engine lines. Its activity can be counted in the calendar.
+
+Game Review opens a saved library game. Choose Quick, Standard or Deep and start analysis. Gambit stores the evaluation and candidate lines for each position, move classifications and engine settings in a new version. Reopening a completed version uses the saved results. Reanalysis creates another version.
+
+The classifier uses engine evaluations, a small curated opening list and conservative sacrifice/alternative-move heuristics. Labels follow the familiar Chess.com vocabulary but are Gambit's own approximations. Forced moves are also marked in the detail panel.
+
+PGNs imported from other sites can be saved through the library. The game schema supports a bot source and player perspective for future Gambit bot games. Bot play and LLM coaching are planned for later phases.
