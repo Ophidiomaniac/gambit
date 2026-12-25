@@ -1,7 +1,8 @@
 import React, { useLayoutEffect, useRef } from "react";
 import type { BoardInfo } from "./api";
 import { Piece } from "./Piece";
-import { symbols, quality } from "./classifications";
+import { quality } from "./classifications";
+import { MoveSymbol } from "./Icon";
 const files="abcdefgh";
 export function squares(fen:string){
   const out:Record<string,string>={};
@@ -62,7 +63,7 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
         {piece&&<span className="piece-wrap" draggable={canDrag(sq)}
           onDragStart={e=>{if(!canDrag(sq)){e.preventDefault();return}e.dataTransfer.setData("text/plain",sq);e.dataTransfer.effectAllowed="move";if(!free&&selected!==sq)onSelect(sq)}}>
           <Piece piece={piece}/></span>}
-        {badge?.square===sq&&<span title={badge.label} className={"board-badge "+quality(badge.label)}>{symbols[badge.label]??"?"}</span>}
+        {badge?.square===sq&&<span title={badge.label} role="img" aria-label={badge.label} className={"board-badge "+quality(badge.label)}><MoveSymbol label={badge.label}/></span>}
         {wrongSquare===sq&&<span className="board-badge q-blunder" role="img" aria-label="Incorrect move">×</span>}
         {targets.has(sq)&&<span className={piece?"capture":"target"}/>}
       </button>

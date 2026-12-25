@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { post, type BoardInfo, type Game, type Position } from "./api";
 import { Board } from "./Board";
-import { Icon } from "./Icon";
+import { Icon, MoveSymbol } from "./Icon";
 import { libraryRequest } from "./libraryApi";
 import { evaluation, reviewRequest, reviewStreamRequest, type ReviewDetail, type ReviewRun, type StudyLine } from "./reviewApi";
-import { labels, quality, symbols } from "./classifications";
+import { labels, quality } from "./classifications";
 import { moveRows, moveSound, sound, unlockAudio } from "./study";
 import { LineChart } from "./LineChart";
 import { TeacherIcon } from "./TeacherIcon";
@@ -251,7 +251,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
               {(["white","black"] as const).map(c=>{
                 const ply=row[c],m=ply?moves[ply-1]:undefined;
                 return ply?<button key={c} className={!branch&&index===ply?"active":""} onClick={()=>mainGo(ply)}>
-                  {positions[ply]?.san} {m&&<small className={quality(m.label)} title={m.label}>{symbols[m.label]} {m.label}</small>}</button>:<span key={c} className="blank">—</span>;
+                  {positions[ply]?.san} {m&&<small className={quality(m.label)} title={m.label}><MoveSymbol label={m.label}/> {m.label}</small>}</button>:<span key={c} className="blank">—</span>;
               })}</div>)}
           </div>
         </section>
@@ -290,7 +290,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <p className="hint">Counts show how each player’s moves were classified.</p>
           <table className="classification-table"><thead><tr><th>Class</th>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><th key={c}>{c==="white"?"White":"Black"} {meta?.colour===c&&"(You)"}</th>)}
-          </tr></thead><tbody>{[{name:"Standout",labels:["Brilliant","Great","Tricky"]},{name:"Progress",labels:["Best","Excellent","Good","Book"]},{name:"Issues",labels:["Inaccuracy","Mistake","Miss","Blunder"]}].flatMap(group=>group.labels.map((label,i)=><tr key={label}><td><span className={quality(label)}>{symbols[label]} {label}</span></td>
+          </tr></thead><tbody>{[{name:"Standout",labels:["Brilliant","Great","Tricky"]},{name:"Progress",labels:["Best","Excellent","Good","Book"]},{name:"Issues",labels:["Inaccuracy","Mistake","Miss","Blunder"]}].flatMap(group=>group.labels.map((label,i)=><tr key={label}><td><span className={quality(label)}><MoveSymbol label={label}/> {label}</span></td>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><td key={c}><button disabled={!counts[c as "white"|"black"][label]} onClick={()=>{
               const found=[...moves.slice(index),...moves.slice(0,index)].find(m=>m.colour===c&&m.label===label);
               if(found)mainGo(found.ply);

@@ -1,6 +1,7 @@
 import React from "react";
 import type { Progress } from "./progressApi";
-import { quality, symbols } from "./classifications";
+import { quality } from "./classifications";
+import { MoveSymbol } from "./Icon";
 
 const standard=["Brilliant","Great","Tricky","Best","Excellent","Good","Book","Inaccuracy","Mistake","Miss","Blunder"];
 const groups=[
@@ -17,7 +18,7 @@ export function MoveStatistics({report}:{report:Progress}){
         <p className="hint">One class per move, from standout to error.</p>
         <table className="move-stats-table quality-stats-table"><colgroup><col/><col style={{width:42}}/><col style={{width:46}}/></colgroup>
           <thead><tr><th>Class</th><th>Moves</th><th>Share</th></tr></thead><tbody>{standard.map(name=><tr key={name}>
-            <th scope="row"><span className={quality(name)}>{symbols[name]} {name}</span></th>
+            <th scope="row"><span className={quality(name)}><MoveSymbol label={name}/> {name}</span></th>
             <td>{report.retained_labels?.[name]??0}</td><td>{total?(100*(report.retained_labels?.[name]??0)/total).toFixed(1)+"%":"—"}</td>
           </tr>)}</tbody>
           <tfoot><tr><th>Total</th><td>{total}</td><td>{total?"100%":"—"}</td></tr></tfoot>
