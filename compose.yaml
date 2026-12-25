@@ -4,6 +4,8 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: mysql+pymysql://${GAMBIT_DB_USER:-gambit}:${GAMBIT_DB_PASSWORD:?Set GAMBIT_DB_PASSWORD in .env}@mysql:3306/gambit
+      GAMBIT_LOGIN_PASSWORD: ${GAMBIT_LOGIN_PASSWORD:?Set GAMBIT_LOGIN_PASSWORD in .env}
+      GAMBIT_SESSION_SECRET: ${GAMBIT_SESSION_SECRET:?Set GAMBIT_SESSION_SECRET in .env}
       STOCKFISH_PATH: /usr/games/stockfish
       LLM_BASE_URL: http://llm-server:8000
     ports:

@@ -5,8 +5,11 @@ from fastapi import FastAPI
 from sqlalchemy import create_engine, text
 
 from app.chess_api import router as chess_router
+from app.auth import AuthGate, router as auth_router
 
 app = FastAPI(title="Gambit")
+app.add_middleware(AuthGate)
+app.include_router(auth_router)
 app.include_router(chess_router)
 
 

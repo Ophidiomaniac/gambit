@@ -1,7 +1,9 @@
+import os
 from fastapi.testclient import TestClient
 from app.main import app
 
 client = TestClient(app)
+client.post("/api/auth/login", json={"password": os.environ["GAMBIT_LOGIN_PASSWORD"]}).raise_for_status()
 
 
 def test_pgn_replay():
