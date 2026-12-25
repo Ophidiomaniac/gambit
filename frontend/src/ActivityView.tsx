@@ -72,7 +72,7 @@ function ResultsTable({results,duration}:{results:Progress["game_results"];durat
       <tbody>{rows.map(({name,games})=>{
         const win=games.filter(g=>g.outcome==="win").length,draw=games.filter(g=>g.outcome==="draw").length,loss=games.filter(g=>g.outcome==="loss").length;
         const known=win+draw+loss;
-        return <tr key={name}><th scope="row">{name}</th><td>{games.length}</td><td>{win}</td><td>{draw}</td><td>{loss}</td><td>{known?(100*win/known).toFixed(1)+"%":"—"}</td></tr>
+        return <tr key={name}><th scope="row">{name}</th><td data-label="Played">{games.length}</td><td data-label="Win">{win}</td><td data-label="Draw">{draw}</td><td data-label="Loss">{loss}</td><td data-label="Win rate">{known?(100*win/known).toFixed(1)+"%":"—"}</td></tr>
       })}</tbody></table></div>
   }
   const platforms:Row[]=[{name:"Chess.com",games:selected.filter(g=>g.source==="chesscom")},

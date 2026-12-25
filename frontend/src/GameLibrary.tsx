@@ -97,13 +97,13 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
       <div className="library-table-wrap"><table className="library-table"><thead><tr>
         <th>Date</th><th>You</th><th>Opponent</th><th>Result</th><th>Opening</th><th></th></tr></thead><tbody>
         {games.map(g=><tr key={g.id+":"+(g.account_id??"local")}>
-          <td>{g.played_at.slice(0,10)}</td>
-          <td>{g.colour==="white"?g.white:g.black}<br/><small className="muted">
+          <td data-label="Date">{g.played_at.slice(0,10)}</td>
+          <td data-label="You">{g.colour==="white"?g.white:g.black}<br/><small className="muted">
             {g.source==="chesscom"?(g.colour==="white"?g.white_rating:g.black_rating)??"—":"Gambit unrated"}</small></td>
-          <td>{g.colour==="white"?g.black:g.white}<br/><small className="muted">
+          <td data-label="Opponent">{g.colour==="white"?g.black:g.white}<br/><small className="muted">
             {g.source==="chesscom"?(g.colour==="white"?g.black_rating:g.white_rating)??0:g.source==="bot"?((g.colour==="white"?g.black_rating:g.white_rating)??0):0}</small></td>
-          <td><span className={"result "+g.outcome}>{g.outcome}</span><br/><small className="muted">{g.colour}</small></td>
-          <td>{g.opening??"—"}<br/><small className="muted">{g.source}</small></td><td><button disabled={g.analysis_status==="pending"||g.analysis_status==="running"} onClick={()=>void openOrAnalyze(g)}>{g.analysis_status==="complete"?"Review":["pending","running"].includes(g.analysis_status??"")?"Analyzing…":"Analyze"}</button></td>
+          <td data-label="Result"><span className={"result "+g.outcome}>{g.outcome}</span><br/><small className="muted">{g.colour}</small></td>
+          <td data-label="Opening">{g.opening??"—"}<br/><small className="muted">{g.source}</small></td><td data-label="Action"><button disabled={g.analysis_status==="pending"||g.analysis_status==="running"} onClick={()=>void openOrAnalyze(g)}>{g.analysis_status==="complete"?"Review":["pending","running"].includes(g.analysis_status??"")?"Analyzing…":"Analyze"}</button></td>
         </tr>)}
       </tbody></table></div>
       {!games.length&&<p className="empty">{loading?"Loading games…":"No games found. Import a Chess.com account to get started."}</p>}

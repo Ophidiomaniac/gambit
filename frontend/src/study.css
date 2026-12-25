@@ -108,3 +108,83 @@
 .theme-neutral .theme-stats-table tbody th{border-left:2px solid #739ed0}
 @media(max-width:850px){.move-stats-layout{grid-template-columns:1fr}.theme-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.theme-groups{grid-template-columns:1fr}.move-stats-layout>.card{padding:10px}}
+
+/* Profile themes read across the page instead of rotating group labels. */
+.theme-groups{align-items:stretch;gap:12px}
+.theme-stack{display:grid;grid-template-rows:1fr 1fr;gap:9px;min-width:0;min-height:100%}
+.theme-groups>.theme-group{height:100%}
+.theme-group{display:block;padding:9px 10px}
+.theme-group .theme-bracket{display:block;writing-mode:horizontal-tb;transform:none;min-height:22px;justify-content:flex-start;border:0;border-left:3px solid currentColor;border-radius:0;padding:0 0 0 8px;margin:0 0 4px;font-size:13px;letter-spacing:.1px}
+.theme-strength .theme-bracket{font-size:14px}
+.theme-strength{align-self:stretch}
+
+/* Phone layout, including iPhone safe areas and dense tables. */
+@media(max-width:600px){
+  html,body,#root,.shell{width:100%;max-width:100%;overflow-x:clip}
+  .topbar{height:auto;min-height:0;display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+  .topbar .brand{grid-column:1;grid-row:1;font-size:18px;gap:7px;white-space:nowrap}
+  .topbar .brand-icon{width:28px;height:28px;font-size:20px}
+  .topbar .divider,.topbar .local{display:none}
+  .account-nav{grid-column:2;grid-row:1;display:flex;justify-content:flex-end;gap:4px;min-width:0}
+  .account-nav button{font-size:11px;padding:7px 8px;white-space:nowrap}
+  .main-nav{grid-column:1/-1;grid-row:2;width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+  .main-nav button{min-width:0;padding:8px 2px;font-size:11px;white-space:normal;line-height:1.15}
+  main{width:100%;max-width:100%;padding:14px 12px calc(28px + env(safe-area-inset-bottom))}
+  .heading{margin-bottom:16px;gap:8px}.heading h1{font-size:clamp(27px,8vw,34px);letter-spacing:-1.2px;overflow-wrap:anywhere}
+  .heading p{font-size:14px;line-height:1.45}
+  .workspace,.course-layout,.profile-grid,.move-stats-layout{grid-template-columns:minmax(0,1fr);width:100%;gap:12px}
+  .board-area,.card,.course-board,.course-side .card{width:100%;min-width:0;padding:12px;border-radius:12px}
+  .board-area>.row:first-child{padding-left:0}
+  .board-with-eval{width:100%;max-width:100%;gap:5px;margin:16px auto 0}
+  .board-with-eval .board{min-width:0;width:0;flex:1 1 0}
+  .board-with-eval .eval-column{width:17px}
+  .piece{font-size:clamp(23px,10vw,48px)}
+  .board-area .actions,.controls,.heading,.row{min-width:0;flex-wrap:wrap}
+  .board-area .actions button,.course-controls button{font-size:12px;padding:7px 9px}
+  .engine-card,.history-card{height:auto;min-height:0;max-height:none;overflow:visible}
+  .engine-card .line-pv{overflow:visible;white-space:normal;flex-wrap:wrap;word-break:normal}
+  .engine-card .line{align-items:flex-start;flex-wrap:wrap}
+  .panels{gap:10px}.review-view .workspace{grid-template-columns:minmax(0,1fr)}
+  .review-view .panels{position:static;max-height:none;overflow:visible;padding:0;border:0;background:transparent;scrollbar-gutter:auto}
+  .practice-workspace .workspace{grid-template-columns:minmax(0,1fr)}
+  .practice-board{width:100%;max-width:100%}
+  .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .filters label{min-width:0}.filters input,.filters select{width:100%;max-width:100%}
+  .library-table-wrap,.results-table-wrap{overflow:visible;width:100%}
+  .library-table,.results-table{display:block;width:100%;table-layout:auto}
+  .library-table thead,.results-table thead{display:none}
+  .library-table tbody,.results-table tbody{display:grid;gap:9px}
+  .library-table tbody tr,.results-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;padding:10px;border:1px solid #344248;border-radius:10px;background:#1a2529}
+  .library-table td,.results-table td,.results-table th{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0;padding:3px 0;border:0;text-align:right;overflow-wrap:anywhere;font-size:12px}
+  .library-table td::before,.results-table td::before{content:attr(data-label);color:#9cabb0;text-align:left;font-size:11px;font-weight:650}
+  .library-table td[data-label="Opening"],.library-table td[data-label="Action"]{grid-column:1/-1}
+  .library-table td[data-label="Action"] button{width:100%}
+  .results-table th[scope="row"]{grid-column:1/-1;display:block;text-align:left;color:#8fe0bd;font-size:13px;font-weight:700;border-bottom:1px solid #344248;padding-bottom:6px}
+  .results-table td{white-space:normal}
+  .pagination{gap:8px}.pagination button{font-size:12px;padding:7px 8px}
+  .profile-grid>.card,.profile-grid>.activity-calendar,.profile-grid>.study-reports{height:auto}
+  .calendar-content{grid-template-columns:minmax(0,1fr)}
+  .activity-calendar .heatmap{width:min(100%,330px);grid-template-rows:repeat(7,minmax(0,1fr));grid-auto-columns:minmax(0,1fr);gap:3px}
+  .activity-calendar button.heat-cell,.activity-calendar .heatmap>span{min-width:0}
+  .graph-card{padding:10px}.eval-graph svg{height:125px}
+  .move-stats-layout>.card{padding:11px}
+  .theme-groups{grid-template-columns:minmax(0,1fr);gap:9px}
+  .theme-stack{grid-template-rows:auto auto;gap:9px}
+  .theme-group{padding:8px}
+  .theme-stats-table{font-size:12px}
+  .theme-stats-table th,.theme-stats-table td{padding:5px 4px}
+  .theme-stats-table col:nth-child(2){width:46px!important}.theme-stats-table col:nth-child(3){width:50px!important}
+  .theme-group .theme-bracket{font-size:13px}
+  .bot-setup{width:100%}.bot-setup-head,.bot-setup-body,.bot-setup-footer{padding:14px}
+  .bot-options,.bot-segments{flex-wrap:wrap}.bot-options button{flex:1 1 auto}
+  .move-table{max-width:100%;overflow-x:clip}
+  .move-table .table-row{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr)}
+  .move-table .table-row button{min-width:0;padding:5px 3px;white-space:normal;overflow-wrap:anywhere}
+  .eval-graph svg{cursor:default}
+}
+@media(max-width:360px){
+  .account-nav button{padding:6px 5px;font-size:10px}
+  .main-nav button{font-size:10px}
+  .filters{grid-template-columns:minmax(0,1fr)}
+  .evaluation strong{font-size:22px}
+}

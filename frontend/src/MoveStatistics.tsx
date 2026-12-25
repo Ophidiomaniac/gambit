@@ -7,7 +7,6 @@ const groups=[
   {name:"Tactical strengths",kind:"strength",labels:["Fork","Pin","Skewer","Discovered attack","Sacrifice","Check","Capture"]},
   {name:"Useful progress",kind:"progress",labels:["Castling","Promotion","Passed pawn","Development","Central control"]},
   {name:"Risks and missed chances",kind:"risk",labels:["Hanging piece","Loose piece","King exposed","Missed tactic","Material or positional error"]},
-  {name:"Move style",kind:"neutral",labels:["Quiet move"]},
 ];
 export function MoveStatistics({report}:{report:Progress}){
   const total=report.retained_moves;
@@ -27,15 +26,19 @@ export function MoveStatistics({report}:{report:Progress}){
       </article>
       <article className="card move-theme-card"><h3>Tactical and positional themes</h3>
         <p className="hint">Positive ideas and mistakes are tracked independently of the move class.</p>
-        <div className="theme-groups">{groups.map(g=><section className={"theme-group theme-"+g.kind} key={g.name}>
+        <div className="theme-groups"><div className="theme-stack">{groups.filter(g=>g.kind!=="strength").map(g=><section className={"theme-group theme-"+g.kind} key={g.name}>
+          <h4 className="theme-bracket">{g.name}</h4>
           <table className="theme-stats-table"><colgroup><col/><col style={{width:42}}/><col style={{width:46}}/></colgroup>
             <thead><tr><th>Theme</th><th>Moves</th><th>Share</th></tr></thead><tbody>{g.labels.map(name=>{
               const count=report.retained_traits?.[name]??0;
               return <tr key={name}><th scope="row"><span>{name}</span></th><td>{count}</td>
                 <td>{total?(100*count/total).toFixed(1)+"%":"—"}</td></tr>
             })}</tbody>
-          </table><span className="theme-bracket">{g.name}</span>
-        </section>)}</div>
+          </table>
+        </section>)}</div>{groups.filter(g=>g.kind==="strength").map(g=><section className={"theme-group theme-"+g.kind} key={g.name}>
+          <h4 className="theme-bracket">{g.name}</h4><table className="theme-stats-table"><colgroup><col/><col style={{width:42}}/><col style={{width:46}}/></colgroup>
+            <thead><tr><th>Theme</th><th>Moves</th><th>Share</th></tr></thead><tbody>{g.labels.map(name=>{const count=report.retained_traits?.[name]??0;return <tr key={name}><th scope="row"><span>{name}</span></th><td>{count}</td><td>{total?(100*count/total).toFixed(1)+"%":"—"}</td></tr>})}</tbody>
+          </table></section>)}</div>
       </article>
     </div>
   </section>
