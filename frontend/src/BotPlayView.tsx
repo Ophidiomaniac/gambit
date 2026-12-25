@@ -77,17 +77,24 @@ export function BotPlayView(){
   return <div className="bot-view"><div className="heading"><div><div className="eyebrow">PLAY / BOT</div><h1>Play bot</h1>
     <p>Play a saved game against a local opponent.</p></div></div>
     {error&&<p className="error" role="alert">{error}</p>}
-    {loading?<p className="hint">Loading your game…</p>:!game?<section className="card bot-setup">
-      <h2>Set up a game</h2><p className="hint">Choose your opponent and colour. Completed games are saved to your library.</p>
-      <fieldset><legend>Opponent</legend><div className="bot-options">
-        {(["maia","stockfish"] as const).map(e=><button key={e} className={engine===e?"chosen":""} onClick={()=>{setEngine(e);if(e==="stockfish")setRating(Math.max(1320,rating))}}>
-          {e==="maia"?"Maia":"Stockfish"}</button>)}</div>
-        <p className="hint">{engine==="maia"?"Human-style moves conditioned on the selected rating.":"Engine play with limited strength."}</p></fieldset>
-      <fieldset><legend>Opponent rating · {rating}</legend>
-        <input aria-label="Opponent rating" type="range" min={engine==="maia"?600:1320} max={2600} step={20} value={rating} onChange={e=>setRating(Number(e.target.value))}/>
-        <div className="range-labels"><span>{engine==="maia"?600:1320}</span><span>2600</span></div></fieldset>
-      <fieldset><legend>Your colour</legend><div className="bot-options">{(["random","white","black"] as const).map(c=><button key={c} className={colour===c?"chosen":""} onClick={()=>setColour(c)}>{c[0].toUpperCase()+c.slice(1)}</button>)}</div></fieldset>
-      <button className="primary" disabled={busy} onClick={()=>void start()}>{busy?"Starting…":"Start game"}</button>
+    {loading?<p className="hint">Loading your game…</p>:!game?<section className="bot-setup">
+      <div className="bot-setup-head"><div className="bot-setup-icon" aria-hidden="true">♞</div><div><div className="eyebrow">NEW MATCH</div>
+        <h2>Set up a game</h2><p>Choose your opponent and playing side.</p></div></div>
+      <div className="bot-setup-body">
+        <div className="bot-setting"><div className="bot-label">Opponent</div><div className="bot-segments">
+          {(["maia","stockfish"] as const).map(e=><button key={e} aria-pressed={engine===e} className={engine===e?"chosen":""} onClick={()=>{setEngine(e);if(e==="stockfish")setRating(Math.max(1320,rating))}}>
+            {e==="maia"?"Maia":"Stockfish"}</button>)}</div>
+          <p>{engine==="maia"?"Human-style play at your chosen rating.":"Strength-limited engine play."}</p></div>
+        <div className="bot-setting"><div className="bot-label"><label htmlFor="bot-rating">Opponent rating</label><strong>{rating}</strong></div>
+          <input id="bot-rating" style={{"--range-progress":((rating-(engine==="maia"?600:1320))/(2600-(engine==="maia"?600:1320))*100)+"%"} as React.CSSProperties}
+            type="range" min={engine==="maia"?600:1320} max={2600} step={20} value={rating} onChange={e=>setRating(Number(e.target.value))}/>
+          <div className="bot-range-labels"><span>{engine==="maia"?600:1320}</span><span>2600</span></div></div>
+        <div className="bot-setting"><div className="bot-label">Your colour</div><div className="bot-segments">
+          {(["random","white","black"] as const).map(c=><button key={c} aria-pressed={colour===c} className={colour===c?"chosen":""} onClick={()=>setColour(c)}>
+            <span aria-hidden="true" className={"colour-mark "+c}>{c==="random"?"◐":c==="white"?"○":"●"}</span>{c[0].toUpperCase()+c.slice(1)}</button>)}</div></div>
+      </div>
+      <div className="bot-setup-footer"><span>Games are saved to your library.</span>
+        <button className="primary" disabled={busy} onClick={()=>void start()}>{busy?"Starting…":"Start game →"}</button></div>
     </section>:<div className="workspace bot-workspace">
       <section className="board-area"><Board fen={fen!} info={info} flipped={game.colour==="black"} selected={selected} last={position?.uci??null}
         onSelect={select} onMove={move} arrows={[]} free={false}/>

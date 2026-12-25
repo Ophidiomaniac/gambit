@@ -190,3 +190,22 @@ main,.topbar{padding-inline:5vw}
 @media(max-width:850px){main,.topbar{padding-inline:5vw}}
 
 .bot-setup{max-width:620px}.bot-setup fieldset{border:0;border-top:1px solid #35464a;padding:15px 0;margin:14px 0}.bot-setup legend{padding:0 9px 0 0;color:#c5ddd5;font-size:13px;font-weight:650}.bot-options{display:flex;gap:8px;flex-wrap:wrap}.bot-options .chosen,.bot-moves .chosen{background:#285146;border-color:#68c7a5;color:#caffea}.bot-setup input[type=range]{width:100%;accent-color:#69c9a6}.range-labels{display:flex;justify-content:space-between;color:#9db0ae;font-size:12px}.bot-workspace .board{max-width:720px}.bot-moves{display:flex;gap:5px;flex-wrap:wrap;margin-top:12px}.bot-moves button{font-size:12px;padding:4px 7px}.bot-result{color:#8be2bc;font-weight:700}.bot-confirm{margin-top:10px}.bot-view .panels .card button{margin-top:8px}
+
+.bot-setup{max-width:700px;background:linear-gradient(145deg,#202e30,#182326);border:1px solid #35484a;border-radius:20px;overflow:hidden;box-shadow:0 12px 36px #0002}
+.bot-setup-head{display:flex;align-items:center;gap:16px;padding:24px 26px;border-bottom:1px solid #344447}
+.bot-setup-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:14px;background:#29483e;color:#83e1bc;font-size:32px}
+.bot-setup-head h2{font-size:23px;margin:3px 0}.bot-setup-head p,.bot-setting p{color:#a6b8b8;font-size:13px;margin:4px 0 0}
+.bot-setup-body{display:grid;gap:24px;padding:24px 26px}
+.bot-setting{min-width:0}.bot-label{display:flex;align-items:center;justify-content:space-between;font-weight:650;font-size:14px;color:#dce9e4;margin-bottom:10px}
+.bot-label strong{color:#93ebc5;background:#29483e;border-radius:8px;padding:5px 10px;font-variant-numeric:tabular-nums}
+.bot-segments{display:flex;gap:5px;padding:4px;background:#142023;border:1px solid #344649;border-radius:12px}
+.bot-segments button{flex:1;display:flex;justify-content:center;align-items:center;gap:7px;border:1px solid transparent;background:transparent;color:#aebfbc;border-radius:8px;padding:10px 8px;transition:background .16s,color .16s,border-color .16s}
+.bot-segments button:hover{background:#263a39;color:#e0eee8}.bot-segments button.chosen{background:#2c4d41;border-color:#528873;color:#b4f7d6}
+.colour-mark{font-size:19px;line-height:1}.colour-mark.white{color:#f1eadb}.colour-mark.black{color:#9ca9a8}
+.bot-setup #bot-rating{display:block;appearance:none;width:100%;height:7px;margin:16px 0 10px;border:0;border-radius:8px;background:linear-gradient(to right,#69d7ac var(--range-progress),#394b4e var(--range-progress));cursor:pointer}
+.bot-setup #bot-rating::-webkit-slider-thumb{appearance:none;width:19px;height:19px;border-radius:50%;background:#8ce7bd;border:3px solid #d1ffe8;box-shadow:0 2px 8px #0005}
+.bot-setup #bot-rating::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:#8ce7bd;border:3px solid #d1ffe8}
+.bot-range-labels{display:flex;justify-content:space-between;font-size:12px;color:#93a7a6;font-variant-numeric:tabular-nums}
+.bot-setup-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:17px 26px;border-top:1px solid #344447;background:#182427}
+.bot-setup-footer span{font-size:12px;color:#9eb1ad}.bot-setup-footer .primary{padding:11px 20px}
+@media(max-width:480px){.bot-setup-head,.bot-setup-body,.bot-setup-footer{padding:16px}.bot-setup-footer{flex-wrap:wrap}.bot-setup-footer .primary{width:100%}}
