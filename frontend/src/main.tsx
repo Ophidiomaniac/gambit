@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { post, type Position, type BoardInfo, type Game, type Analysis } from "./api";
 import { Board, squares } from "./Board";
+import { Piece } from "./Piece";
 import { MoveTable } from "./MoveTable";
+import { streamAnalysis } from "./engine";
 import { editFen, pgnFrom, unlockAudio, sound, moveSound } from "./study";
 import "./style.css";
 
 const start:Position={fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",ply:0,san:null,uci:null};
-const sample='[Event "Study"]\n[White "White"]\n[Black "Black"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 *';
+const empty="8/8/8/8/8/8/8/8 w - - 0 1";
 function score(cp:number|null,mate:number|null){
   return mate!==null?(mate<0?"−":"+")+"M"+Math.abs(mate):cp===null?"—":(cp>0?"+":"")+(cp/100).toFixed(2);
 }
@@ -20,9 +22,9 @@ function App(){
   const [flipped,setFlipped]=useState(false),[analysis,setAnalysis]=useState<Analysis|null>(null);
   const [busy,setBusy]=useState(false),[playing,setPlaying]=useState(false);
   const [arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
-  const [seconds,setSeconds]=useState(1),[error,setError]=useState("");
+  const [error,setError]=useState("");
   const [dialog,setDialog]=useState<"pgn"|"fen"|null>(null),[input,setInput]=useState("");
-  const [draft,setDraft]=useState<string|null>(null),[tool,setTool]=useState("move");
+  const [draft,setDraft]=useState<string|null>(empty),[tool,setTool]=useState("move");
   const [notice,setNotice]=useState("");
   const playback=useRef(0),previous=useRef(start.fen),soundOff=useRef(false);
   const fen=draft??positions[index].fen;
@@ -32,7 +34,6 @@ function App(){
     window.addEventListener("pointerdown",unlock);window.addEventListener("keydown",unlock);
     return ()=>{window.removeEventListener("pointerdown",unlock);window.removeEventListener("keydown",unlock)};
   },[]);
-  useEffect(()=>{void load("pgn",sample)},[]);
   useEffect(()=>{
     const c=new AbortController();setInfo(null);setAnalysis(null);setSelected(null);setPromote([]);
     if(draft!==null)return ()=>c.abort();
@@ -50,18 +51,17 @@ function App(){
       if(c.signal.aborted)return;
       setBusy(true);
       try{
-        const r=await post<Analysis>("analyse",{fen,seconds,multipv:3},c.signal);
-        if(!c.signal.aborted)setAnalysis(r);
+        await streamAnalysis(fen,c.signal,a=>{if(!c.signal.aborted)setAnalysis(a)});
       }catch(e){
         if(!c.signal.aborted){
-          if((e as Error).message.includes("busy")){timer=setTimeout(()=>void run(),900);return}
+          if((e as Error).message.includes("busy")){timer=setTimeout(()=>void run(),700);return}
           setError((e as Error).message);
         }
       }finally{if(!c.signal.aborted)setBusy(false)}
     }
-    timer=setTimeout(()=>void run(),350);
+    timer=setTimeout(()=>void run(),250);
     return ()=>{c.abort();clearTimeout(timer);setBusy(false)};
-  },[fen,info,seconds,playing,draft!==null]);
+  },[fen,info,playing,draft!==null]);
   function stop(){playback.current++;setPlaying(false)}
   function go(i:number){
     stop();setIndex(Math.max(0,Math.min(positions.length-1,i)));setError("");
@@ -136,7 +136,7 @@ function App(){
       setIndex(0);setDraft(null);setError("");
     }catch(e){setError("Position must be legal before analysis: "+(e as Error).message)}
   }
-  function open(kind:"pgn"|"fen"){setDialog(kind);setInput(kind==="fen"?fen:sample);setError("")}
+  function open(kind:"pgn"|"fen"){setDialog(kind);setInput(kind==="fen"?fen:"");setError("")}
   async function copy(value:string,label:string){
     try{await navigator.clipboard.writeText(value);setNotice(label+" copied");setTimeout(()=>setNotice(""),1800)}
     catch{setError("Clipboard unavailable")}
@@ -152,18 +152,32 @@ function App(){
     <main>
       <div className="heading"><div><div className="eyebrow">STUDY / ANALYSIS</div><h1>Position analysis</h1>
         <p>Explore positions and engine lines at your own pace.</p></div>
-        <div className="actions"><button disabled={draft!==null} onClick={()=>open("fen")}>Load FEN</button>
-          <button className="primary" disabled={draft!==null} onClick={()=>open("pgn")}>Load PGN</button></div>
+        <div className="actions"><button onClick={()=>open("fen")}>Load FEN</button>
+          <button onClick={()=>void load("fen",start.fen)}>Starting position</button>
+          <button className="primary" onClick={()=>open("pgn")}>Load PGN</button></div>
       </div>
       {error&&<div className="error" role="alert">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
       <div className="workspace">
         <section className="board-area">
           <div className="row"><span className="pill">{draft!==null?"Position editor":(info?.turn==="black"?"Black":"White")+" to move"}</span>
-            <div className="actions"><button onClick={()=>setFlipped(!flipped)}>Flip</button>
+            <div className="actions"><label className="switch"><input type="checkbox" checked={arrows} onChange={e=>setArrows(e.target.checked)}/> <span>Show lines</span></label>
+              <button onClick={()=>setFlipped(!flipped)}>Flip</button>
               <button onClick={()=>{setMuted(!muted);unlockAudio()}}>{muted?"Sound off":"Sound on"}</button></div></div>
+          {draft!==null&&<div className="editor">
+            <p>Move any piece, or select a piece to place on the board.</p>
+            <div className="actions editor-actions"><button onClick={()=>setDraft(empty)}>Clear board</button><button onClick={()=>setDraft(start.fen)}>Use starting position</button></div>
+            <div className="palette">{["move","erase",..."KQRBNPkqrbnp"].map(p=><button key={p} className={tool===p?"active":""} onClick={()=>{setTool(p);setSelected(null)}}>
+              {p==="move"?"Move":p==="erase"?"Erase":<span className="palette-piece"><Piece piece={p}/></span>}</button>)}</div>
+            <div className="actions"><label>Turn <select value={draft.split(" ")[1]} onChange={e=>setDraft(editFen(draft,{},e.target.value))}>
+              <option value="w">White</option><option value="b">Black</option></select></label>
+              <button onClick={()=>{setDraft(null);setError("")}}>Cancel</button><button className="primary" onClick={()=>void applyDraft()}>Apply position</button></div>
+          </div>}
           <div className="board-with-eval">
-            <div className={"vertical-eval "+(flipped?"flipped":"")} title={"White evaluation: "+(best?score(best.cp,best.mate):"—")}>
-              <div className="white-share" style={{height:white+"%"}}/><span>{best?score(best.cp,best.mate):"0.0"}</span>
+            <div className="eval-column">
+              <div className="eval-score">{best?score(best.cp,best.mate):"—"}</div>
+              <div className={"vertical-eval "+(flipped?"flipped":"")} title={"White evaluation: "+(best?score(best.cp,best.mate):"—")}>
+                <div className="white-share" style={{height:white+"%"}}/>
+              </div>
             </div>
             <Board fen={fen} info={info} flipped={flipped} selected={selected}
               last={draft===null?positions[index].uci:null} onSelect={select} onMove={move}
@@ -177,29 +191,17 @@ function App(){
             <button disabled={index===positions.length-1} title="Last position" onClick={()=>go(positions.length-1)}>›|</button>
           </div><span className="muted">Ply {index} / {positions.length-1}</span></div>
           <div className="board-options">
-            <label><input type="checkbox" checked={arrows} onChange={e=>setArrows(e.target.checked)}/> Show lines</label>
             <label><input type="checkbox" checked={draft!==null} onChange={e=>{
               stop();setError("");setSelected(null);setTool("move");
               if(e.target.checked)setDraft(fen);else setDraft(null);
             }}/> Free position editor</label>
           </div>
-          {draft!==null&&<div className="editor">
-            <p>Move any piece, or select a piece to place on the board.</p>
-            <div className="palette">{["move","erase",..."KQRBNPkqrbnp"].map(p=><button key={p} className={tool===p?"active":""} onClick={()=>{setTool(p);setSelected(null)}}>
-              {p==="move"?"Move":p==="erase"?"Erase":p}</button>)}</div>
-            <div className="actions"><label>Turn <select value={draft.split(" ")[1]} onChange={e=>setDraft(editFen(draft,{},e.target.value))}>
-              <option value="w">White</option><option value="b">Black</option></select></label>
-              <button onClick={()=>{setDraft(null);setError("")}}>Cancel</button><button className="primary" onClick={()=>void applyDraft()}>Apply position</button></div>
-          </div>}
           <p className="hint">Drag or select a piece to move. Use ← and → to navigate history.</p>
         </section>
         <aside className="panels">
-          <section className="card">
+          <section className="card engine-card">
             <div className="row"><h2>Engine analysis</h2><span className="pill">{busy?"Analysing…":"Stockfish"}</span></div>
-            <div className="controls"><label>Time per position
-              <select value={seconds} onChange={e=>setSeconds(Number(e.target.value))}>
-                <option value={0.5}>0.5 seconds</option><option value={1}>1 second</option><option value={3}>3 seconds</option><option value={5}>5 seconds</option>
-              </select></label><span className="muted">Automatic</span></div>
+            <div className="engine-status">{best?"Depth "+best.depth:"Waiting for a valid position"}{busy&&best?" · Searching deeper…":""}</div>
             {best?<><div className="evaluation"><strong>{score(best.cp,best.mate)}</strong><span className="muted">White perspective · Depth {best.depth}</span></div>
               <div className="lines">{lines.map((l,i)=><div className="line" key={i}>
                 <b>{score(l.cp,l.mate)}</b><div className="line-pv">{l.san.slice(0,12).map((san,j)=>
@@ -207,7 +209,7 @@ function App(){
               </div>)}</div><p className="hint">Select any move in a line to replay up to that move.</p>
             </>:<p className="empty">{draft!==null?"Apply a valid position to analyse.":playing?"Playing variation…":busy?"Stockfish is analysing…":"Waiting for a position or engine result."}</p>}
           </section>
-          <section className="card"><div className="row"><h2>Move history</h2>{branched&&<button onClick={()=>{stop();setPositions(original);setIndex(original.length-1)}}>Restore</button>}</div>
+          <section className="card history-card"><div className="row"><h2>Move history</h2>{branched&&<button onClick={()=>{stop();setPositions(original);setIndex(original.length-1)}}>Restore</button>}</div>
             <p className="hint">{headers.White&&headers.Black?headers.White+" vs "+headers.Black:"Custom position"}</p>
             <MoveTable positions={positions} index={index} go={go}/>
           </section>
