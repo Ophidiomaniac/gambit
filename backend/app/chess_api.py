@@ -88,6 +88,7 @@ def position(request: PositionRequest):
         "turn": "white" if board.turn else "black",
         "legal": [{"uci": move.uci(), "san": board.san(move)} for move in board.legal_moves],
         "check": board.is_check(),
+        "checkmate": board.is_checkmate(),
         "outcome": board.outcome().result() if board.outcome() else None,
     }
 

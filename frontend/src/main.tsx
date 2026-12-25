@@ -1,89 +1,149 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { post, type Position, type BoardInfo, type Game, type Analysis } from "./api";
-import { Board } from "./Board";
+import { Board, squares } from "./Board";
+import { MoveTable } from "./MoveTable";
+import { editFen, pgnFrom, unlockAudio, sound, moveSound } from "./study";
 import "./style.css";
 
 const start:Position={fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",ply:0,san:null,uci:null};
 const sample='[Event "Study"]\n[White "White"]\n[Black "Black"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 *';
-function score(cp:number|null,mate:number|null) {
-  return mate!==null ? (mate<0?"−":"+")+"M"+Math.abs(mate) : cp===null?"—":(cp>0?"+":"")+(cp/100).toFixed(2);
+function score(cp:number|null,mate:number|null){
+  return mate!==null?(mate<0?"−":"+")+"M"+Math.abs(mate):cp===null?"—":(cp>0?"+":"")+(cp/100).toFixed(2);
 }
 function App(){
   const [positions,setPositions]=useState<Position[]>([start]);
   const [original,setOriginal]=useState<Position[]>([start]);
   const [headers,setHeaders]=useState<Record<string,string>>({});
-  const [index,setIndex]=useState(0);
-  const [info,setInfo]=useState<BoardInfo|null>(null);
-  const [selected,setSelected]=useState<string|null>(null);
-  const [promote,setPromote]=useState<string[]>([]);
-  const [flipped,setFlipped]=useState(false);
-  const [analysis,setAnalysis]=useState<Analysis|null>(null);
-  const [busy,setBusy]=useState(false);
-  const [seconds,setSeconds]=useState(1);
-  const [error,setError]=useState("");
-  const [dialog,setDialog]=useState<"pgn"|"fen"|null>(null);
-  const [input,setInput]=useState("");
-  const [loading,setLoading]=useState(false);
-  const engine=useRef<AbortController|null>(null);
-  const fen=positions[index].fen;
-
-  async function load(kind:"pgn"|"fen",value:string){
-    setError("");setLoading(true);
-    try {
-      const g=await post<Game>("load",{[kind]:value});
-      setPositions(g.positions);setOriginal(g.positions);setHeaders(g.headers);
-      setIndex(g.positions.length-1);setDialog(null);setSelected(null);setPromote([]);
-    } catch(e){setError((e as Error).message)} finally {setLoading(false)}
-  }
+  const [index,setIndex]=useState(0),[info,setInfo]=useState<BoardInfo|null>(null);
+  const [selected,setSelected]=useState<string|null>(null),[promote,setPromote]=useState<string[]>([]);
+  const [flipped,setFlipped]=useState(false),[analysis,setAnalysis]=useState<Analysis|null>(null);
+  const [busy,setBusy]=useState(false),[playing,setPlaying]=useState(false);
+  const [arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
+  const [seconds,setSeconds]=useState(1),[error,setError]=useState("");
+  const [dialog,setDialog]=useState<"pgn"|"fen"|null>(null),[input,setInput]=useState("");
+  const [draft,setDraft]=useState<string|null>(null),[tool,setTool]=useState("move");
+  const [notice,setNotice]=useState("");
+  const playback=useRef(0),previous=useRef(start.fen),soundOff=useRef(false);
+  const fen=draft??positions[index].fen;
+  soundOff.current=muted;
+  useEffect(()=>{
+    const unlock=()=>unlockAudio();
+    window.addEventListener("pointerdown",unlock);window.addEventListener("keydown",unlock);
+    return ()=>{window.removeEventListener("pointerdown",unlock);window.removeEventListener("keydown",unlock)};
+  },[]);
   useEffect(()=>{void load("pgn",sample)},[]);
   useEffect(()=>{
-    const c=new AbortController();
-    setInfo(null);setSelected(null);setPromote([]);setAnalysis(null);
-    engine.current?.abort();setBusy(false);
-    post<BoardInfo>("position",{fen},c.signal).then(setInfo).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
+    const c=new AbortController();setInfo(null);setAnalysis(null);setSelected(null);setPromote([]);
+    if(draft!==null)return ()=>c.abort();
+    post<BoardInfo>("position",{fen},c.signal).then(data=>{
+      setInfo(data);
+      if(previous.current!==fen&&!soundOff.current)sound(moveSound(previous.current,fen,data.check,data.checkmate));
+      previous.current=fen;
+    }).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
     return ()=>c.abort();
-  },[fen]);
-  function go(i:number){setIndex(Math.max(0,Math.min(positions.length-1,i)));setError("")}
+  },[fen,draft!==null]);
+  useEffect(()=>{
+    if(draft!==null||playing||!info||info.fen!==fen)return;
+    const c=new AbortController();let timer:ReturnType<typeof setTimeout>;
+    async function run(){
+      if(c.signal.aborted)return;
+      setBusy(true);
+      try{
+        const r=await post<Analysis>("analyse",{fen,seconds,multipv:3},c.signal);
+        if(!c.signal.aborted)setAnalysis(r);
+      }catch(e){
+        if(!c.signal.aborted){
+          if((e as Error).message.includes("busy")){timer=setTimeout(()=>void run(),900);return}
+          setError((e as Error).message);
+        }
+      }finally{if(!c.signal.aborted)setBusy(false)}
+    }
+    timer=setTimeout(()=>void run(),350);
+    return ()=>{c.abort();clearTimeout(timer);setBusy(false)};
+  },[fen,info,seconds,playing,draft!==null]);
+  function stop(){playback.current++;setPlaying(false)}
+  function go(i:number){
+    stop();setIndex(Math.max(0,Math.min(positions.length-1,i)));setError("");
+  }
   useEffect(()=>{
     const handler=(e:KeyboardEvent)=>{
-      if(dialog||["INPUT","TEXTAREA","SELECT","BUTTON"].includes((e.target as HTMLElement).tagName))return;
-      if(e.key==="ArrowLeft"){e.preventDefault();go(index-1)}
-      if(e.key==="ArrowRight"){e.preventDefault();go(index+1)}
+      const target=e.target as HTMLElement;
+      if(dialog||draft!==null||target.isContentEditable||["INPUT","TEXTAREA","SELECT"].includes(target.tagName))return;
+      if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+        e.preventDefault();e.stopPropagation();go(index+(e.key==="ArrowLeft"?-1:1));
+      }
     };
-    window.addEventListener("keydown",handler);
-    return ()=>window.removeEventListener("keydown",handler);
-  },[index,positions,dialog]);
-
-  async function play(moves:string[]){
-    setError("");
-    try {
-      const r=await post<{positions:Position[]}>("line",{fen,moves});
-      const next=r.positions.slice(1).map((p,i)=>({...p,ply:index+i+1}));
-      if(!next.length)return;
-      setPositions(old=>[...old.slice(0,index+1),...next]);setIndex(index+next.length);
-      setSelected(null);setPromote([]);
+    window.addEventListener("keydown",handler,true);
+    return ()=>window.removeEventListener("keydown",handler,true);
+  },[index,positions,dialog,draft]);
+  async function load(kind:"pgn"|"fen",value:string){
+    stop();setError("");
+    try{
+      const g=await post<Game>("load",{[kind]:value});
+      previous.current=g.positions[g.positions.length-1].fen;
+      setPositions(g.positions);setOriginal(g.positions);setHeaders(g.headers);
+      setIndex(g.positions.length-1);setDialog(null);setDraft(null);
     }catch(e){setError((e as Error).message)}
   }
-  function select(sq:string){
-    if(!info)return;
-    const choices=info.legal.filter(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq);
-    if(choices.length>1){setPromote(choices.map(m=>m.uci));return}
-    if(choices.length===1){void play([choices[0].uci]);return}
-    setSelected(info.legal.some(m=>m.uci.slice(0,2)===sq)&&sq!==selected?sq:null);
+  function editMove(from:string,to:string){
+    if(draft===null||from===to)return;
+    const p=squares(draft)[from];if(p)setDraft(editFen(draft,{[from]:"",[to]:p}));
+    setSelected(null);
   }
-  async function analyse(){
-    const c=new AbortController();engine.current?.abort();engine.current=c;
-    setBusy(true);setError("");
+  async function play(moves:string[],animate=false){
+    stop();setError("");
+    const token=playback.current;
     try{
-      const r=await post<Analysis>("analyse",{fen,seconds,multipv:3},c.signal);
-      if(!c.signal.aborted)setAnalysis(r);
-    }catch(e){if((e as Error).name!=="AbortError")setError((e as Error).message)}
-    finally{if(!c.signal.aborted)setBusy(false)}
+      const r=await post<{positions:Position[]}>("line",{fen,moves});
+      if(token!==playback.current)return;
+      const next=r.positions.slice(1).map((p,i)=>({...p,ply:index+i+1}));
+      if(!next.length)return;
+      setPositions(old=>[...old.slice(0,index+1),...next]);
+      if(animate&&next.length>1){
+        setPlaying(true);
+        for(let i=0;i<next.length;i++){
+          if(token!==playback.current)return;
+          setIndex(index+i+1);
+          await new Promise(resolve=>setTimeout(resolve,300));
+        }
+        if(token===playback.current)setPlaying(false);
+      }else setIndex(index+next.length);
+    }catch(e){setError((e as Error).message);setPlaying(false)}
+  }
+  function move(from:string,to:string){
+    if(draft!==null){editMove(from,to);return}
+    const choices=info?.legal.filter(m=>m.uci.slice(0,2)===from&&m.uci.slice(2,4)===to)??[];
+    if(choices.length>1)setPromote(choices.map(m=>m.uci));
+    else if(choices.length===1)void play([choices[0].uci]);
+  }
+  function select(sq:string){
+    if(draft!==null){
+      if(tool!=="move"){setDraft(editFen(draft,{[sq]:tool==="erase"?"":tool}));setSelected(null);return}
+      if(selected&&selected!==sq){editMove(selected,sq);return}
+      setSelected(squares(draft)[sq]&&selected!==sq?sq:null);return;
+    }
+    if(!info)return;
+    if(selected&&info.legal.some(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq)){move(selected,sq);return}
+    setSelected(info.legal.some(m=>m.uci.slice(0,2)===sq)&&selected!==sq?sq:null);
+  }
+  async function applyDraft(){
+    if(draft===null)return;
+    try{
+      const data=await post<BoardInfo>("position",{fen:draft});
+      const p={fen:data.fen,ply:0,san:null,uci:null};
+      previous.current=p.fen;setPositions([p]);setOriginal([p]);setHeaders({});
+      setIndex(0);setDraft(null);setError("");
+    }catch(e){setError("Position must be legal before analysis: "+(e as Error).message)}
   }
   function open(kind:"pgn"|"fen"){setDialog(kind);setInput(kind==="fen"?fen:sample);setError("")}
+  async function copy(value:string,label:string){
+    try{await navigator.clipboard.writeText(value);setNotice(label+" copied");setTimeout(()=>setNotice(""),1800)}
+    catch{setError("Clipboard unavailable")}
+  }
   const best=analysis?.lines[0];
   const white=best?(best.mate!==null?(best.mate>0?100:0):100/(1+Math.exp(-(best.cp??0)/250))):50;
+  const lines=analysis?.lines??[];
   const branched=positions.length!==original.length||positions.some((p,i)=>p.fen!==original[i]?.fen);
   return <div className="shell">
     <header className="topbar"><div className="brand"><span className="brand-icon">♞</span>Gambit</div>
@@ -91,57 +151,80 @@ function App(){
     </header>
     <main>
       <div className="heading"><div><div className="eyebrow">STUDY / ANALYSIS</div><h1>Position analysis</h1>
-        <p>Review games and explore engine variations.</p></div>
-        <div className="actions"><button onClick={()=>open("fen")}>Load FEN</button><button className="primary" onClick={()=>open("pgn")}>Load PGN</button></div>
+        <p>Explore positions and engine lines at your own pace.</p></div>
+        <div className="actions"><button disabled={draft!==null} onClick={()=>open("fen")}>Load FEN</button>
+          <button className="primary" disabled={draft!==null} onClick={()=>open("pgn")}>Load PGN</button></div>
       </div>
       {error&&<div className="error" role="alert">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
       <div className="workspace">
         <section className="board-area">
-          <div className="row"><span className="pill">{info?.turn==="black"?"Black":"White"} to move</span><button onClick={()=>setFlipped(!flipped)}>Flip board</button></div>
-          <Board fen={fen} info={info} flipped={flipped} selected={selected} last={positions[index].uci} onSelect={select}/>
-          {promote.length>0&&<div className="actions">Promote to {promote.map(m=><button key={m} onClick={()=>void play([m])}>{m[4].toUpperCase()}</button>)}<button onClick={()=>setPromote([])}>Cancel</button></div>}
-          <div className="row bottom"><div className="actions">
-            <button disabled={!index} title="First" onClick={()=>go(0)}>|‹</button>
-            <button disabled={!index} title="Previous" onClick={()=>go(index-1)}>‹</button>
-            <button disabled={index===positions.length-1} title="Next" onClick={()=>go(index+1)}>›</button>
-            <button disabled={index===positions.length-1} title="Last" onClick={()=>go(positions.length-1)}>›|</button>
+          <div className="row"><span className="pill">{draft!==null?"Position editor":(info?.turn==="black"?"Black":"White")+" to move"}</span>
+            <div className="actions"><button onClick={()=>setFlipped(!flipped)}>Flip</button>
+              <button onClick={()=>{setMuted(!muted);unlockAudio()}}>{muted?"Sound off":"Sound on"}</button></div></div>
+          <div className="board-with-eval">
+            <div className={"vertical-eval "+(flipped?"flipped":"")} title={"White evaluation: "+(best?score(best.cp,best.mate):"—")}>
+              <div className="white-share" style={{height:white+"%"}}/><span>{best?score(best.cp,best.mate):"0.0"}</span>
+            </div>
+            <Board fen={fen} info={info} flipped={flipped} selected={selected}
+              last={draft===null?positions[index].uci:null} onSelect={select} onMove={move}
+              arrows={arrows&&draft===null?lines.map(l=>l.uci[0]).filter(Boolean):[]} free={draft!==null}/>
+          </div>
+          {promote.length>0&&<div className="actions">Promote to {promote.map(m=><button key={m} onClick={()=>void play([m])}>{m[4].toUpperCase()}</button>)}</div>}
+          <div className="row bottom"><div className="actions nav">
+            <button disabled={!index} title="First position" onClick={()=>go(0)}>|‹</button>
+            <button disabled={!index} title="Previous move" onClick={()=>go(index-1)}>‹</button>
+            <button disabled={index===positions.length-1} title="Next move" onClick={()=>go(index+1)}>›</button>
+            <button disabled={index===positions.length-1} title="Last position" onClick={()=>go(positions.length-1)}>›|</button>
           </div><span className="muted">Ply {index} / {positions.length-1}</span></div>
-          <p className="hint">Select a piece and a highlighted square to explore. Use arrow keys to navigate.</p>
+          <div className="board-options">
+            <label><input type="checkbox" checked={arrows} onChange={e=>setArrows(e.target.checked)}/> Show lines</label>
+            <label><input type="checkbox" checked={draft!==null} onChange={e=>{
+              stop();setError("");setSelected(null);setTool("move");
+              if(e.target.checked)setDraft(fen);else setDraft(null);
+            }}/> Free position editor</label>
+          </div>
+          {draft!==null&&<div className="editor">
+            <p>Move any piece, or select a piece to place on the board.</p>
+            <div className="palette">{["move","erase",..."KQRBNPkqrbnp"].map(p=><button key={p} className={tool===p?"active":""} onClick={()=>{setTool(p);setSelected(null)}}>
+              {p==="move"?"Move":p==="erase"?"Erase":p}</button>)}</div>
+            <div className="actions"><label>Turn <select value={draft.split(" ")[1]} onChange={e=>setDraft(editFen(draft,{},e.target.value))}>
+              <option value="w">White</option><option value="b">Black</option></select></label>
+              <button onClick={()=>{setDraft(null);setError("")}}>Cancel</button><button className="primary" onClick={()=>void applyDraft()}>Apply position</button></div>
+          </div>}
+          <p className="hint">Drag or select a piece to move. Use ← and → to navigate history.</p>
         </section>
         <aside className="panels">
-          <section className="card"><div className="row"><h2>Engine analysis</h2><span className="pill">Stockfish</span></div>
+          <section className="card">
+            <div className="row"><h2>Engine analysis</h2><span className="pill">{busy?"Analysing…":"Stockfish"}</span></div>
             <div className="controls"><label>Time per position
               <select value={seconds} onChange={e=>setSeconds(Number(e.target.value))}>
                 <option value={0.5}>0.5 seconds</option><option value={1}>1 second</option><option value={3}>3 seconds</option><option value={5}>5 seconds</option>
-              </select></label><button className="primary" disabled={busy||!info} onClick={()=>void analyse()}>{busy?"Analysing…":"Analyse position"}</button>
-            </div>
+              </select></label><span className="muted">Automatic</span></div>
             {best?<><div className="evaluation"><strong>{score(best.cp,best.mate)}</strong><span className="muted">White perspective · Depth {best.depth}</span></div>
-              <div className="track"><div style={{width:white+"%"}}/></div>
-              <div className="lines">{analysis?.lines.map((l,i)=><button className="line" key={i} disabled={!l.uci.length} onClick={()=>void play(l.uci)}>
-                <b>{score(l.cp,l.mate)}</b><span>{l.san.slice(0,8).join(" ")}</span> ›</button>)}</div>
-              <p className="hint">Select a line to play its continuation.</p></>:<p className="empty">{analysis?"No continuation available.":"Run Stockfish to see evaluations and candidate lines."}</p>}
+              <div className="lines">{lines.map((l,i)=><div className="line" key={i}>
+                <b>{score(l.cp,l.mate)}</b><div className="line-pv">{l.san.slice(0,12).map((san,j)=>
+                  <button key={j} title={"Play through "+san} onClick={()=>void play(l.uci.slice(0,j+1),true)}>{san}</button>)}</div>
+              </div>)}</div><p className="hint">Select any move in a line to replay up to that move.</p>
+            </>:<p className="empty">{draft!==null?"Apply a valid position to analyse.":playing?"Playing variation…":busy?"Stockfish is analysing…":"Waiting for a position or engine result."}</p>}
           </section>
-          <section className="card"><div className="row"><h2>Move list</h2>{branched&&<button onClick={()=>{setPositions(original);setIndex(original.length-1)}}>Restore game</button>}</div>
+          <section className="card"><div className="row"><h2>Move history</h2>{branched&&<button onClick={()=>{stop();setPositions(original);setIndex(original.length-1)}}>Restore</button>}</div>
             <p className="hint">{headers.White&&headers.Black?headers.White+" vs "+headers.Black:"Custom position"}</p>
-            <div className="moves"><button className={!index?"active":""} onClick={()=>go(0)}>Start</button>
-              {positions.slice(1).map((p,i)=>{
-                const f=positions[i].fen.split(" ");
-                return <button key={i} className={index===i+1?"active":""} onClick={()=>go(i+1)}><small>{f[5]}{f[1]==="w"?".":"…"}</small> {p.san}</button>
-              })}
-            </div>
+            <MoveTable positions={positions} index={index} go={go}/>
           </section>
-          <section className="card"><div className="row"><h2>Position FEN</h2></div><code>{fen}</code>
-            <button onClick={()=>{void navigator.clipboard.writeText(fen).catch(()=>setError("Clipboard unavailable"))}}>Copy FEN</button>
+          <section className="card"><div className="row"><h2>Position</h2></div><code>{fen}</code>
+            <div className="actions"><button onClick={()=>void copy(fen,"FEN")}>Copy FEN</button>
+              <button disabled={draft!==null} onClick={()=>void copy(pgnFrom(positions),"PGN")}>Copy PGN</button></div>
           </section>
         </aside>
       </div>
     </main>
+    {notice&&<div className="toast" role="status">{notice}</div>}
     {dialog&&<div className="overlay"><section className="dialog" role="dialog" aria-modal="true" aria-label={"Load "+dialog}>
       <div className="row"><h2>Load {dialog.toUpperCase()}</h2><button onClick={()=>{setDialog(null);setError("")}}>Close</button></div>
       <textarea autoFocus value={input} onChange={e=>setInput(e.target.value)} rows={dialog==="pgn"?9:3}/>
       {error&&<p role="alert">{error}</p>}
       <div className="actions"><button onClick={()=>{setDialog(null);setError("")}}>Cancel</button>
-        <button className="primary" disabled={loading||!input.trim()} onClick={()=>void load(dialog,input)}>Load position</button></div>
+        <button className="primary" disabled={!input.trim()} onClick={()=>void load(dialog,input)}>Load position</button></div>
     </section></div>}
   </div>
 }

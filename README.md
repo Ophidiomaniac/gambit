@@ -38,3 +38,9 @@ Phase 1A provides an interactive position-analysis workspace. Load a PGN or FEN,
 Use Chess.com-style conventional labels such as Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss and Blunder. Keep evidence-backed diagnostic tags separate. Aggregate them into weaknesses and offer optional targeted puzzles. Record activity across puzzles, openings, endgames, analysis and bot games for a GitHub-style activity calendar.
 
 Validate Maia rating coverage and licensing before downloading checkpoints. Obtain Syzygy subsets when implementing endgames. Import personal PGNs and use targeted reference lookups before considering bulk game datasets.
+
+## Analysis workspace
+
+The standalone board supports click and drag moves, animated navigation, sound effects, automatic Stockfish analysis, three candidate arrows and a vertical evaluation bar. Use the arrow keys while the board or a button is focused. Clicking a move in a candidate line animates the continuation up to that move.
+
+The free position editor allows arbitrary placement and removal. Apply a valid position to resume engine analysis. Copy FEN and PGN from the position panel. Move history is a single line and a new move from an earlier position replaces its continuation.

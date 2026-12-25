@@ -1,33 +1,69 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import type { BoardInfo } from "./api";
-
-const glyph: Record<string,string> = {K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
-const files = "abcdefgh";
-
-export function Board({fen, info, flipped, selected, last, onSelect}: {
-  fen:string; info:BoardInfo|null; flipped:boolean; selected:string|null; last:string|null;
-  onSelect:(square:string)=>void;
-}) {
-  const pieces: Record<string,string> = {};
+import { Piece } from "./Piece";
+const files="abcdefgh";
+export function squares(fen:string){
+  const out:Record<string,string>={};
   fen.split(" ")[0].split("/").forEach((rank,row)=>{
     let col=0;
-    for (const c of rank) {
-      if (/\d/.test(c)) col+=Number(c);
-      else pieces[files[col++]+(8-row)]=c;
-    }
+    for(const c of rank){if(/\d/.test(c))col+=Number(c);else out[files[col++]+(8-row)]=c}
   });
+  return out;
+}
+function point(sq:string,flipped:boolean){
+  const x=files.indexOf(sq[0]),y=8-Number(sq[1]);
+  return flipped?[7-x+.5,7-y+.5]:[x+.5,y+.5];
+}
+function Arrow({move,flipped,rank}:{move:string;flipped:boolean;rank:number}){
+  const [x,y]=point(move.slice(0,2),flipped),[tx,ty]=point(move.slice(2,4),flipped);
+  const len=Math.hypot(tx-x,ty-y); if(!len)return null;
+  const dx=(tx-x)/len,dy=(ty-y)/len,nx=-dy,ny=dx;
+  const ex=tx-dx*.10,ey=ty-dy*.10,bx=ex-dx*.42,by=ey-dy*.42;
+  const pts=[[x+nx*.09,y+ny*.09],[bx+nx*.09,by+ny*.09],[bx+nx*.25,by+ny*.25],[ex,ey],[bx-nx*.25,by-ny*.25],[bx-nx*.09,by-ny*.09],[x-nx*.09,y-ny*.09]];
+  return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={["#167a50","#27965f","#4fae75"][rank]} opacity={[.78,.57,.40][rank]}/>;
+}
+export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free}:{
+  fen:string;info:BoardInfo|null;flipped:boolean;selected:string|null;last:string|null;
+  onSelect:(sq:string)=>void;onMove:(from:string,to:string)=>void;arrows:string[];free:boolean;
+}){
+  const pieces=squares(fen),ref=useRef<HTMLDivElement>(null),previous=useRef(fen);
   const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
   const columns=flipped?[...files].reverse():[...files];
+  useLayoutEffect(()=>{
+    const before=squares(previous.current);previous.current=fen;
+    if(!ref.current||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const gone=Object.keys(before).filter(s=>pieces[s]!==before[s]);
+    const added=Object.keys(pieces).filter(s=>before[s]!==pieces[s]);
+    for(const to of added){
+      const from=gone.find(s=>before[s]===pieces[to]&&s!==to);
+      const el=ref.current.querySelector<HTMLElement>(`[data-square="${to}"] .piece-wrap`);
+      if(!from||!el)continue;
+      const [fx,fy]=point(from,flipped),[tx,ty]=point(to,flipped),size=el.getBoundingClientRect().width;
+      el.animate([{transform:`translate(${(fx-tx)*size}px,${(fy-ty)*size}px)`},{transform:"translate(0,0)"}],
+        {duration:190,easing:"cubic-bezier(.2,.75,.25,1)"});
+    }
+  },[fen]);
   const targets=new Set(info?.legal.filter(m=>m.uci.slice(0,2)===selected).map(m=>m.uci.slice(2,4)));
-  return <div className="board" aria-label="Chessboard">{ranks.flatMap((rank,row)=>columns.map((file,col)=>{
-    const sq=file+rank, piece=pieces[sq], dark=(files.indexOf(file)+rank)%2===1;
-    const white=piece && piece===piece.toUpperCase();
-    return <button key={sq} className={["square",dark?"dark":"light",selected===sq?"selected":"",last&&(last.slice(0,2)===sq||last.slice(2,4)===sq)?"last":""].join(" ")}
-      aria-label={sq+(piece?" "+(white?"white ":"black ")+piece.toUpperCase():"")} onClick={()=>onSelect(sq)}>
-      {col===0&&<span className="rank-label">{rank}</span>}
-      {row===7&&<span className="file-label">{file}</span>}
-      {piece&&<span className={"piece "+(white?"white-piece":"black-piece")}>{glyph[piece]}</span>}
-      {targets.has(sq)&&<span className={piece?"capture":"target"}/>}
-    </button>;
-  }))}</div>;
+  const canDrag=(sq:string)=>!!pieces[sq]&&(free||!!info?.legal.some(m=>m.uci.slice(0,2)===sq));
+  return <div className="board" ref={ref} aria-label="Chessboard">
+    {ranks.flatMap((rank,row)=>columns.map((file,col)=>{
+      const sq=file+rank,piece=pieces[sq],dark=(files.indexOf(file)+rank)%2===1;
+      return <button key={sq} data-square={sq}
+        className={["square",dark?"dark":"light",selected===sq?"selected":"",last&&(last.slice(0,2)===sq||last.slice(2,4)===sq)?"last":""].join(" ")}
+        aria-label={sq+(piece?" "+(piece===piece.toUpperCase()?"white ":"black ")+piece.toUpperCase():"")}
+        onClick={()=>onSelect(sq)}
+        onDragOver={e=>{if(free||targets.has(sq)){e.preventDefault();e.dataTransfer.dropEffect="move"}}}
+        onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain");if(/^[a-h][1-8]$/.test(from))onMove(from,sq)}}>
+        {col===0&&<span className="rank-label">{rank}</span>}
+        {row===7&&<span className="file-label">{file}</span>}
+        {piece&&<span className="piece-wrap" draggable={canDrag(sq)}
+          onDragStart={e=>{if(!canDrag(sq)){e.preventDefault();return}e.dataTransfer.setData("text/plain",sq);e.dataTransfer.effectAllowed="move";if(!free&&selected!==sq)onSelect(sq)}}>
+          <Piece piece={piece}/></span>}
+        {targets.has(sq)&&<span className={piece?"capture":"target"}/>}
+      </button>
+    }))}
+    {!!arrows.length&&<svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
+      {arrows.slice(0,3).map((m,i)=><Arrow key={i} move={m} rank={i} flipped={flipped}/>)}
+    </svg>}
+  </div>;
 }
