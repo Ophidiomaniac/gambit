@@ -1,0 +1,29 @@
+from fastapi.testclient import TestClient
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_pgn_replay():
+    r = client.post("/api/chess/load", json={"pgn": "1. e4 e5 2. Nf3 Nc6 *"})
+    assert r.status_code == 200
+    positions = r.json()["positions"]
+    assert len(positions) == 5
+    assert positions[-1]["san"] == "Nc6"
+
+
+def test_illegal_move_and_fen():
+    fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    r = client.post("/api/chess/position", json={"fen": fen})
+    assert len(r.json()["legal"]) == 20
+    assert client.post("/api/chess/line", json={"fen": fen, "moves": ["e2e5"]}).status_code == 422
+    assert client.post("/api/chess/load", json={"fen": "invalid"}).status_code == 422
+
+
+def test_engine_pv_is_legal():
+    fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    r = client.post("/api/chess/analyse", json={"fen": fen, "seconds": 0.2})
+    assert r.status_code == 200
+    for line in r.json()["lines"]:
+        assert line["uci"]
+        assert client.post("/api/chess/line", json={"fen": fen, "moves": line["uci"]}).status_code == 200

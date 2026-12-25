@@ -4,7 +4,10 @@ import subprocess
 from fastapi import FastAPI
 from sqlalchemy import create_engine, text
 
+from app.chess_api import router as chess_router
+
 app = FastAPI(title="Gambit")
+app.include_router(chess_router)
 
 
 @app.get("/api/health")
