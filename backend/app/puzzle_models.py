@@ -1,0 +1,29 @@
+from datetime import datetime
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String
+from sqlalchemy.orm import Mapped, mapped_column
+from app.database import Base
+from app.models import utcnow
+
+
+class Puzzle(Base):
+    __tablename__ = "general_puzzles"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64), unique=True)
+    fen: Mapped[str] = mapped_column(String(128))
+    last_uci: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    solution: Mapped[list] = mapped_column(JSON)
+    themes: Mapped[list] = mapped_column(JSON)
+    rating: Mapped[int] = mapped_column(Integer, index=True)
+
+
+class PuzzleAttempt(Base):
+    __tablename__ = "general_puzzle_attempts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    puzzle_id: Mapped[int] = mapped_column(ForeignKey("general_puzzles.id"), index=True)
+    status: Mapped[str] = mapped_column(String(12), default="active", index=True)
+    ply: Mapped[int] = mapped_column(Integer, default=0)
+    calibration: Mapped[bool] = mapped_column(Boolean, default=False)
+    rating_before: Mapped[int] = mapped_column(Integer)
+    rating_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
