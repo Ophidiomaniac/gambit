@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { coachRequest, tagName } from "./coachApi";
 import { progressRequest, type Progress } from "./progressApi";
-import { StudyReports } from "./ProgressCharts";
-import { labels, quality, symbols } from "./classifications";
 import { Walkthrough } from "./walkthrough";
 
 export function CoachView({openReview,openPractice}:{openReview:(gameId:number,analysisId:number,ply:number)=>void;openPractice:(tag:string)=>void}){
@@ -31,13 +29,10 @@ export function CoachView({openReview,openPractice}:{openReview:(gameId:number,a
         {!report.recent_games.length&&<p className="empty">Analyze a library game to see it here.</p>}
         <div className="recent-games-grid">{report.recent_games.slice(0,10).map(g=><article className="lesson-item recent-game-card" key={g.analysis_id}>
           <div className="row"><strong>{g.white} vs {g.black}</strong><button onClick={()=>openReview(g.game_id,g.analysis_id,0)}>Open review</button></div>
-          <p className="hint">{g.finished_at?.slice(0,10)} · {Object.values(g.labels).reduce((a,b)=>a+b,0)} moves</p>
+          <p className="hint">{g.rating_estimated?"Your Gambit estimate":"Your rating"} {g.your_rating} · Opponent {g.opponent_rating}</p>
+          <span className={"result "+(g.outcome??"")}>{g.outcome==="win"?"Won":g.outcome==="loss"?"Lost":g.outcome==="draw"?"Draw":"Result unknown"}</span>
         </article>)}</div>
       </section>
-      <section className="card"><h2>Move quality overview</h2><div className="coach-tags">
-        {labels.map(l=><span key={l} className={quality(l)}>{symbols[l]} {l} · {report.owner_labels[l]??0}</span>)}</div>
-        <p className="hint">{report.practice.correct} correct out of {report.practice.attempts} practice attempts.</p></section>
-      <StudyReports report={report}/>
     </>}
   </div>
 }

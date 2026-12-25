@@ -93,9 +93,9 @@ The top-level `ml/coaching/` package owns evidence, prompts, local model calls, 
 
 Moves below Excellent receive two one-way coaching steps. Each step links to a saved legal engine line. Board-derived explanations are available immediately and the local model enriches them in the background. The model can make mistakes, so the engine lines remain available for verification. Coaching has no chat or conversation history.
 
-Practice draws shuffled positions from the owner's analyzed games. Move on the board to receive feedback, replay the engine line or opponent reply, and retry. Rating estimates are provisional, with Gambit initialized from the latest Chess.com rating or 1200 and updated from analyzed game move quality and practice results. Reanalysis updates the existing game event instead of counting it twice. Coach practice has its own provisional rating. These estimates are not calibrated Elo ratings.
+Practice draws shuffled positions from the owner's analyzed games. Move on the board for coaching feedback, retry mistakes, and explore freely after solving. The board shows an evaluation bar without engine lines or suggestions. Rating estimates are provisional, with Gambit initialized from the latest Chess.com rating or 1200 and updated from analyzed game move quality and practice results. Reanalysis updates the existing game event instead of counting it twice. Coach practice has its own provisional rating. These estimates are not calibrated Elo ratings.
 
-The Activity and Coach views show rating trends, phase error counts, opening results and recent analyzed games. The existing local `mugiwara-9b` model uses a 2,048-token output limit and a 1,024-token reasoning budget for coaching.
+Activity shows a combined daily rating chart, phase error counts and opening results. Coach shows weakness patterns and recent analyzed games with ratings and results. See [implementation status](docs/implementation-status.md) for the remaining phases. The existing local `mugiwara-9b` model uses a 2,048-token output limit and a 1,024-token reasoning budget for coaching.
 
 The single-analysis migration refuses to run if an installation contains multiple legacy analyses for a game. It preserves existing records. Archive duplicates separately before applying the migration if needed.
 

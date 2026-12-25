@@ -68,3 +68,20 @@ button.compact{padding:5px 9px;font-size:12px}
  .review-view .workspace{grid-template-columns:1fr}
  .review-view .panels{position:static;max-height:70vh;overflow-y:auto}
 }
+
+.rating-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#c7d5d4;margin:10px 0}
+.rating-legend span{display:flex;align-items:center;gap:6px}
+.rating-legend i{width:10px;height:10px;border-radius:50%}
+.chart-duration{display:flex;gap:7px;align-items:center;font-size:13px;color:#b5c4c4}
+.daily-rating-chart svg{max-height:330px}
+
+.practice-workspace{margin-top:14px}
+.practice-workspace .workspace{grid-template-columns:minmax(0,1.344fr) minmax(270px,.656fr);gap:18px;align-items:start}
+.practice-workspace .board-area{padding:14px}
+.practice-workspace .board-with-eval{margin-top:8px}
+.practice-workspace .panels{min-width:0}
+.practice-board-controls{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:14px 0 2px}
+.practice-workspace .coach-panel{margin-top:0}
+.practice-workspace .coach-panel h3{color:#e7c58e;font-size:16px}
+.practice-workspace .lesson-content{font-size:14px;line-height:1.5;color:#d4e3df}
+@media(max-width:850px){.practice-workspace .workspace{grid-template-columns:1fr}.practice-workspace .board-area{width:100%}}

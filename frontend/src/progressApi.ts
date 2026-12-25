@@ -1,5 +1,5 @@
 export type RatingPoint={date:string;rating:number};
-export type RecentGame={game_id:number;analysis_id:number;white:string;black:string;finished_at:string;labels:Record<string,number>};
+export type RecentGame={game_id:number;analysis_id:number;white:string;black:string;finished_at:string;colour:"white"|"black"|null;outcome:"win"|"loss"|"draw"|null;your_rating:number;opponent_rating:number;rating_estimated:boolean};
 export type Progress={phases:Record<string,{moves:number;errors:number}>;openings:Record<string,{games:number;wins:number;losses:number;draws:number}>;ratings:Record<"chesscom"|"gambit"|"coach_practice",RatingPoint[]>;
   owner_labels:Record<string,number>;player_labels:Record<string,Record<string,number>>;
   recent_games:RecentGame[];practice:{attempts:number;correct:number};rating_note:string};
