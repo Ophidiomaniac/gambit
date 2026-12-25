@@ -10,7 +10,7 @@ export function ContinuationLines({lines,fen,onPlay}:{lines:Continuation[];fen:s
     {!lines.length&&<p className="empty">No continuation available.</p>}
     {lines.map((line,i)=><div className="review-line" key={i}><strong>Line {i+1}</strong>
       <div>{line.san.map((san,j)=><React.Fragment key={j}>
-        {j>0&&(black?j%2===0:j%2===0)&&<span className="line-divider" aria-hidden="true">|</span>}
+        {j>0&&(black?j%2===1:j%2===0)&&<span className="line-divider" aria-hidden="true">|</span>}
         <button onClick={()=>onPlay(line,j+1)}>{san}</button>
       </React.Fragment>)}</div></div>)}
   </section>

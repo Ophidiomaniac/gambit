@@ -111,7 +111,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   },[branch,runId]);
   function mainGo(n:number){
     requestId.current++;setBusy(false);setBranch(null);
-    const at=Math.max(0,Math.min(positions.length-1,n));setIndex(at);setCoachPly(at);setStep(0);
+    const at=Math.max(0,Math.min(positions.length-1,n));setIndex(at);setCoachPly(at);setStep(0);setHumanError("");
     returnIndex.current=at;setSelected(null);
   }
   function navigate(n:number){
@@ -255,8 +255,11 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
 
         {branch&&branch.index>0
           ? <ContinuationLines lines={annotation?.lines??[]} fen={fen!} onPlay={(l,n)=>void playContinuation(l,n)}/>
-          : selectedMove&&<ContinuationLines lines={selectedMove.lines} fen={selectedMove.fen_before} onPlay={(l,n)=>void playContinuation(l,n)}/>}
-        {branch&&branch.index>0&&!branch.guided
+          : branch?<ContinuationLines lines={moves[branch.root]?.lines??[]} fen={fen!} onPlay={(l,n)=>void playContinuation(l,n)}/>
+          : selectedMove&&<ContinuationLines lines={selectedMove.lines} fen={selectedMove.fen_before} onPlay={(l,n)=>void playContinuation(l,n)}/> }
+        {branch&&!branch.guided&&branch.index===0
+          ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · Exploration</h2><p className="hint">Play a move to explore its purpose.</p></section>
+          : branch&&branch.index>0&&!branch.guided
           ? <section className="card coach-panel"><div className="row"><h2><TeacherIcon/> Coach · Exploration</h2></div>
               {annotation?.body?<p className="lesson-content">{annotation.body}</p>:<p className="hint">{annotationError||"Coach is reviewing this move…"}</p>}
               {annotationError&&<button onClick={()=>setBranch({...branch})}>Retry</button>}
