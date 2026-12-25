@@ -25,7 +25,7 @@ def game_result(db, game):
                      AccountGame.colour == colour).limit(1)) if colour else None
     outcome = game.owner_outcome or (link.outcome if link else None)
     rating = (game.white_rating if colour == "white" else game.black_rating) if colour else None
-    return {"played_at": game.played_at.isoformat(), "outcome": outcome, "colour": colour,
+    return {"played_at": game.played_at.isoformat(), "outcome": outcome, "colour": colour, "source": game.source,
             "opening": game.opening, "chesscom_rating": rating if game.source == "chesscom" else None}
 
 

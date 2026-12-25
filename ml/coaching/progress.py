@@ -90,12 +90,14 @@ def report(db):
     for link in db.scalars(select(AccountGame)):
         links.setdefault(link.game_id, []).append(link)
     for game in db.scalars(select(Game)):
+        if game.source == "bot" and game.owner_outcome == "playing":
+            continue
         attached = links.get(game.id, [])
         colour = game.owner_colour or (attached[0].colour if attached else None)
         if colour:
             outcome = game.owner_outcome or next((l.outcome for l in attached if l.colour == colour), None)
-            game_results.append({"date": game.played_at.isoformat(), "outcome": outcome})
-    game_results.extend({"date": a["played_at"], "outcome": a.get("outcome")} for a in archives if a.get("colour"))
+            game_results.append({"date": game.played_at.isoformat(), "outcome": outcome, "source": game.source})
+    game_results.extend({"date": a["played_at"], "outcome": a.get("outcome"), "source": a.get("source", "pgn")} for a in archives if a.get("colour"))
     attempts = list(db.scalars(select(Activity).where(Activity.kind == "coach_practice")))
     correct = sum(bool(a.details.get("correct")) for a in attempts)
     solved_events = list(db.scalars(select(Activity).where(Activity.kind == "game_puzzle_solved")))

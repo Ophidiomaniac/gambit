@@ -184,3 +184,9 @@ button,select{font-size:14px}
 .q-blunder{background:#713139;color:#ffd1d1}
 .classification-list{display:flex;gap:5px;flex-wrap:wrap;margin-top:12px}
 .classification-list button{font-size:12px;padding:5px 8px}
+
+/* Workspace margins */
+main,.topbar{padding-inline:5vw}
+@media(max-width:850px){main,.topbar{padding-inline:5vw}}
+
+.bot-setup{max-width:620px}.bot-setup fieldset{border:0;border-top:1px solid #35464a;padding:15px 0;margin:14px 0}.bot-setup legend{padding:0 9px 0 0;color:#c5ddd5;font-size:13px;font-weight:650}.bot-options{display:flex;gap:8px;flex-wrap:wrap}.bot-options .chosen,.bot-moves .chosen{background:#285146;border-color:#68c7a5;color:#caffea}.bot-setup input[type=range]{width:100%;accent-color:#69c9a6}.range-labels{display:flex;justify-content:space-between;color:#9db0ae;font-size:12px}.bot-workspace .board{max-width:720px}.bot-moves{display:flex;gap:5px;flex-wrap:wrap;margin-top:12px}.bot-moves button{font-size:12px;padding:4px 7px}.bot-result{color:#8be2bc;font-weight:700}.bot-confirm{margin-top:10px}.bot-view .panels .card button{margin-top:8px}

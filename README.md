@@ -118,3 +118,7 @@ Profile uses the rating chart's duration for the game-results table. Win rate is
 When the 30th completed review is saved, Gambit removes the ten oldest completed reviews and their game records together, leaving 20. Compact statistics, rating events and solved-puzzle counts remain. Unsolved puzzles from removed games are no longer available. Archived games are skipped during reimport. This also removes saved branches for those games.
 
 Deep review is the default and can search up to depth 25 for up to three seconds per position. Select Quick or Standard for faster reviews.
+
+## Play bot
+
+Choose Play bot to start a resumable local game. Random colour and Maia are the defaults. Maia uses rating-conditioned human-style move predictions. Stockfish offers strength-limited play from 1320 to 2600. These targets are approximate. Completed games appear in the library and Profile, and update the provisional Gambit estimate once. Analyzed bot games follow the same retention policy as other reviews.

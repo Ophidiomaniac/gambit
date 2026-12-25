@@ -8,7 +8,7 @@ type Days=Record<string,Record<string,number>>;
 function dayKey(d:Date){return d.toISOString().slice(0,10)}
 function kindName(kind:string){
   return ({import:"Imported games",analysis:"Board analysis",game_review:"Game reviews",
-    coach_lesson:"Lessons saved",coach_review:"Lessons reviewed",coach_practice:"Coach practice"} as Record<string,string>)[kind]??kind.replaceAll("_"," ");
+    coach_lesson:"Lessons saved",coach_review:"Lessons reviewed",coach_practice:"Coach practice",bot_game:"Bot games"} as Record<string,string>)[kind]??kind.replaceAll("_"," ");
 }
 export function ActivityView({active}:{active:boolean}){
   const [days,setDays]=useState<Days>({}),[error,setError]=useState(""),[selected,setSelected]=useState("");
@@ -24,7 +24,7 @@ export function ActivityView({active}:{active:boolean}){
   const total=Object.values(days).reduce((sum,k)=>sum+Object.values(k).reduce((a,b)=>a+b,0),0);
   const breakdown=Object.entries(days[selected]??{}).sort((a,b)=>b[1]-a[1]);
   const count=breakdown.reduce((sum,[,n])=>sum+n,0);
-  return <div><div className="heading"><div><div className="eyebrow">TRAINING / ACTIVITY</div><h1>Profile</h1>
+  return <div className="profile-view"><div className="heading"><div><div className="eyebrow">TRAINING / ACTIVITY</div><h1>Profile</h1>
     <p>Your recent Gambit activity, grouped by UTC day.</p></div></div>
     {report&&<><ResultsTable results={report.game_results??[]} duration={duration}/><ProgressCharts report={report} duration={duration} setDuration={setDuration}/><StudyReports report={report}/><TrainingProgress progress={report.training_progress}/></>}
     <section className="card"><div className="row"><h2>Last 365 days</h2>
@@ -50,6 +50,7 @@ function ResultsTable({results,duration}:{results:Progress["game_results"];durat
   const wins=selected.filter(r=>r.outcome==="win").length, losses=selected.filter(r=>r.outcome==="loss").length, draws=selected.filter(r=>r.outcome==="draw").length;
   const known=wins+losses+draws;
   return <section className="card"><h2>Game results</h2><p className="hint">Results for the rating chart's selected duration. Win rate uses games with a known result.</p>
+    <div className="result-sources">{[["Chess.com","chesscom"],["Gambit bots","bot"],["Other","other"]].map(([label,key])=><span key={key}>{label} · {selected.filter(r=>key==="other"?r.source!=="chesscom"&&r.source!=="bot":r.source===key).length}</span>)}</div>
     <table className="results-table"><thead><tr><th>Games played</th><th>Wins</th><th>Draws</th><th>Losses</th><th>Win rate</th></tr></thead>
       <tbody><tr><td>{selected.length}</td><td>{wins}</td><td>{draws}</td><td>{losses}</td><td>{known?(100*wins/known).toFixed(1)+"%":"—"}</td></tr></tbody></table></section>
 }

@@ -34,3 +34,5 @@
 .back-learnings{margin-bottom:14px}.maia-line{display:block;width:100%;text-align:left;margin:5px 0;font-size:12px;white-space:normal}
 
 .learning-paths .lesson-item{min-height:0;gap:7px;padding:16px 18px;align-items:flex-start}.learning-paths .lesson-item h3,.learning-paths .lesson-item .hint{margin:0}.learning-paths .lesson-item button{margin-top:5px}
+
+.profile-view{display:flex;flex-direction:column;gap:22px}.profile-view>.heading{margin-bottom:0}.profile-view>.hint{margin:0}.result-sources{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0;color:#b6d1c8;font-size:13px}.result-sources span{padding:5px 9px;border:1px solid #405651;border-radius:8px}
