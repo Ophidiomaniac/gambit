@@ -1,4 +1,6 @@
 import io
+import json
+import time
 import os
 import threading
 
@@ -6,6 +8,7 @@ import chess
 import chess.engine
 import chess.pgn
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/chess", tags=["chess"])
@@ -23,6 +26,10 @@ class PositionRequest(BaseModel):
 
 class LineRequest(PositionRequest):
     moves: list[str] = Field(max_length=200)
+
+
+class StreamRequest(PositionRequest):
+    max_depth: int = Field(default=25, ge=10, le=25)
 
 
 class AnalysisRequest(PositionRequest):
@@ -137,3 +144,76 @@ def analyse(request: AnalysisRequest):
         raise HTTPException(503, detail="Stockfish analysis failed") from exc
     finally:
         engine_slot.release()
+
+
+@router.post("/analyse-stream")
+def analyse_stream(request: StreamRequest):
+    board = board_from_fen(request.fen)
+
+    def events():
+        def event(data):
+            return json.dumps(data) + chr(10)
+
+        if board.is_game_over():
+            yield event({"type": "done", "lines": []})
+            return
+        if not engine_slot.acquire(blocking=False):
+            yield event({"type": "busy"})
+            return
+        try:
+            path = os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish")
+            with chess.engine.SimpleEngine.popen_uci(path, timeout=10) as engine:
+                engine.configure({"Threads": 1, "Hash": 64})
+                count = min(3, board.legal_moves.count())
+                stream = engine.analysis(board, chess.engine.Limit(depth=request.max_depth, time=30), multipv=count)
+                by_depth = {}
+                last_depth = 0
+                heartbeat = time.monotonic()
+                try:
+                    while True:
+                        if stream.would_block():
+                            if time.monotonic() - heartbeat > 0.5:
+                                yield event({"type": "heartbeat"})
+                                heartbeat = time.monotonic()
+                            time.sleep(0.03)
+                            continue
+                        try:
+                            info = stream.next()
+                        except (StopIteration,):
+                            break
+                        if info is None:
+                            break
+                        depth = info.get("depth", 0)
+                        rank = info.get("multipv", 1)
+                        if depth < 10 or "score" not in info or not info.get("pv") or rank > count:
+                            continue
+                        score = info["score"].white()
+                        cursor = board.copy()
+                        san, uci = [], []
+                        for move in info["pv"][:40]:
+                            if move not in cursor.legal_moves:
+                                break
+                            san.append(cursor.san(move))
+                            uci.append(move.uci())
+                            cursor.push(move)
+                        by_depth.setdefault(depth, {})[rank] = {
+                            "cp": score.score(), "mate": score.mate(), "depth": depth,
+                            "san": san, "uci": uci,
+                        }
+                        if len(by_depth[depth]) == count and depth > last_depth:
+                            last_depth = depth
+                            yield event({"type": "update", "depth": depth,
+                                         "engine": engine.id.get("name", "Stockfish"),
+                                         "lines": [by_depth[depth][i] for i in range(1, count + 1)]})
+                            by_depth = {d: v for d, v in by_depth.items() if d >= depth}
+                finally:
+                    stream.stop()
+                    stream.wait()
+                yield event({"type": "done", "depth": last_depth})
+        except (OSError, chess.engine.EngineError, TimeoutError):
+            yield event({"type": "error", "message": "Stockfish analysis failed"})
+        finally:
+            engine_slot.release()
+
+    return StreamingResponse(events(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})

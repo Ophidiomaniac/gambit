@@ -27,3 +27,15 @@ def test_engine_pv_is_legal():
     for line in r.json()["lines"]:
         assert line["uci"]
         assert client.post("/api/chess/line", json={"fen": fen, "moves": line["uci"]}).status_code == 200
+
+
+def test_progressive_analysis():
+    import json
+    fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    r = client.post("/api/chess/analyse-stream", json={"fen": fen, "max_depth": 10})
+    assert r.status_code == 200
+    events = [json.loads(line) for line in r.text.splitlines()]
+    updates = [e for e in events if e["type"] == "update"]
+    assert updates and updates[-1]["depth"] == 10
+    assert len(updates[-1]["lines"]) == 3
+    assert events[-1]["type"] == "done"
