@@ -57,20 +57,8 @@ def exercises(db, tag=None):
 
 def rating_update(db, move, correct, attempt):
     key = "practice:" + attempt
-    if db.scalar(select(RatingEvent.id).where(RatingEvent.event_key == key + ":p")):
+    if db.scalar(select(Activity.id).where(Activity.event_key == key)):
         return
-    previous = db.scalar(select(RatingEvent).where(RatingEvent.kind == "coach_practice")
-                         .order_by(RatingEvent.id.desc()).limit(1))
-    difficulty = {"good": 0, "inaccuracy": 50, "mistake": 100, "miss": 125, "blunder": 150}.get(move.label.lower(), 0)
-    current = previous.rating if previous else 1200
-    expected = 1 / (1 + 10 ** ((1200 + difficulty - current) / 400))
-    updated = max(100, min(3500, round(current + 24 * (int(correct) - expected))))
-    db.add(RatingEvent(event_key=key + ":p", kind="coach_practice", rating=updated,
-                       details={"analysis_id": move.analysis_id, "ply": move.ply,
-                                "correct": correct, "provisional": True}))
-    anchor = ratings.chess_rating(db) or 1200
-    ratings.gambit_event(db, key + ":g", int(correct), anchor + difficulty, 24,
-                         {"analysis_id": move.analysis_id, "ply": move.ply, "source": "coach_practice"})
     db.add(Activity(event_key="practice:" + attempt, kind="coach_practice", count=1,
                     details={"analysis_id": move.analysis_id, "ply": move.ply, "correct": correct}))
 

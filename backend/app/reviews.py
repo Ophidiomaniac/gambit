@@ -211,6 +211,8 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
             "Compare the moves and their continuations on the board.")} for step in p.steps], "model": p.model}
             for p in db.scalars(select(CoachPosition).where(CoachPosition.analysis_id == run_id))}
         moves = db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id).order_by(AnalyzedMove.ply))
-        result["moves"] = [{k: getattr(m, k) for k in ("ply", "fen_before", "fen_after", "san", "uci", "colour",
-            "move_number", "before_score", "after_score", "lines", "label", "cp_loss", "forced")} for m in moves]
+        from ml.tactics.traits import stored_traits
+        result["moves"] = [{**{k: getattr(m, k) for k in ("ply", "fen_before", "fen_after", "san", "uci", "colour",
+            "move_number", "before_score", "after_score", "lines", "label", "cp_loss", "forced")},
+            "traits": stored_traits(m.fen_before, m.uci, ((m.after_lines or [{}])[0].get("uci") or [""])[0])} for m in moves]
     return result

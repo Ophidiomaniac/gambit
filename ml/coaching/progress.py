@@ -15,7 +15,7 @@ def report(db):
     from ml.coaching import training, retention
     available = set()
     rating_service.ensure_games(db)
-    ratings = {"chesscom": [], "gambit": [], "coach_practice": []}
+    ratings = {"chesscom": [], "gambit": [], "coach_practice": [], "general_puzzle": []}
     rows = db.execute(select(Game, AccountGame).join(AccountGame, AccountGame.game_id == Game.id)
                       .where(Game.source == "chesscom").order_by(Game.played_at)).all()
     for game, link in rows:
@@ -33,6 +33,8 @@ def report(db):
     if not ratings["gambit"] and ratings["chesscom"]:
         ratings["gambit"].append(dict(ratings["chesscom"][-1]))
     counts, by_player = Counter(), {"white": Counter(), "black": Counter()}
+    retained_labels, retained_traits = Counter(), Counter()
+    from ml.tactics.traits import stored_traits
     recent, phases, openings = [], {}, {}
     for run, game in db.execute(select(GameAnalysis, Game).join(Game, Game.id == GameAnalysis.game_id)
                                 .where(GameAnalysis.status == "complete")
@@ -43,6 +45,9 @@ def report(db):
             labels[move.label] += 1
             by_player[move.colour][move.label] += 1
             if move.colour == colour:
+                retained_labels[move.label] += 1
+                reply = (move.after_lines or [{}])[0].get("uci", [])
+                retained_traits.update(stored_traits(move.fen_before, move.uci, reply[0] if reply else ""))
                 if training.eligible(move):
                     available.add((run.id, move.ply))
                 counts[move.label] += 1
@@ -112,7 +117,8 @@ def report(db):
                    "endgame_challenges": "endgame_challenge_completed"}
     other = {key: sum(db.scalars(select(Activity.count).where(Activity.kind == kind))) for key, kind in other_kinds.items()}
     return {"game_results": game_results, "phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
-            "ratings": ratings, "owner_labels": dict(counts), "player_labels": {k: dict(v) for k, v in by_player.items()},
+            "ratings": ratings, "retained_labels": dict(retained_labels), "retained_traits": dict(retained_traits),
+            "retained_moves": sum(retained_labels.values()), "owner_labels": dict(counts), "player_labels": {k: dict(v) for k, v in by_player.items()},
             "recent_games": recent[:20], "practice": {"attempts": len(attempts), "correct": correct},
             "training_progress": {"game_puzzles": {"total": len(available) + archived_solved, "solved": solved_count,
                                                     "remaining": len(available) - len(available & solved)}, **other},
