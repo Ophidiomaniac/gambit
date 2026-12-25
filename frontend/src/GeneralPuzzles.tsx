@@ -5,7 +5,7 @@ import { post, type BoardInfo, type Position } from "./api";
 type Stats={sources:Record<string,number>;rating:number;calibration_done:number;calibration_total:number;attempts:number;solved:number;
   themes:Record<string,{attempts:number;solved:number}>;available:number};
 type Puzzle={id:number;fen:string;last_uci:string|null;status:"active"|"solved"|"failed";ply:number;
-  solver_moves:number;source:string;source_id:string|null;game_url:string|null;rating:number;calibration:boolean;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number|null};
+  solver_moves:number;source:string;source_id:string|null;game_url:string|null;rating:number;calibration:boolean;hint_used:boolean;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number|null};
 
 async function api<T>(path:string,body?:unknown):Promise<T>{
   const r=await fetch("/api/training/"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -17,12 +17,13 @@ async function api<T>(path:string,body?:unknown):Promise<T>{
 export function GeneralPuzzles(){
   const [stats,setStats]=useState<Stats|null>(null),[puzzle,setPuzzle]=useState<Puzzle|null>(null);
   const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null);
+  const [hintSquare,setHintSquare]=useState<string|null>(null),[hintBusy,setHintBusy]=useState(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[promotion,setPromotion]=useState<string[]>([]);
   const [preview,setPreview]=useState<Position[]|null>(null),[cursor,setCursor]=useState(0);
   const fen=preview?.[cursor]?.fen??puzzle?.fen;
   function refresh(){api<Stats>("puzzles").then(setStats).catch(e=>setError(e.message))}
   async function next(){
-    setBusy(true);setError("");setPreview(null);setCursor(0);setSelected(null);setPromotion([]);
+    setBusy(true);setError("");setPreview(null);setCursor(0);setSelected(null);setHintSquare(null);setPromotion([]);
     try{setPuzzle(await api<Puzzle>("puzzles/next",{}));refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   useEffect(()=>{void next()},[]);
@@ -35,8 +36,10 @@ export function GeneralPuzzles(){
   },[fen]);
   async function answer(uci?:string,give_up=false){
     if(!puzzle||busy||puzzle.status!=="active")return;
-    setBusy(true);setError("");setSelected(null);setPromotion([]);
-    try{const p=await api<Puzzle>("puzzles/"+puzzle.id,{move:uci,give_up});setPuzzle(p);if(p.status!=="active")refresh()}
+    setBusy(true);setError("");setSelected(null);setHintSquare(null);setPromotion([]);
+    try{const p=await api<Puzzle>("puzzles/"+puzzle.id,{move:uci,give_up});setPuzzle(p);
+      if(give_up&&p.start_fen){const line=await post<{positions:Position[]}>("line",{fen:p.start_fen,moves:p.solution});setPreview(line.positions);setCursor(0)}
+      if(p.status!=="active")refresh()}
     catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   function move(from:string,to:string){
@@ -54,6 +57,12 @@ export function GeneralPuzzles(){
     try{const r=await post<{positions:Position[]}>("line",{fen:puzzle.start_fen,moves:puzzle.solution});setPreview(r.positions);setCursor(0)}
     catch(e){setError((e as Error).message)}
   }
+  async function hint(){
+    if(!puzzle||puzzle.status!=="active"||hintBusy||puzzle.hint_used)return;
+    setHintBusy(true);setError("");
+    try{const h=await api<{square:string}>("puzzles/"+puzzle.id+"/hint",{});setHintSquare(h.square);setPuzzle({...puzzle,hint_used:true})}
+    catch(e){setError((e as Error).message)}finally{setHintBusy(false)}
+  }
   return <div><div className="heading"><div><div className="eyebrow">TRAINING / PUZZLES</div><h1>General puzzles</h1>
     <p>Find the tactical sequence and build a separate puzzle rating.</p></div></div>
     {error&&<p className="error" role="alert">{error}</p>}
@@ -66,17 +75,20 @@ export function GeneralPuzzles(){
     {puzzle&&<div className="course-layout puzzle-layout"><section className="course-board">
       <div className="course-board-title"><strong>{puzzle.status==="active"?"Find the sequence":puzzle.status==="solved"?"Solved":"Review position"}</strong>
         <span>{preview?"Solution":Math.min(Math.floor(puzzle.ply/2)+1,puzzle.solver_moves)+" / "+puzzle.solver_moves+" moves"}</span></div>
-      <Board fen={fen!} info={info} flipped={(puzzle.start_fen??puzzle.fen).split(" ")[1]==="b"} selected={selected}
+      <Board fen={fen!} info={info} flipped={(puzzle.start_fen??puzzle.fen).split(" ")[1]==="b"} selected={selected??(!preview?hintSquare:null)}
         last={preview?preview[cursor]?.uci??null:puzzle.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
       {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void answer(m)}>{m[4].toUpperCase()}</button>)}</div>}
       <div className="actions course-controls">{preview?<><button disabled={!cursor} onClick={()=>setCursor(cursor-1)}>Previous</button>
         <button disabled={cursor>=preview.length-1} onClick={()=>setCursor(cursor+1)}>Next</button><button onClick={()=>setPreview(null)}>Return</button></>:
-        puzzle.status==="active"?<button disabled={busy} onClick={()=>void answer(undefined,true)}>Show solution</button>:
+        puzzle.status==="active"?<><button disabled={hintBusy||puzzle.hint_used} onClick={()=>void hint()}>{puzzle.hint_used?"Hint used":"Hint · reveal piece"}</button>
+          <button disabled={busy} onClick={()=>void answer(undefined,true)}>Reveal full solution</button></>:
         <button onClick={()=>void solution()}>Replay solution</button>}</div>
+      {!preview&&puzzle.status==="active"&&<p className="hint puzzle-help-note">Hint highlights only the piece to move and reduces a small amount from a solved puzzle’s rating gain. A wrong move lowers your rating. Revealing the full solution carries a larger rating loss.</p>}
     </section><aside className="course-side"><section className="card course-coach"><h2>Training feedback</h2>
       <p className="course-feedback">{puzzle.status==="active"?"Find the strongest move for the side to move. The opponent replies automatically.":
         puzzle.status==="solved"?"Sequence solved. Review the themes and replay the line if you like.":"The move differed from the puzzle solution. Replay the line to see the idea."}</p>
       {puzzle.status!=="active"&&<><p className="hint">Puzzle difficulty · {puzzle.puzzle_rating}</p>
+        {preview&&<p className="solution-line"><strong>Solution</strong> · {preview.slice(1).map(p=>p.san).filter(Boolean).join(" ")}</p>}
         <p className="hint">Source · {puzzle.source==="lichess"?"Lichess":"Gambit generated"}{puzzle.source_id?" · "+puzzle.source_id:""}</p>
         {puzzle.game_url&&<a className="puzzle-source-link" href={puzzle.game_url} target="_blank" rel="noreferrer">View source game on Lichess</a>}
         <div className="theme-pills">{puzzle.themes.map(t=><span className="pill" key={t}>{t}</span>)}</div>

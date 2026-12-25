@@ -36,6 +36,11 @@ def answer(attempt_id: int, body: Answer, db: Session = Depends(get_db)):
     return call(service.answer, db, attempt_id, body.move, body.give_up)
 
 
+@router.post("/puzzles/{attempt_id}/hint")
+def puzzle_hint(attempt_id: int, db: Session = Depends(get_db)):
+    return call(service.hint, db, attempt_id)
+
+
 @router.get("/endgames")
 def endgames(db: Session = Depends(get_db)):
     from sqlalchemy import select

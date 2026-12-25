@@ -38,6 +38,30 @@ def test_puzzles_resume_multi_move_and_calibrate(client):
     assert len(list(db.scalars(select(RatingEvent).where(RatingEvent.kind == "general_puzzle")))) == 10
 
 
+def test_puzzle_hint_shows_only_piece_and_wrong_move_lowers_rating(client):
+    db = next(app.dependency_overrides[get_db]())
+    seed(db, 1)
+    puzzle = client.post("/api/training/puzzles/next", json={}).json()
+    hint = client.post(f"/api/training/puzzles/{puzzle['id']}/hint", json={}).json()
+    assert hint == {"square": "g1", "hint_used": True}
+    result = client.post(f"/api/training/puzzles/{puzzle['id']}", json={"move": "f2f3"}).json()
+    assert result["status"] == "failed" and result["rating"] < puzzle["rating"]
+    assert result["hint_used"] is True and result["solution"]
+
+
+def test_revealing_solution_costs_more_than_wrong_answer():
+    from types import SimpleNamespace
+    from ml.puzzles import service
+    class Sink:
+        def add(self, _): pass
+    puzzle = SimpleNamespace(id=1, rating=1200, themes=[])
+    wrong = SimpleNamespace(id=1, rating_before=1200, calibration=False, hint_used=False)
+    reveal = SimpleNamespace(id=2, rating_before=1200, calibration=False, hint_used=False)
+    service.finish(Sink(), wrong, puzzle, False)
+    service.finish(Sink(), reveal, puzzle, False, penalty=24)
+    assert reveal.rating_after == wrong.rating_after - 24
+
+
 def test_game_practice_does_not_change_puzzle_or_gambit_rating(client):
     from types import SimpleNamespace
     from ml.coaching.training import rating_update

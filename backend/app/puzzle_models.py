@@ -29,6 +29,7 @@ class PuzzleAttempt(Base):
     status: Mapped[str] = mapped_column(String(12), default="active", index=True)
     ply: Mapped[int] = mapped_column(Integer, default=0)
     calibration: Mapped[bool] = mapped_column(Boolean, default=False)
+    hint_used: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     rating_before: Mapped[int] = mapped_column(Integer)
     rating_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

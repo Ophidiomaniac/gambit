@@ -52,7 +52,8 @@ def view(db, attempt):
     return {"id": attempt.id, "fen": board.fen(), "last_uci": last, "status": attempt.status,
             "ply": attempt.ply, "solver_moves": (len(puzzle.solution)+1)//2,
             "rating": attempt.rating_after if complete else attempt.rating_before,
-            "calibration": attempt.calibration, "themes": puzzle.themes if complete else [],
+            "calibration": attempt.calibration, "hint_used": attempt.hint_used,
+            "themes": puzzle.themes if complete else [],
             "solution": puzzle.solution if complete else [], "start_fen": puzzle.fen if complete else None,
             "puzzle_rating": puzzle.rating if complete else None, "source": puzzle.source,
             "source_id": puzzle.source_id if complete else None, "game_url": puzzle.game_url if complete else None}
@@ -83,11 +84,12 @@ def next_puzzle(db):
         return view(db, attempt)
 
 
-def finish(db, attempt, puzzle, solved):
+def finish(db, attempt, puzzle, solved, penalty=0):
     attempt.status = "solved" if solved else "failed"
     expected = 1 / (1 + 10 ** ((puzzle.rating - attempt.rating_before) / 400))
     k = 100 if attempt.calibration else 32
-    attempt.rating_after = max(600, min(2600, round(attempt.rating_before + k*(int(solved)-expected))))
+    hint_penalty = 3 if attempt.hint_used and solved else 0
+    attempt.rating_after = max(600, min(2600, round(attempt.rating_before + k*(int(solved)-expected) - hint_penalty - penalty)))
     attempt.finished_at = utcnow()
     db.add(RatingEvent(event_key=f"general-puzzle:{attempt.id}", kind="general_puzzle",
                        rating=attempt.rating_after, details={"puzzle_id": puzzle.id, "solved": solved}))
@@ -103,7 +105,7 @@ def answer(db, attempt_id, uci=None, give_up=False):
         puzzle = db.get(Puzzle, attempt.puzzle_id)
         board, _ = board_for(puzzle, attempt.ply)
         if give_up:
-            finish(db, attempt, puzzle, False)
+            finish(db, attempt, puzzle, False, penalty=24)
         else:
             try: move = chess.Move.from_uci(uci or "")
             except ValueError as exc: raise CoachError(422, "Invalid move") from exc
@@ -124,3 +126,16 @@ def answer(db, attempt_id, uci=None, give_up=False):
                     finish(db, attempt, puzzle, True)
         db.commit()
         return view(db, attempt)
+
+
+def hint(db, attempt_id):
+    with _lock:
+        attempt = db.get(PuzzleAttempt, attempt_id)
+        if not attempt: raise CoachError(404, "Puzzle attempt not found")
+        if attempt.status != "active": raise CoachError(409, "This puzzle is already complete")
+        puzzle = db.get(Puzzle, attempt.puzzle_id)
+        if attempt.ply >= len(puzzle.solution): raise CoachError(409, "No move remains to hint")
+        attempt.hint_used = True
+        db.commit()
+        move = chess.Move.from_uci(puzzle.solution[attempt.ply])
+        return {"square": chess.square_name(move.from_square), "hint_used": True}
