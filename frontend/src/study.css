@@ -150,15 +150,13 @@
   .practice-board{width:100%;max-width:100%}
   .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .filters label{min-width:0}.filters input,.filters select{width:100%;max-width:100%}
-  .library-table-wrap,.results-table-wrap{overflow:visible;width:100%}
-  .library-table,.results-table{display:block;width:100%;table-layout:auto}
-  .library-table thead,.results-table thead{display:none}
-  .library-table tbody,.results-table tbody{display:grid;gap:9px}
-  .library-table tbody tr,.results-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;padding:10px;border:1px solid #344248;border-radius:10px;background:#1a2529}
-  .library-table td,.results-table td,.results-table th{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0;padding:3px 0;border:0;text-align:right;overflow-wrap:anywhere;font-size:12px}
-  .library-table td::before,.results-table td::before{content:attr(data-label);color:#9cabb0;text-align:left;font-size:11px;font-weight:650}
-  .library-table td[data-label="Opening"],.library-table td[data-label="Action"]{grid-column:1/-1}
-  .library-table td[data-label="Action"] button{width:100%}
+  .results-table-wrap{overflow:visible;width:100%}
+  .results-table{display:block;width:100%;table-layout:auto}
+  .results-table thead{display:none}
+  .results-table tbody{display:grid;gap:9px}
+  .results-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;padding:10px;border:1px solid #344248;border-radius:10px;background:#1a2529}
+  .results-table td,.results-table th{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0;padding:3px 0;border:0;text-align:right;overflow-wrap:anywhere;font-size:12px}
+  .results-table td::before{content:attr(data-label);color:#9cabb0;text-align:left;font-size:11px;font-weight:650}
   .results-table th[scope="row"]{grid-column:1/-1;display:block;text-align:left;color:#8fe0bd;font-size:13px;font-weight:700;border-bottom:1px solid #344248;padding-bottom:6px}
   .results-table td{white-space:normal}
   .pagination{gap:8px}.pagination button{font-size:12px;padding:7px 8px}

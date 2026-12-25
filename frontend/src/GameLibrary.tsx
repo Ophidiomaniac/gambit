@@ -1,6 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { reviewRequest } from "./reviewApi";
 import { libraryRequest, type Account, type Job, type LibraryGame } from "./libraryApi";
+import "./library.css";
+
+const pageSize = 30;
+const sourceNames: Record<string, string> = {chesscom:"Chess.com", bot:"Gambit bot", pgn:"PGN"};
+const resultNames: Record<string, string> = {win:"Win", loss:"Loss", draw:"Draw"};
 
 export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active:boolean}){
   const [accounts,setAccounts]=useState<Account[]>([]),[username,setUsername]=useState("");
@@ -11,14 +16,16 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
   const [min,setMin]=useState(""),[max,setMax]=useState(""),[revision,setRevision]=useState(0);
   const [loading,setLoading]=useState(false);
   const [source,setSource]=useState(""),[pgn,setPgn]=useState(""),[pgnColour,setPgnColour]=useState("white");
+  const listTop=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     libraryRequest<Account[]>("accounts").then(setAccounts).catch(e=>setError(e.message));
   },[revision]);
   useEffect(()=>{
-    const q=new URLSearchParams({offset:String(offset),limit:"30"});
+    const q=new URLSearchParams({offset:String(offset),limit:String(pageSize)});
     for(const [k,v] of Object.entries({account_id:account,colour,outcome,search,after,before,min_rating:min,max_rating:max,source}))if(v)q.set(k,v);
-    let live=true;const timer=setTimeout(()=>{
-      setLoading(true);
+    let live=true;
+    setLoading(true);
+    const timer=setTimeout(()=>{
       libraryRequest<{games:LibraryGame[];total:number}>("games?"+q).then(r=>{
         if(live){setGames(r.games);setTotal(r.total)}
       }).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)});
@@ -59,6 +66,35 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
     }catch(e){setError((e as Error).message)}
   }
   function filter(set:(v:string)=>void,value:string){set(value);setOffset(0)}
+  function changePage(direction:number,fromBottom:boolean){
+    setLoading(true);
+    setOffset(offset+direction*pageSize);
+    if(fromBottom){
+      listTop.current?.focus({preventScroll:true});
+      listTop.current?.scrollIntoView({block:"start"});
+    }
+  }
+  function pagination(fromBottom:boolean){
+    return <nav className="pagination library-pagination" aria-label={fromBottom?"Saved games pages, bottom":"Saved games pages, top"}>
+      <button type="button" disabled={loading||offset===0} onClick={()=>changePage(-1,fromBottom)}>Previous</button>
+      <span className="muted" aria-live={fromBottom?"off":"polite"}>{loading?"Loading…":total?(`${offset+1}–${Math.min(offset+games.length,total)} of ${total}`):"0 games"}</span>
+      <button type="button" disabled={loading||offset+pageSize>=total} onClick={()=>changePage(1,fromBottom)}>Next</button>
+    </nav>
+  }
+  function gameAction(game:LibraryGame){
+    const analyzing=game.analysis_status==="pending"||game.analysis_status==="running";
+    return <button className="library-game-action" disabled={analyzing} onClick={()=>void openOrAnalyze(game)}>
+      {analyzing?"Analyzing…":game.analysis_status==="complete"?"Review":"Analyze"}
+    </button>
+  }
+  const entries=games.map(game=>({
+    game,
+    key:`${game.id}:${game.account_id??"local"}`,
+    opponent:game.colour==="white"?game.black:game.white,
+    rating:game.source==="pgn"?0:(game.colour==="white"?game.black_rating:game.white_rating)??0,
+    date:game.played_at.slice(0,10),
+    sourceName:sourceNames[game.source]??game.source,
+  }));
   return <div className="library-view">
     <div className="heading"><div><div className="eyebrow">LIBRARY / CHESS.COM</div><h1>Game library</h1>
       <p>Import and review your public Rapid games.</p></div></div>
@@ -94,22 +130,38 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
         <label>Min rating<input type="number" min="0" value={min} onChange={e=>filter(setMin,e.target.value)}/></label>
         <label>Max rating<input type="number" min="0" value={max} onChange={e=>filter(setMax,e.target.value)}/></label>
       </div>
-      <div className="library-table-wrap"><table className="library-table"><thead><tr>
-        <th>Date</th><th>You</th><th>Opponent</th><th>Result</th><th>Opening</th><th></th></tr></thead><tbody>
-        {games.map(g=><tr key={g.id+":"+(g.account_id??"local")}>
-          <td data-label="Date">{g.played_at.slice(0,10)}</td>
-          <td data-label="You">{g.colour==="white"?g.white:g.black}<br/><small className="muted">
-            {g.source==="chesscom"?(g.colour==="white"?g.white_rating:g.black_rating)??"—":"Gambit unrated"}</small></td>
-          <td data-label="Opponent">{g.colour==="white"?g.black:g.white}<br/><small className="muted">
-            {g.source==="chesscom"?(g.colour==="white"?g.black_rating:g.white_rating)??0:g.source==="bot"?((g.colour==="white"?g.black_rating:g.white_rating)??0):0}</small></td>
-          <td data-label="Result"><span className={"result "+g.outcome}>{g.outcome}</span><br/><small className="muted">{g.colour}</small></td>
-          <td data-label="Opening">{g.opening??"—"}<br/><small className="muted">{g.source}</small></td><td data-label="Action"><button disabled={g.analysis_status==="pending"||g.analysis_status==="running"} onClick={()=>void openOrAnalyze(g)}>{g.analysis_status==="complete"?"Review":["pending","running"].includes(g.analysis_status??"")?"Analyzing…":"Analyze"}</button></td>
-        </tr>)}
-      </tbody></table></div>
-      {!games.length&&<p className="empty">{loading?"Loading games…":"No games found. Import a Chess.com account to get started."}</p>}
-      <div className="pagination"><button disabled={!offset} onClick={()=>setOffset(Math.max(0,offset-30))}>Previous</button>
-        <span className="muted">{total?offset+1:0}–{Math.min(offset+30,total)} of {total}</span>
-        <button disabled={offset+30>=total} onClick={()=>setOffset(offset+30)}>Next</button></div>
+      <div className="library-list-start" ref={listTop} tabIndex={-1}>{pagination(false)}</div>
+      <div aria-busy={loading}>
+        {!!entries.length&&<div className="library-table-wrap"><table className="library-table"><thead><tr>
+          <th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Result</th><th scope="col">Opening</th><th scope="col">Review</th>
+        </tr></thead><tbody>
+          {entries.map(({game,key,opponent,rating,date,sourceName})=><tr key={key}>
+            <td><time dateTime={date}>{date}</time></td>
+            <td>{opponent} <small className="muted">({rating})</small></td>
+            <td><span className={"result "+game.outcome}>{resultNames[game.outcome]??"—"}</span><br/><small className="muted">{game.colour}</small></td>
+            <td>{game.opening??"—"}<br/><small className="muted">{sourceName}</small></td>
+            <td>{gameAction(game)}</td>
+          </tr>)}
+        </tbody></table></div>}
+        {!!entries.length&&<ul className="mobile-game-list">
+          {entries.map(({game,key,opponent,rating,date,sourceName})=><li className="mobile-game-card" key={key}>
+            <div className="mobile-game-heading">
+              <div className="mobile-game-opponent">
+                <strong>{opponent}</strong>
+                <span className="mobile-game-rating" aria-label={`Opponent rating ${rating}`}>{rating}</span>
+              </div>
+              <span className={"result "+game.outcome}>{resultNames[game.outcome]??"—"}</span>
+            </div>
+            {game.opening&&<p className="mobile-game-opening">{game.opening}</p>}
+            <div className="mobile-game-footer">
+              <div className="mobile-game-meta"><span>{sourceName} · {game.colour}</span><time dateTime={date}>{date}</time></div>
+              {gameAction(game)}
+            </div>
+          </li>)}
+        </ul>}
+        {!entries.length&&<p className="empty">{loading?"Loading games…":"No games match these filters."}</p>}
+      </div>
+      {total>pageSize&&pagination(true)}
     </section>
   </div>
 }
