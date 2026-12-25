@@ -39,10 +39,10 @@ def add_line(db, analysis_id, root, moves, kind, title):
 
 
 def line_data(row):
-    return {k: getattr(row, k) for k in ("id", "root_ply", "kind", "moves", "title")}
+    return {k: getattr(row, k) for k in ("id", "root_ply", "kind", "moves", "title", "annotations")}
 
 
-def save_line(db, analysis_id, root, moves, title):
+def save_line(db, analysis_id, root, moves, title, annotations=None):
     run = db.get(GameAnalysis, analysis_id)
     if not run or run.status != "complete":
         raise CoachError(404, "Completed analysis not found")
@@ -58,6 +58,23 @@ def save_line(db, analysis_id, root, moves, title):
     if not moves or len(valid["uci"]) != len(moves):
         raise CoachError(422, "The entire branch must be legal")
     row = add_line(db, analysis_id, root, moves, "user", title or "Exploration")
+    if annotations:
+        board = chess.Board(fen)
+        by_ply = {a.get("ply"): a for a in annotations if isinstance(a, dict)}
+        verified = []
+        for ply, uci in enumerate(moves, 1):
+            board.push_uci(uci)
+            item = by_ply.get(ply)
+            if not item or item.get("uci") != uci or not isinstance(item.get("body"), str):
+                continue
+            lines = [evidence.variation(board.fen(), line.get("uci", []), limit=8)
+                     for line in item.get("lines", [])[:3] if isinstance(line, dict)]
+            verified.append({"ply": ply, "uci": uci, "body": item["body"][:1800],
+                             "model": str(item.get("model", "board-rules"))[:128],
+                             "lines": [{"uci": l["uci"], "san": l["san"]} for l in lines]})
+        previous = {a["ply"]: a for a in (row.annotations or []) if "ply" in a}
+        previous.update({a["ply"]: a for a in verified})
+        row.annotations = [previous[p] for p in sorted(previous)]
     db.commit()
     return line_data(row)
 
@@ -92,7 +109,7 @@ def fallback_steps(move, reply, best):
             best_text += " It gives check."
         else:
             best_text += " Compare its continuation with the played move to see how the position changes."
-    return [{"title": "What went wrong", "body": played_text, "line_id": None},
+    return [{"title": "What went wrong" if move.label.lower() == "blunder" else "What could be better", "body": played_text, "line_id": None},
             {"title": "What to play instead", "body": best_text, "line_id": None}]
 
 
@@ -141,13 +158,6 @@ def refine(analysis_id, finished_at, bind):
                 move = db.get(AnalyzedMove, (analysis_id, ply))
                 following = db.get(AnalyzedMove, (analysis_id, ply + 1))
                 facts = evidence.position_evidence(move, following, rich=True)
-                fen = move.fen_before
-            from ml.human import maia
-            if maia.status()["available"]:
-                try:
-                    facts["human_context"] = maia.predict(fen, 1500, 1500)
-                except CoachError:
-                    log.warning("Maia context unavailable for analysis %s ply %s", analysis_id, ply)
             prompt = prompts.messages(facts, [], "Return a JSON object with exactly two string fields: "
                 "wrong (why the played move is worse and how the opponent can respond) and "
                 "better (why the top engine move helps). No markdown. Refer only to supplied legal lines.")
@@ -165,7 +175,9 @@ def refine(analysis_id, finished_at, bind):
                     if not position:
                         continue
                     steps = [dict(s) for s in position.steps]
-                    steps[0]["body"], steps[1]["body"] = data["wrong"], data["better"]
+                    from ml.coaching.exploration import plain_coach_text
+                    steps[0]["body"] = plain_coach_text(data["wrong"], steps[0]["body"])
+                    steps[1]["body"] = plain_coach_text(data["better"], steps[1]["body"])
                     position.steps, position.model = steps, model
                     db.commit()
             except (llm.CoachUnavailable, ValueError, KeyError, TypeError):

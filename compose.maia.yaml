@@ -5,4 +5,3 @@ services:
         GAMBIT_MAIA: "1"
     environment:
       GAMBIT_MAIA_CHECKPOINT: /assets/Models/Maia3/maia3-5m.pt
-      LICHESS_EXPLORER_TOKEN: ${LICHESS_EXPLORER_TOKEN:-}

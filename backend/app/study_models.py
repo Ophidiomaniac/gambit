@@ -17,6 +17,7 @@ class StudyLine(Base):
     kind: Mapped[str] = mapped_column(String(24))
     moves: Mapped[list] = mapped_column(JSON)
     title: Mapped[str] = mapped_column(String(120))
+    annotations: Mapped[list | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 

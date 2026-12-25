@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from ml.coaching import practice, progress, service, training
-from ml.human import maia, masters
+from ml.human import maia
 
 router = APIRouter(prefix="/api/coach", tags=["coach"])
 
@@ -57,7 +57,3 @@ def maia_status():
 def human_position(body: HumanPosition):
     return call(maia.predict, body.fen, body.self_elo, body.opponent_elo)
 
-
-@router.post("/masters")
-def master_examples(body: HumanPosition):
-    return call(masters.lookup, body.fen)

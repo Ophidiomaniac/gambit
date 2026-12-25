@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.coach_api import call
 from app.database import get_db
-from ml.coaching import study
+from ml.coaching import study, exploration, human_steps
 
 router = APIRouter(prefix="/api/reviews", tags=["study"])
 
@@ -13,8 +13,36 @@ class BranchRequest(BaseModel):
     root_ply: int = Field(ge=0, le=500)
     moves: list[str] = Field(min_length=1, max_length=200)
     title: str = Field(default="Exploration", max_length=120)
+    annotations: list[dict] = Field(default_factory=list, max_length=200)
 
 
 @router.post("/{analysis_id}/branches")
 def save_branch(analysis_id: int, body: BranchRequest, db: Session = Depends(get_db)):
-    return call(study.save_line, db, analysis_id, body.root_ply, body.moves, body.title)
+    return call(study.save_line, db, analysis_id, body.root_ply, body.moves, body.title, body.annotations)
+
+
+class ExploreRequest(BaseModel):
+    root_ply: int = Field(ge=0, le=500)
+    moves: list[str] = Field(min_length=1, max_length=200)
+
+
+@router.post("/{analysis_id}/explore")
+def explore(analysis_id: int, body: ExploreRequest, db: Session = Depends(get_db)):
+    def run():
+        _, before = exploration.resolve(db, analysis_id, body.root_ply, body.moves)
+        data = exploration.context(before, body.moves[-1])
+        return {k: data[k] for k in ("san", "lines")}
+    return call(run)
+
+
+@router.post("/{analysis_id}/explore/coach")
+def explore_coach(analysis_id: int, body: ExploreRequest, db: Session = Depends(get_db)):
+    def run():
+        _, before = exploration.resolve(db, analysis_id, body.root_ply, body.moves)
+        return exploration.comment(before, body.moves[-1])
+    return call(run)
+
+
+@router.post("/{analysis_id}/human-steps/{ply}")
+def human_coach_steps(analysis_id: int, ply: int, db: Session = Depends(get_db)):
+    return call(human_steps.ensure, db, analysis_id, ply)

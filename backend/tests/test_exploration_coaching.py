@@ -1,0 +1,106 @@
+from types import SimpleNamespace
+
+import chess
+import pytest
+
+from ml.coaching import exploration, human_steps
+from ml.coaching.service import CoachError
+
+
+def test_move_description_reports_concrete_effects():
+    board = chess.Board()
+    text = exploration.move_description(board, chess.Move.from_uci("e2e4"))
+    assert "pawn" in text and "e2" in text and "e4" in text
+    board = chess.Board("7k/8/8/8/8/8/8/6RK w - - 0 1")
+    text = exploration.move_description(board, chess.Move.from_uci("g1g8"))
+    assert "check" in text
+
+
+def test_exploration_rejects_illegal_move():
+    with pytest.raises(CoachError):
+        exploration.context(chess.STARTING_FEN, "e2e5")
+
+
+def test_human_continuation_is_legal(monkeypatch):
+    def predict(fen, self_elo, opponent_elo, count=3):
+        board = chess.Board(fen)
+        return {"moves": [{"uci": next(iter(board.legal_moves)).uci()}]}
+    monkeypatch.setattr(human_steps.maia, "predict", predict)
+    moves = human_steps.continuation(chess.STARTING_FEN, "e2e4", 1400)
+    assert len(moves) == 4
+    board = chess.Board()
+    for uci in moves:
+        board.push_uci(uci)
+
+
+def test_human_steps_use_high_and_current_rating(monkeypatch):
+    position = SimpleNamespace(steps=[{"title": "Played", "body": "Played", "line_id": None}])
+    move = SimpleNamespace(fen_before=chess.STARTING_FEN, san="e4")
+    db = SimpleNamespace(get=lambda model, key: position if model is human_steps.CoachPosition else move,
+                         commit=lambda: None)
+    monkeypatch.setattr(human_steps, "current_rating", lambda db: 1420)
+    monkeypatch.setattr(human_steps.maia, "status", lambda: {"available": True})
+    calls = []
+    def predict(fen, self_elo, opponent_elo, count=3):
+        calls.append((self_elo, opponent_elo, count))
+        board = chess.Board(fen)
+        return {"moves": [{"uci": m.uci()} for m in list(board.legal_moves)[:count]]}
+    monkeypatch.setattr(human_steps.maia, "predict", predict)
+    monkeypatch.setattr(human_steps, "continuation", lambda fen, first, elo: [first])
+    monkeypatch.setattr(human_steps.study, "add_line", lambda db, aid, root, moves, kind, title:
+                        SimpleNamespace(id=len(calls), root_ply=root, moves=moves, kind=kind,
+                                        title=title, annotations=None))
+    monkeypatch.setattr(human_steps, "narrate", lambda *args: None)
+    result = human_steps.ensure(db, 1, 1)
+    assert calls == [(2600, 2600, 3), (1420, 1420, 1)]
+    assert len(result["steps"]) == 5
+    assert all(s["human_rating"] == 1420 for s in result["steps"][1:])
+
+def test_exploration_comment_and_saved_annotation(client, monkeypatch):
+    from app.database import get_db
+    from app.main import app
+    from app.models import AnalyzedMove, GameAnalysis
+    from app.study_models import StudyLine
+    from ml.coaching import llm
+
+    game = client.post("/api/library/games/import-pgn", json={
+        "pgn": '[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 *', "colour": "white"
+    }).json()
+    session = app.dependency_overrides[get_db]()
+    db = next(session)
+    try:
+        run = GameAnalysis(game_id=game["id"], version=1, status="complete", mode="quick",
+                           settings={"study_built": True, "rating_recorded": True}, total=1, completed=1)
+        db.add(run)
+        db.flush()
+        board = chess.Board()
+        before = board.fen()
+        board.push_uci("e2e4")
+        db.add(AnalyzedMove(analysis_id=run.id, ply=1, fen_before=before, fen_after=board.fen(),
+                            san="e4", uci="e2e4", colour="white", move_number=1, before_score={},
+                            after_score={}, lines=[], after_lines=[], label="Good", cp_loss=0, forced=False))
+        db.commit()
+        run_id = run.id
+    finally:
+        session.close()
+
+    def analyse(request):
+        board = chess.Board(request.fen)
+        move = next(iter(board.legal_moves))
+        return {"lines": [{"san": [board.san(move)], "uci": [move.uci()]}]}
+
+    monkeypatch.setattr(exploration, "analyse", analyse)
+    monkeypatch.setattr(llm, "complete", lambda *a, **kw: ("The pawn controls the centre.", "test-model"))
+    exploration.context.cache_clear()
+    exploration.comment.cache_clear()
+    payload = {"root_ply": 0, "moves": ["e2e4"]}
+    base = "/api/reviews/" + str(run_id)
+    lines = client.post(base + "/explore", json=payload)
+    assert lines.status_code == 200
+    coach = client.post(base + "/explore/coach", json=payload)
+    assert coach.json()["model"] == "test-model"
+    annotation = {"ply": 1, "uci": "e2e4", **coach.json(), "lines": lines.json()["lines"]}
+    saved = client.post(base + "/branches", json={**payload, "annotations": [annotation]})
+    assert saved.status_code == 200
+    assert saved.json()["annotations"][0]["body"] == "The pawn controls the centre."
+    assert client.post(base + "/explore", json={"root_ply": 0, "moves": ["e2e5"]}).status_code == 422
