@@ -8,11 +8,13 @@ import { AuthGate } from "./AuthGate";
 import { GameLibrary } from "./GameLibrary";
 import { ActivityView } from "./ActivityView";
 import { ReviewView } from "./ReviewView";
+import { CoachView } from "./CoachPanel";
 import { recordAnalysis } from "./libraryApi";
 import { MoveTable } from "./MoveTable";
 import { streamAnalysis } from "./engine";
 import { editFen, pgnFrom, unlockAudio, sound, moveSound } from "./study";
 import "./style.css";
+import "./coach.css";
 
 const start:Position={fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",ply:0,san:null,uci:null};
 const empty="8/8/8/8/8/8/8/8 w - - 0 1";
@@ -30,8 +32,9 @@ function lineGroups(fen:string,moves:string[]){
   return groups;
 }
 function App(){
-  const [view,setView]=useState<"analysis"|"games"|"activity"|"review">("analysis");
+  const [view,setView]=useState<"analysis"|"games"|"activity"|"review"|"coach">("analysis");
   const [reviewId,setReviewId]=useState<number|null>(null);
+  const [reviewTarget,setReviewTarget]=useState<{analysisId:number;ply:number}|null>(null);
   const [positions,setPositions]=useState<Position[]>([start]);
   const [original,setOriginal]=useState<Position[]>([start]);
   const [index,setIndex]=useState(0),[info,setInfo]=useState<BoardInfo|null>(null);
@@ -167,8 +170,8 @@ function App(){
   return <div className="shell">
     <header className="topbar"><div className="brand"><span className="brand-icon">♞</span>Gambit</div>
       <span className="divider"/><nav className="main-nav" aria-label="Workspace">
-        {(["analysis","games","activity"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
-          {v==="games"?"Game library":v==="analysis"?"Board analysis":"Activity"}</button>)}
+        {(["analysis","games","activity","coach"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
+          {v==="games"?"Game library":v==="analysis"?"Board analysis":v==="coach"?"Coach":"Activity"}</button>)}
       </nav><span className="local">● Local workspace</span><button className="logout" onClick={()=>window.dispatchEvent(new Event("gambit-logout"))}>Sign out</button>
     </header>
     <main>
@@ -254,9 +257,10 @@ function App(){
         </aside>
       </div>
       </div>
-      <div hidden={view!=="games"}><GameLibrary openGame={id=>{setReviewId(id);setView("review")}}/></div>
+      <div hidden={view!=="games"}><GameLibrary openGame={id=>{setReviewTarget(null);setReviewId(id);setView("review")}}/></div>
       <div hidden={view!=="activity"}><ActivityView active={view==="activity"}/></div>
-      {view==="review"&&reviewId!==null&&<ReviewView gameId={reviewId} back={()=>setView("games")}/>}
+      {view==="coach"&&<CoachView openReview={(id,analysisId,ply)=>{setReviewTarget({analysisId,ply});setReviewId(id);setView("review")}}/>}
+      {view==="review"&&reviewId!==null&&<ReviewView gameId={reviewId} target={reviewTarget} back={()=>setView(reviewTarget?"coach":"games")}/>}
     </main>
     {notice&&<div className="toast" role="status">{notice}</div>}
     {dialog&&<div className="overlay"><section className="dialog" role="dialog" aria-modal="true" aria-label={"Load "+dialog}>

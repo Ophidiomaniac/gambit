@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { post, type BoardInfo, type Game, type Position } from "./api";
 import { Board } from "./Board";
+import { CoachPanel } from "./CoachPanel";
 import { Icon } from "./Icon";
 import { libraryRequest } from "./libraryApi";
 import { evaluation, reviewRequest, type ReviewDetail, type ReviewRun } from "./reviewApi";
 import { moveRows, moveSound, sound, unlockAudio } from "./study";
 
 type Metadata={white:string;black:string;source:string;played_at:string;pgn:string;colour:string|null};
-export function ReviewView({gameId,back}:{gameId:number;back:()=>void}){
+export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;target?:{analysisId:number;ply:number}|null}){
   const [meta,setMeta]=useState<Metadata|null>(null),[positions,setPositions]=useState<Position[]>([]);
   const [runs,setRuns]=useState<ReviewRun[]>([]),[runId,setRunId]=useState<number|null>(null);
   const [run,setRun]=useState<ReviewDetail|null>(null),[index,setIndex]=useState(0);
@@ -24,11 +25,13 @@ export function ReviewView({gameId,back}:{gameId:number;back:()=>void}){
       const versions=await reviewRequest<ReviewRun[]>("games/"+gameId);
       if(!live)return;
       previous.current=game.positions[0].fen;setMeta(m);setFlipped(m.colour==="black");setPositions(game.positions);
-      setRuns(versions);setRunId(versions[0]?.id??null);
+      setRuns(versions);
+      const chosen=target&&versions.some(v=>v.id===target.analysisId)?target.analysisId:versions[0]?.id??null;
+      setRunId(chosen);if(target&&chosen===target.analysisId)setIndex(Math.min(target.ply,game.positions.length-1));
     }
     void load().catch(e=>{if(live)setError(e.message)});
     return ()=>{live=false};
-  },[gameId]);
+  },[gameId,target]);
   useEffect(()=>{
     if(runId===null)return;
     let live=true,timer:ReturnType<typeof setTimeout>;
@@ -82,7 +85,7 @@ export function ReviewView({gameId,back}:{gameId:number;back:()=>void}){
     <div className="heading"><div><div className="eyebrow">LIBRARY / GAME REVIEW</div>
       <h1>{meta?meta.white+" vs "+meta.black:"Game review"}</h1>
       <p>{meta?meta.source+" · "+meta.played_at.slice(0,10):"Loading game…"}</p></div>
-      <button onClick={back}>Back to library</button></div>
+      <button onClick={back}>Back to {target?"coach":"library"}</button></div>
     {error&&<div className="error" role="alert">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
     <div className="workspace">
       <section className="board-area">
@@ -136,6 +139,7 @@ export function ReviewView({gameId,back}:{gameId:number;back:()=>void}){
           {selected.lines[0]&&<><p>Best continuation from the previous position</p>
             <code>{selected.lines[0].san.slice(0,8).join(" ")}</code></>}
         </section>}
+        {selected&&run&&<CoachPanel key={run.id+":"+selected.ply} analysisId={run.id} ply={selected.ply}/>}
         {!!Object.keys(counts).length&&<section className="card"><h2>Move classifications</h2>
           <div className="classification-list">{Object.entries(counts).map(([label,n])=>
             <button key={label} onClick={()=>jumpLabel(label)}>{label} · {n}</button>)}</div></section>}

@@ -1,0 +1,20 @@
+export type CoachMessage={id:number;role:"user"|"assistant";content:string;model:string|null;created_at:string};
+export type Evidence={move:string;label:string;tags:string[];clues:Record<string,unknown>;
+  lines:{san:string[];uci:string[]}[];reply:{san:string[];uci:string[]}|null};
+export type CoachSession={evidence:Evidence;messages:CoachMessage[];saved:boolean};
+export type Lesson={id:number;analysis_id:number;game_id:number;ply:number;tags:string[];content:string;due_at:string;repetitions:number};
+
+export async function coachRequest<T>(path:string,body?:unknown):Promise<T>{
+  const response=await fetch("/api/coach/"+path,body===undefined?undefined:{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)
+  });
+  if(response.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
+  const data=await response.json();
+  if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Coach request failed");
+  return data as T;
+}
+export function tagName(tag:string){
+  return ({move_accuracy:"Move accuracy",major_evaluation_drop:"Large evaluation drop",
+    undefended_piece:"Undefended piece",missed_fork_candidate:"Possible missed fork",
+    opening:"Opening",middlegame:"Middlegame",endgame:"Endgame",forced:"Forced move"} as Record<string,string>)[tag]??tag;
+}
