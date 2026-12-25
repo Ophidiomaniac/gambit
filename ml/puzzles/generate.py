@@ -56,8 +56,8 @@ def candidates(seed):
                 yield board.copy(stack=True)
 
 
-def make_puzzle(board, sf, rng, advanced=False):
-    infos = sf.analyse(board, chess.engine.Limit(depth=14 if advanced else 13), multipv=3)
+def make_puzzle(board, sf, rng, advanced=False, long=False):
+    infos = sf.analyse(board, chess.engine.Limit(depth=18 if long else 14 if advanced else 13), multipv=3)
     if len(infos) < 2 or not infos[0].get("pv"): return None
     side = board.turn
     scores = [i["score"].pov(side).score(mate_score=10000) for i in infos]
@@ -70,7 +70,7 @@ def make_puzzle(board, sf, rng, advanced=False):
     if not advanced and not tactical.intersection(tags) and scores[0] < 9900: return None
     if advanced and board.is_capture(first) and board.gives_check(first) and scores[0] < 9900: return None
     # Most exercises have one to three decisions. Longer lines are reserved for forcing positions.
-    decisions = rng.randint(2, 4) if advanced else rng.choices([1, 2, 3, 4, 5], weights=[30, 35, 22, 9, 4], k=1)[0]
+    decisions = rng.randint(6, 7) if long else rng.randint(2, 4) if advanced else rng.choices([1, 2, 3, 4, 5], weights=[30, 35, 22, 9, 4], k=1)[0]
     pv = infos[0]["pv"]
     solution, cursor = [], board.copy(stack=False)
     for move in pv[:2*decisions-1]:
@@ -78,7 +78,7 @@ def make_puzzle(board, sf, rng, advanced=False):
         solution.append(move.uci())
         cursor.push(move)
         if cursor.is_game_over(): break
-    if not solution or advanced and len(solution) < 3: return None
+    if not solution or advanced and len(solution) < 3 or long and len(solution) < 11: return None
     if advanced:
         cursor = board.copy(stack=False)
         for i, uci in enumerate(solution):
@@ -97,13 +97,15 @@ def make_puzzle(board, sf, rng, advanced=False):
         shallow = sf.analyse(board, chess.engine.Limit(depth=8)).get("pv", [])
         subtle = bool(shallow and shallow[0] != first)
         rating = min(2600, 1600 + 200*(complexity-2) + 250*subtle + rng.randrange(0, 260))
+    if long:
+        rating = min(2600, 2200 + 100*(complexity-6) + rng.randrange(0, 150))
     fen = board.fen()
     fingerprint = hashlib.sha256(" ".join(fen.split()[:4]).encode()).hexdigest()
     return Puzzle(fingerprint=fingerprint, fen=fen, last_uci=board.peek().uci() if board.move_stack else None,
                   solution=solution, themes=puzzle_themes(fen, solution, tags), rating=rating)
 
 
-def generate(count=160, seed=42, max_candidates=5000, advanced=False):
+def generate(count=160, seed=42, max_candidates=5000, advanced=False, long=False):
     rng = random.Random(seed)
     added = 0
     with Session(engine()) as db, chess.engine.SimpleEngine.popen_uci(
@@ -113,7 +115,7 @@ def generate(count=160, seed=42, max_candidates=5000, advanced=False):
             if n >= max_candidates or added >= count: break
             fingerprint = hashlib.sha256(" ".join(board.fen().split()[:4]).encode()).hexdigest()
             if db.scalar(select(Puzzle.id).where(Puzzle.fingerprint == fingerprint)): continue
-            puzzle = make_puzzle(board, sf, rng, advanced)
+            puzzle = make_puzzle(board, sf, rng, advanced or long, long)
             if puzzle:
                 db.add(puzzle)
                 db.commit()
@@ -127,6 +129,7 @@ if __name__ == "__main__":
     parser.add_argument("--count", type=int, default=160)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--advanced", action="store_true")
+    parser.add_argument("--long", action="store_true", help="Generate six- or seven-move advanced sequences")
     parser.add_argument("--max-candidates", type=int, default=5000)
     args = parser.parse_args()
-    generate(args.count, args.seed, args.max_candidates, args.advanced)
+    generate(args.count, args.seed, args.max_candidates, args.advanced, args.long)
