@@ -39,3 +39,8 @@ button.compact{padding:5px 9px;font-size:12px}
 .recent-game-card .row{gap:8px;flex-wrap:wrap}
 .recent-game-card button{font-size:12px;padding:5px 8px}
 .practice-coach{border-top:1px solid #344248;margin-top:10px}
+
+.eval-legend{display:flex;gap:14px;flex-wrap:wrap;color:#b6c4c6;font-size:12px;margin:8px 0}
+.eval-legend span{display:flex;align-items:center;gap:5px}
+.eval-legend i{width:11px;height:11px;border:1px solid #829095;border-radius:2px}
+.white-key{background:#e3e8e5}.black-key{background:#10171b}

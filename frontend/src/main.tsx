@@ -35,7 +35,7 @@ function lineGroups(fen:string,moves:string[]){
 }
 function App(){
   const [view,setView]=useState<"analysis"|"games"|"activity"|"review"|"coach"|"practice">("analysis");
-  const [practiceTag,setPracticeTag]=useState("all");
+  const [practiceTag,setPracticeTag]=useState("all"),[practiceOpened,setPracticeOpened]=useState(false);
   const [reviewId,setReviewId]=useState<number|null>(null);
   const [reviewTarget,setReviewTarget]=useState<{analysisId:number;ply:number}|null>(null);
   const [positions,setPositions]=useState<Position[]>([start]);
@@ -175,6 +175,7 @@ function App(){
       <span className="divider"/><nav className="main-nav" aria-label="Workspace">
         {(["analysis","games","activity","coach"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
           {v==="games"?"Game library":v==="analysis"?"Board analysis":v==="coach"?"Coach":"Activity"}</button>)}
+        {practiceOpened&&<button className={view==="practice"?"current":""} onClick={()=>setView("practice")}>Game practice</button>}
       </nav><span className="local">● Local workspace</span><button className="logout" onClick={()=>window.dispatchEvent(new Event("gambit-logout"))}>Sign out</button>
     </header>
     <main>
@@ -262,7 +263,7 @@ function App(){
       </div>
       <div hidden={view!=="games"}><GameLibrary active={view==="games"} openGame={id=>{setReviewTarget(null);setReviewId(id);setView("review")}}/></div>
       <div hidden={view!=="activity"}><ActivityView active={view==="activity"}/></div>
-      {view==="coach"&&<CoachView openPractice={tag=>{setPracticeTag(tag);setView("practice")}} openReview={(id,analysisId,ply)=>{setReviewTarget({analysisId,ply});setReviewId(id);setView("review")}}/>}
+      {view==="coach"&&<CoachView openPractice={tag=>{setPracticeTag(tag);setPracticeOpened(true);setView("practice")}} openReview={(id,analysisId,ply)=>{setReviewTarget({analysisId,ply});setReviewId(id);setView("review")}}/>}
       {view==="practice"&&<div className="practice-view"><div className="heading"><div><div className="eyebrow">COACH / PRACTICE</div><h1>Game practice</h1><p>Find the strongest move in positions from your games.</p></div></div><CoachPractice key={practiceTag} tag={practiceTag==="all"?undefined:practiceTag} close={()=>setView("coach")}/></div>}
       {view==="review"&&reviewId!==null&&<ReviewView gameId={reviewId} target={reviewTarget} back={()=>setView(reviewTarget?"coach":"games")}/>}
     </main>

@@ -19,7 +19,7 @@ def messages(evidence, history, question):
         "a large drop. Scores are from White's perspective. Engine lines start before the played move; reply "
         "starts after it. Board features are observations, not proof of strategic value. Geometric "
         "mobility ignores pins and check. Legal captures may be bad trades. A fork or undefended "
-        "piece clue is a candidate, not a proven tactic. Use learner_context only when the "
+        "piece clue is a candidate, not a proven tactic. Maia human_context suggestions at illustrative ratings are plausible human choices, not objective evaluations or forced lines. Use learner_context only when the "
         "selected move belongs to the owner. Phase error counts are descriptive and may have "
         "small samples. Avoid diagnosing a weakness from one move. Milestones show changes along the "
         "engine line, not forced outcomes. Distinguish a verified fact from an "

@@ -13,7 +13,7 @@ export function LineChart({points,xLabel,yLabel,formatX,formatY,onPick,split=fal
   let ymin=Math.min(...points.map(p=>p.y)),ymax=Math.max(...points.map(p=>p.y));
   if(split){const cap=Math.max(100,Math.abs(ymin),Math.abs(ymax));ymin=-cap;ymax=cap}
   else {const pad=Math.max(25,(ymax-ymin)*.1);ymin-=pad;ymax+=pad}
-  const x=(v:number)=>left+(v-xmin)/Math.max(1,xmax-xmin)*(right-left);
+  const x=(v:number)=>xmin===xmax?(left+right)/2:left+(v-xmin)/(xmax-xmin)*(right-left);
   const y=(v:number)=>bottom-(v-ymin)/(ymax-ymin)*(bottom-top);
   const coords=points.map(p=>x(p.x)+","+y(p.y)).join(" ");
   const area=split?left+","+y(0)+" "+coords+" "+x(xmax)+","+y(0):"";
@@ -38,7 +38,7 @@ export function LineChart({points,xLabel,yLabel,formatX,formatY,onPick,split=fal
         <text x={left-8} y={y(v)+4} textAnchor="end">{formatY(v)}</text></g>})}
       {Array.from({length:xmin===xmax?1:5},(_,i)=>{const v=xmin+(xmax-xmin)*i/4;return <g key={i}>
         <line x1={x(v)} x2={x(v)} y1={bottom} y2={bottom+5} stroke="#718087"/>
-        <text x={x(v)} y={bottom+18} textAnchor={i===0?"start":i===4?"end":"middle"}>{formatX(v)}</text></g>})}
+        <text x={x(v)} y={bottom+18} textAnchor={xmin===xmax?"middle":i===0?"start":i===4?"end":"middle"}>{formatX(v)}</text></g>})}
       <path d={`M ${left} ${top} V ${bottom} H ${right}`} fill="none" stroke="#718087"/>
       <polyline points={coords} fill="none" stroke="#77d8b2" strokeWidth="2.5" strokeLinejoin="round"/>
       {active!=null&&points[active]&&<line x1={x(points[active].x)} x2={x(points[active].x)} y1={top} y2={bottom} stroke="#f3ca69" strokeDasharray="4 3"/>}

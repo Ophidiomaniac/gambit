@@ -10,9 +10,9 @@
 .board-badge{position:absolute;top:0;right:0;z-index:5;border-radius:50%;width:36%;height:36%;
  display:grid;place-items:center;font-size:clamp(8px,1.35vw,20px);font-weight:900;line-height:1;pointer-events:none;
  box-shadow:0 1px 3px #0006}
-.classification-grid{display:grid;grid-template-columns:minmax(100px,1fr) 65px 65px;gap:6px;align-items:center;margin-top:12px}
+.classification-grid{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px;gap:5px 8px;align-items:center;margin-top:12px}
 .classification-grid>span{justify-self:start;padding:5px 8px;border-radius:5px;font-size:13px}
-.classification-grid>strong{text-align:center;font-size:12px;color:#adbdc2}
+.classification-grid>strong{text-align:center;font-size:12px;color:#adbdc2}.classification-grid>strong:first-child{text-align:left}
 .classification-grid button{padding:5px}.classification-grid button:disabled{opacity:.55}
 .step-progress{height:7px;background:#344149;border-radius:8px;overflow:hidden;margin:12px 0}
 .step-progress>div{height:100%;background:#66d6ae;transition:width .2s}

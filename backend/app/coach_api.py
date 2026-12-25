@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from ml.coaching import practice, progress, service, training
+from ml.human import maia, masters
 
 router = APIRouter(prefix="/api/coach", tags=["coach"])
 
@@ -39,3 +40,24 @@ def training_answer(analysis_id: int, ply: int, body: TrainingAnswer, db: Sessio
 @router.get("/progress")
 def progress_report(db: Session = Depends(get_db)):
     return progress.report(db)
+
+
+class HumanPosition(BaseModel):
+    fen: str = Field(max_length=100)
+    self_elo: int = Field(default=1500, ge=600, le=2600)
+    opponent_elo: int = Field(default=1500, ge=600, le=2600)
+
+
+@router.get("/maia/status")
+def maia_status():
+    return maia.status()
+
+
+@router.post("/maia/position")
+def human_position(body: HumanPosition):
+    return call(maia.predict, body.fen, body.self_elo, body.opponent_elo)
+
+
+@router.post("/masters")
+def master_examples(body: HumanPosition):
+    return call(masters.lookup, body.fen)

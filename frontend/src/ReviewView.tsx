@@ -8,6 +8,7 @@ import { labels, quality, symbols } from "./classifications";
 import { moveRows, moveSound, sound, unlockAudio } from "./study";
 import { Walkthrough } from "./walkthrough";
 import { LineChart } from "./LineChart";
+import { HumanContext } from "./HumanContext";
 
 type Metadata={white:string;black:string;source:string;played_at:string;pgn:string;colour:string|null};
 type Branch={root:number;positions:Position[];index:number;id?:number;title:string};
@@ -184,7 +185,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <span className="muted">{branch?"Line "+branch.index+" / "+(branch.positions.length-1):"Ply "+index+" / "+Math.max(0,positions.length-1)}</span></div>
         {branch&&<div className="actions branch-actions"><button onClick={returnGame}>Return to game</button>
           <button className="primary" disabled={busy||!!branch.id||branch.positions.length<2} onClick={()=>void saveLine()}>{branch.id?"Line saved":"Save line"}</button></div>}
-        {moves.length>0&&<section className="card graph-card"><h2>Evaluation graph</h2><EvalGraph moves={moves} index={index} go={mainGo}/></section>}
+        {moves.length>0&&<section className="card graph-card"><h2>Evaluation graph</h2><div className="eval-legend"><span><i className="white-key"/> White advantage</span><span><i className="black-key"/> Black advantage</span></div><EvalGraph moves={moves} index={index} go={mainGo}/></section>}
       </section>
       <aside className="panels">
         <section className="card"><div className="row"><h2>Move history</h2>
@@ -215,7 +216,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <span className={quality(selectedMove.label)}>{symbols[selectedMove.label]} {selectedMove.label}</span></div>
           <p className="hint">{selectedMove.label==="Excellent"||selectedMove.label==="Best"||selectedMove.label==="Brilliant"||selectedMove.label==="Great"?"A strong move.":"No coaching lesson for this move."}</p>
           {selectedMove.lines[0]&&<p className="hint">Engine line: {selectedMove.lines[0].san.slice(0,6).join(" ")}</p>}</section>}
-        {selectedMove?.lines?.length>0&&<section className="card"><h2>Engine continuations</h2><p className="hint">From the position before the selected move. Select a move to explore through it.</p>{selectedMove.lines.map((line,i)=><div className="review-line" key={i}><strong>Line {i+1}</strong><div>{line.san.slice(0,8).map((san,j)=><button key={j} onClick={()=>void openLine({id:0,root_ply:selectedMove.ply-1,kind:"engine",title:"Engine line "+(i+1),moves:line.uci},undefined,j+1)}>{san}</button>)}</div></div>)}</section>}
+        {selectedMove&&selectedMove.lines.length>0&&<section className="card"><h2>Engine continuations</h2><p className="hint">From the position before the selected move. Select a move to explore through it.</p>{selectedMove.lines.map((line,i)=><div className="review-line" key={i}><strong>Line {i+1}</strong><div>{line.san.slice(0,8).map((san,j)=><button key={j} onClick={()=>void openLine({id:0,root_ply:selectedMove.ply-1,kind:"engine",title:"Engine line "+(i+1),moves:line.uci},undefined,j+1)}>{san}</button>)}</div></div>)}</section>}
+        {run?.status==="complete"&&(selectedMove?.fen_before??fen)&&<HumanContext key={selectedMove?.fen_before??fen} fen={selectedMove?.fen_before??fen!} explore={uci=>void openLine({id:0,root_ply:selectedMove?selectedMove.ply-1:index,kind:"human",title:"Human context",moves:[uci]})}/>}
         {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>
           </div>
           <div className="classification-grid"><strong>Class</strong><strong>White</strong><strong>Black</strong>
@@ -247,7 +249,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
 
 function EvalGraph({moves,index,go}:{moves:ReviewDetail["moves"];index:number;go:(n:number)=>void}){
   const values=[moves[0].before_score,...moves.map(m=>m.after_score)];
-  return <LineChart points={values.map((v,i)=>({x:i,y:v.numeric,label:(i===0?"Start":"Ply "+i)+" · "+(v.numeric>0?"White":v.numeric<0?"Black":"Equal")+" "+evaluation(v.cp,v.mate)}))}
+  return <LineChart points={values.map((v,i)=>({x:i,y:Math.max(-1000,Math.min(1000,v.numeric)),label:(i===0?"Start":"Ply "+i)+" · "+(v.numeric>0?"White":v.numeric<0?"Black":"Equal")+" "+evaluation(v.cp,v.mate)}))}
     xLabel="Ply" yLabel="Evaluation" formatX={n=>Math.round(n).toString()} formatY={n=>(n>0?"+":"")+(n/100).toFixed(1)}
     split selected={index} onPick={go}/>;
 }

@@ -141,6 +141,13 @@ def refine(analysis_id, finished_at, bind):
                 move = db.get(AnalyzedMove, (analysis_id, ply))
                 following = db.get(AnalyzedMove, (analysis_id, ply + 1))
                 facts = evidence.position_evidence(move, following, rich=True)
+                fen = move.fen_before
+            from ml.human import maia
+            if maia.status()["available"]:
+                try:
+                    facts["human_context"] = maia.predict(fen, 1500, 1500)
+                except CoachError:
+                    log.warning("Maia context unavailable for analysis %s ply %s", analysis_id, ply)
             prompt = prompts.messages(facts, [], "Return a JSON object with exactly two string fields: "
                 "wrong (why the played move is worse and how the opponent can respond) and "
                 "better (why the top engine move helps). No markdown. Refer only to supplied legal lines.")
