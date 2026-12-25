@@ -3,9 +3,9 @@ import { symbols } from "./classifications";
 
 export function MoveSymbol({label}:{label:string}){
   if(label!=="Good")return <>{symbols[label]??"?"}</>;
-  return <svg className="move-thumb" width="1em" height="1em" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M8 10v10H4V10z M8 10l5-7c2 0 2.7 1.5 2.2 3.5l-.8 3.5H19c1.4 0 2.3 1.1 2 2.5l-1.3 5.8c-.2 1-1.1 1.7-2.1 1.7H8"/>
+  return <svg className="move-thumb" width="1em" height="1em" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">
+    <rect x="2" y="10" width="4.8" height="11" rx="1.3"/>
+    <path d="M8.2 10.3c2.4-2.2 3.7-4.2 4.1-6.4.2-1.2.8-1.9 1.7-1.9 1.6 0 2.6 1.4 2.4 3.2l-.7 4.1h3.9a2.4 2.4 0 0 1 2.3 2.9l-1.4 6.7a2.6 2.6 0 0 1-2.5 2.1h-6.6c-1.2 0-2.2-.3-3.2-.9z"/>
   </svg>;
 }
 

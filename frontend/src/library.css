@@ -20,8 +20,7 @@
 @media (max-width: 600px) {
   .library-view .library-table-wrap { display: none; }
   .library-list-start { scroll-margin-top: calc(100px + env(safe-area-inset-top)); }
-  .library-pagination button,
-  .mobile-game-card .library-game-action {
+  .library-pagination button {
     min-height: 44px;
     padding: 7px 11px;
   }
@@ -96,8 +95,10 @@
   }
 
   .mobile-game-card .library-game-action {
-    min-width: 6.5rem;
-    font-size: 13px;
+    min-width: 5.75rem;
+    min-height: 40px;
+    padding: 6px 10px;
+    font-size: 12px;
     white-space: nowrap;
     color: #b5ead6;
     border-color: #47675d;
