@@ -1,6 +1,6 @@
 export type Account={id:number;username:string;last_import_at:string|null};
-export type LibraryGame={id:number;account_id:number;username:string;played_at:string;white:string;black:string;
-  white_rating:number|null;black_rating:number|null;colour:string;outcome:string;opening:string|null;rated:boolean;time_control:string;url:string};
+export type LibraryGame={id:number;account_id:number|null;username:string|null;source:string;played_at:string;white:string;black:string;
+  white_rating:number|null;black_rating:number|null;colour:string;outcome:string;opening:string|null;rated:boolean;time_control:string;url:string|null};
 export type Job={id:number;status:string;total:number;completed:number;imported:number;skipped:number;error:string|null};
 
 export async function libraryRequest<T>(path:string,body?:unknown):Promise<T>{

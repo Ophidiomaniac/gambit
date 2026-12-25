@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { libraryRequest, type Account, type Job, type LibraryGame } from "./libraryApi";
 
-export function GameLibrary({openGame}:{openGame:(pgn:string)=>void}){
+export function GameLibrary({openGame}:{openGame:(id:number)=>void}){
   const [accounts,setAccounts]=useState<Account[]>([]),[username,setUsername]=useState("");
   const [job,setJob]=useState<Job|null>(null),[working,setWorking]=useState(false),[error,setError]=useState("");
   const [games,setGames]=useState<LibraryGame[]>([]),[total,setTotal]=useState(0),[offset,setOffset]=useState(0);
@@ -9,12 +9,13 @@ export function GameLibrary({openGame}:{openGame:(pgn:string)=>void}){
   const [search,setSearch]=useState(""),[after,setAfter]=useState(""),[before,setBefore]=useState("");
   const [min,setMin]=useState(""),[max,setMax]=useState(""),[revision,setRevision]=useState(0);
   const [loading,setLoading]=useState(false);
+  const [source,setSource]=useState(""),[pgn,setPgn]=useState(""),[pgnColour,setPgnColour]=useState("white");
   useEffect(()=>{
     libraryRequest<Account[]>("accounts").then(setAccounts).catch(e=>setError(e.message));
   },[revision]);
   useEffect(()=>{
     const q=new URLSearchParams({offset:String(offset),limit:"30"});
-    for(const [k,v] of Object.entries({account_id:account,colour,outcome,search,after,before,min_rating:min,max_rating:max}))if(v)q.set(k,v);
+    for(const [k,v] of Object.entries({account_id:account,colour,outcome,search,after,before,min_rating:min,max_rating:max,source}))if(v)q.set(k,v);
     let live=true;const timer=setTimeout(()=>{
       setLoading(true);
       libraryRequest<{games:LibraryGame[];total:number}>("games?"+q).then(r=>{
@@ -22,7 +23,7 @@ export function GameLibrary({openGame}:{openGame:(pgn:string)=>void}){
       }).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)});
     },220);
     return ()=>{live=false;clearTimeout(timer)};
-  },[account,colour,outcome,search,after,before,min,max,offset,revision]);
+  },[account,colour,outcome,search,after,before,min,max,source,offset,revision]);
   useEffect(()=>{
     if(!job||!["pending","running"].includes(job.status))return;
     const timer=setTimeout(()=>{
@@ -42,10 +43,12 @@ export function GameLibrary({openGame}:{openGame:(pgn:string)=>void}){
       setJob(next);setUsername("");setOffset(0);
     }catch(e){setError((e as Error).message);setWorking(false)}
   }
-  async function open(id:number){
+  async function importPgn(){
     setError("");
-    try{const g=await libraryRequest<{pgn:string}>("games/"+id);openGame(g.pgn)}
-    catch(e){setError((e as Error).message)}
+    try{
+      await libraryRequest("games/import-pgn",{pgn,colour:pgnColour});
+      setPgn("");setRevision(r=>r+1);setOffset(0);
+    }catch(e){setError((e as Error).message)}
   }
   function filter(set:(v:string)=>void,value:string){set(value);setOffset(0)}
   return <div className="library-view">
@@ -62,9 +65,17 @@ export function GameLibrary({openGame}:{openGame:(pgn:string)=>void}){
       {job&&<div className="job-status" role="status"><b>{job.status}</b> · {job.completed}/{job.total} archives · {job.imported} imported · {job.skipped} skipped
         {job.error&&<p className="error">{job.error}</p>}</div>}
     </section>
+    <section className="card import-card"><h2>Import a PGN</h2>
+      <div className="pgn-import"><textarea value={pgn} onChange={e=>setPgn(e.target.value)} placeholder="Paste one game PGN" rows={4}/>
+        <label>Your colour <select value={pgnColour} onChange={e=>setPgnColour(e.target.value)}>
+          <option value="white">White</option><option value="black">Black</option></select></label>
+        <button className="primary" disabled={!pgn.trim()} onClick={()=>void importPgn()}>Save game</button></div>
+    </section>
     <section className="card library-card"><div className="row"><h2>Saved games</h2><span className="pill">{total} games</span></div>
       <div className="filters">
         <label>Search<input placeholder="Player or opening" value={search} onChange={e=>filter(setSearch,e.target.value)}/></label>
+        <label>Source<select value={source} onChange={e=>filter(setSource,e.target.value)}><option value="">All</option>
+          <option value="chesscom">Chess.com</option><option value="pgn">PGN</option><option value="bot">Gambit bots</option></select></label>
         <label>Account<select value={account} onChange={e=>filter(setAccount,e.target.value)}><option value="">All</option>
           {accounts.map(a=><option key={a.id} value={a.id}>{a.username}</option>)}</select></label>
         <label>Colour<select value={colour} onChange={e=>filter(setColour,e.target.value)}><option value="">Both</option><option value="white">White</option><option value="black">Black</option></select></label>
@@ -76,10 +87,10 @@ export function GameLibrary({openGame}:{openGame:(pgn:string)=>void}){
       </div>
       <div className="library-table-wrap"><table className="library-table"><thead><tr>
         <th>Date</th><th>Players</th><th>Result</th><th>Opening</th><th></th></tr></thead><tbody>
-        {games.map(g=><tr key={g.id+":"+g.account_id}>
+        {games.map(g=><tr key={g.id+":"+(g.account_id??"local")}>
           <td>{g.played_at.slice(0,10)}</td><td>{g.white} {g.white_rating??""}<br/><span className="muted">{g.black} {g.black_rating??""}</span></td>
           <td><span className={"result "+g.outcome}>{g.outcome}</span><br/><small className="muted">{g.colour}</small></td>
-          <td>{g.opening??"—"}</td><td><button onClick={()=>void open(g.id)}>Analyse</button></td>
+          <td>{g.opening??"—"}<br/><small className="muted">{g.source}</small></td><td><button onClick={()=>openGame(g.id)}>Review</button></td>
         </tr>)}
       </tbody></table></div>
       {!games.length&&<p className="empty">{loading?"Loading games…":"No games found. Import a Chess.com account to get started."}</p>}

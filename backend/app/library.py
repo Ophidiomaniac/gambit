@@ -283,7 +283,10 @@ def game_detail(game_id: int, db: Session = Depends(get_db)):
     game = db.get(Game, game_id)
     if not game:
         raise HTTPException(404, "Game not found")
-    return {"id": game.id, "pgn": game.pgn, "url": game.url}
+    link = db.scalar(select(AccountGame).where(AccountGame.game_id == game.id).order_by(AccountGame.account_id))
+    return {"id": game.id, "pgn": game.pgn, "url": game.url, "source": game.source,
+            "colour": link.colour if link else game.owner_colour,
+            "white": game.white, "black": game.black, "played_at": game.played_at}
 
 class ActivityRequest(BaseModel):
     session_id: str = Field(pattern=r"^[a-f0-9-]{36}$")
