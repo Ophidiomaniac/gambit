@@ -84,3 +84,27 @@ main{max-width:none;width:100%;padding:25px clamp(12px,2vw,32px) 42px}
 .editor{margin:0 0 12px}
 .palette button{display:grid;place-items:center;min-width:35px;min-height:35px;padding:2px 5px}
 .palette-piece{display:block;width:30px;height:30px;background:#8ba397;border-radius:4px}
+
+/* Board controls follow the board width. */
+main{padding-inline:10vw}
+.topbar{padding-inline:10vw}
+.board-area{display:flex;flex-direction:column;align-items:center;min-width:0}
+.board-area>*{width:100%;max-width:920px}
+.board-area>.row:first-child{margin-bottom:0;padding-left:34px}
+.board-with-eval{margin:25px 0 0;max-width:920px}
+.board-area .icon-control,.board-area .switch{font-size:12px;line-height:1;gap:5px}
+.icon-control{display:inline-flex;align-items:center;justify-content:center;padding:5px 7px;min-height:26px}
+.icon-control svg{width:14px;height:14px}
+.board-area .pill{font-size:11px;padding:5px 8px}
+.board-area .switch input{width:28px;height:16px}
+.board-area .switch input::after{width:10px;height:10px}
+.board-area .switch input:checked::after{transform:translateX(12px)}
+.board-area .actions{gap:7px}
+.art-credit{font-size:11px;color:#879b9b;margin:6px 0 0}
+.art-credit a{color:inherit}
+.piece-art{object-fit:contain;user-select:none}
+@media(max-width:850px){
+  main,.topbar{padding-inline:10vw}
+  .board-area>.row:first-child{padding-left:30px}
+  .topbar{padding-inline:10vw}
+}

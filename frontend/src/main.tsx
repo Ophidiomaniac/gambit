@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { post, type Position, type BoardInfo, type Game, type Analysis } from "./api";
 import { Board, squares } from "./Board";
 import { Piece } from "./Piece";
+import { Icon } from "./Icon";
 import { MoveTable } from "./MoveTable";
 import { streamAnalysis } from "./engine";
 import { editFen, pgnFrom, unlockAudio, sound, moveSound } from "./study";
@@ -161,17 +162,8 @@ function App(){
         <section className="board-area">
           <div className="row"><span className="pill">{draft!==null?"Position editor":(info?.turn==="black"?"Black":"White")+" to move"}</span>
             <div className="actions"><label className="switch"><input type="checkbox" checked={arrows} onChange={e=>setArrows(e.target.checked)}/> <span>Show lines</span></label>
-              <button onClick={()=>setFlipped(!flipped)}>Flip</button>
-              <button onClick={()=>{setMuted(!muted);unlockAudio()}}>{muted?"Sound off":"Sound on"}</button></div></div>
-          {draft!==null&&<div className="editor">
-            <p>Move any piece, or select a piece to place on the board.</p>
-            <div className="actions editor-actions"><button onClick={()=>setDraft(empty)}>Clear board</button><button onClick={()=>setDraft(start.fen)}>Use starting position</button></div>
-            <div className="palette">{["move","erase",..."KQRBNPkqrbnp"].map(p=><button key={p} className={tool===p?"active":""} onClick={()=>{setTool(p);setSelected(null)}}>
-              {p==="move"?"Move":p==="erase"?"Erase":<span className="palette-piece"><Piece piece={p}/></span>}</button>)}</div>
-            <div className="actions"><label>Turn <select value={draft.split(" ")[1]} onChange={e=>setDraft(editFen(draft,{},e.target.value))}>
-              <option value="w">White</option><option value="b">Black</option></select></label>
-              <button onClick={()=>{setDraft(null);setError("")}}>Cancel</button><button className="primary" onClick={()=>void applyDraft()}>Apply position</button></div>
-          </div>}
+              <button className="icon-control" onClick={()=>setFlipped(!flipped)} title="Flip board"><Icon name="flip"/> <span>Flip</span></button>
+              <button className="icon-control" aria-label={muted?"Enable sound":"Mute sound"} title={muted?"Sound off":"Sound on"} onClick={()=>{setMuted(!muted);unlockAudio()}}><Icon name={muted?"muted":"sound"}/></button></div></div>
           <div className="board-with-eval">
             <div className="eval-column">
               <div className="eval-score">{best?score(best.cp,best.mate):"—"}</div>
@@ -196,7 +188,17 @@ function App(){
               if(e.target.checked)setDraft(fen);else setDraft(null);
             }}/> Free position editor</label>
           </div>
+          {draft!==null&&<div className="editor">
+            <p>Move any piece, or select a piece to place on the board.</p>
+            <div className="actions editor-actions"><button onClick={()=>setDraft(empty)}>Clear board</button><button onClick={()=>setDraft(start.fen)}>Use starting position</button></div>
+            <div className="palette">{["move","erase",..."KQRBNPkqrbnp"].map(p=><button key={p} className={tool===p?"active":""} onClick={()=>{setTool(p);setSelected(null)}}>
+              {p==="move"?"Move":p==="erase"?"Erase":<span className="palette-piece"><Piece piece={p}/></span>}</button>)}</div>
+            <div className="actions"><label>Turn <select value={draft.split(" ")[1]} onChange={e=>setDraft(editFen(draft,{},e.target.value))}>
+              <option value="w">White</option><option value="b">Black</option></select></label>
+              <button onClick={()=>{setDraft(null);setError("")}}>Cancel</button><button className="primary" onClick={()=>void applyDraft()}>Apply position</button></div>
+          </div>}
           <p className="hint">Drag or select a piece to move. Use ← and → to navigate history.</p>
+          <p className="art-credit">Chess artwork by Nendra Wahyu on <a href="https://www.vecteezy.com/" target="_blank" rel="noreferrer">Vecteezy</a></p>
         </section>
         <aside className="panels">
           <section className="card engine-card">
