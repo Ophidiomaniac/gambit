@@ -280,12 +280,14 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
               {humanError&&<p className="hint">{humanError.includes("Maia")?"Predictions are unavailable right now.":humanError}</p>}
             </section>
             : selectedMove&&<section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">No corrective lesson for this move.</p></section>}
+        {selectedMove&&selectedMove.traits?.length>0&&<section className="card"><h2>Move themes</h2>
+          <p className="hint">Board features of {selectedMove.san}.</p><div className="theme-pills">{selectedMove.traits.map(t=><span className="pill" key={t}>{t}</span>)}</div></section>}
         {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>
           </div>
           <p className="hint">Counts show how each player’s moves were classified.</p>
           <table className="classification-table"><thead><tr><th>Class</th>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><th key={c}>{c==="white"?"White":"Black"} {meta?.colour===c&&"(You)"}</th>)}
-          </tr></thead><tbody>{[{name:"Standout",labels:["Brilliant","Great"]},{name:"Progress",labels:["Best","Excellent","Good","Book"]},{name:"Practical",labels:["Tricky"]},{name:"Issues",labels:["Inaccuracy","Mistake","Miss","Blunder"]}].flatMap(group=>group.labels.map((label,i)=><tr key={label}><td><span className={quality(label)}>{symbols[label]} {label}</span></td>
+          </tr></thead><tbody>{[{name:"Standout",labels:["Brilliant","Great","Tricky"]},{name:"Progress",labels:["Best","Excellent","Good","Book"]},{name:"Issues",labels:["Inaccuracy","Mistake","Miss","Blunder"]}].flatMap(group=>group.labels.map((label,i)=><tr key={label}><td><span className={quality(label)}>{symbols[label]} {label}</span></td>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><td key={c}><button disabled={!counts[c as "white"|"black"][label]} onClick={()=>{
               const found=[...moves.slice(index),...moves.slice(0,index)].find(m=>m.colour===c&&m.label===label);
               if(found)mainGo(found.ply);

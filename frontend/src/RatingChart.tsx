@@ -5,7 +5,7 @@ import type { Progress } from "./progressApi";
 const series=[
   {key:"chesscom",name:"Chess.com Rapid",color:"#ef626b"},
   {key:"gambit",name:"Gambit estimate",color:"#32d5c5"},
-  {key:"coach_practice",name:"Puzzle rating",color:"#b582f1"}
+  {key:"general_puzzle",name:"Puzzle rating",color:"#b582f1"}
 ] as const;
 const day=86400000;
 const dayValue=(date:string)=>Date.parse(indiaDay(date)+"T00:00:00Z");
@@ -48,7 +48,7 @@ export function RatingChart({ratings,duration,setDuration}:{ratings:Progress["ra
     <label className="chart-duration">Duration <select value={duration} onChange={e=>{setDuration(e.target.value);setHover(null);setCursorX(null)}}>
       {[["7","7 days"],["30","30 days"],["90","90 days"],["365","1 year"],["All","All time"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}
     </select></label></div>
-    <p className="hint">Compare the last recorded rating on each day across Rapid, Gambit and puzzle practice.</p>
+    <p className="hint">Compare the last recorded rating on each day across Rapid, Gambit and general puzzles.</p>
     <div className="rating-legend">{daily.map(s=><span key={s.key}><i style={{background:s.color}}/>{s.name}</span>)}</div>
     {!dates.length?<p className="empty">No ratings recorded in this period.</p>:<>
       <div className="line-chart daily-rating-chart"><svg viewBox="0 0 640 232" role="img" aria-label="Daily ratings by date" tabIndex={0}

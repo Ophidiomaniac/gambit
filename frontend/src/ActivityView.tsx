@@ -3,6 +3,7 @@ import { libraryRequest } from "./libraryApi";
 import { progressRequest, type Progress } from "./progressApi";
 import { ProgressCharts, StudyReports } from "./ProgressCharts";
 import { TrainingProgress } from "./TrainingProgress";
+import { MoveStatistics } from "./MoveStatistics";
 import { indiaDay } from "./indiaTime";
 
 type Days=Record<string,Record<string,number>>;
@@ -34,6 +35,7 @@ export function ActivityView({active}:{active:boolean}){
     {error&&<p className="error">{error}</p>}
     {report&&<><div className="profile-ratings"><ProgressCharts report={report} duration={duration} setDuration={setDuration}/></div>
       <div className="profile-grid"><ResultsTable results={report.game_results??[]} duration={duration}/><TrainingProgress progress={report.training_progress}/></div>
+      <MoveStatistics report={report}/>
       <div className="profile-grid"><StudyReports report={report}/>{Calendar()}</div></>}
     {!report&&Calendar()}
     {tip&&<div className="activity-tooltip" role="tooltip" style={{left:tip.left,top:tip.top,transform:tip.top>120?"translateY(-100%)":undefined}}>

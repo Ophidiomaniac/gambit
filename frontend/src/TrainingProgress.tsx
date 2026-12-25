@@ -12,6 +12,6 @@ export function TrainingProgress({progress}:{progress:Progress["training_progres
     <div className="report-track"><i style={{width:(game.total?100*game.solved/game.total:0)+"%"}}/></div>
     <p className="hint">{game.remaining} positions left to solve.</p>
     <div className="training-counts">{counts.map(([label,count])=><div key={label}><span>{label}</span><strong>{count} completed</strong></div>)}</div>
-    {!counts.some(([,count])=>count>0)&&<p className="hint">General puzzles and endgame training are planned.</p>}
+
   </section>
 }
