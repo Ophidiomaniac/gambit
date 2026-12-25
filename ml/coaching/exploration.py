@@ -84,7 +84,7 @@ def comment(fen, uci):
         import json
         messages = [{"role": "system", "content": "You are a concise chess teacher. Explain only the move just played and its concrete purpose or drawback. Use the supplied legal lines as evidence. Do not mention centipawns, numerical evaluations, future coaching steps, or invented tactics. Reply in two short sentences."},
                     {"role": "user", "content": json.dumps(evidence)}]
-        body, model = llm.complete(messages, max_tokens=4096, reasoning_budget=2048, timeout=180)
+        body, model = llm.complete(messages)
         return {"body": plain_coach_text(body[:1800], fallback), "model": model}
     except llm.CoachUnavailable:
         return {"body": fallback, "model": "board-rules"}
@@ -108,7 +108,7 @@ def stream_comment(data):
     _coach_slot.acquire()
     sent = False
     try:
-        for chunk in llm.stream(messages, max_tokens=4096, reasoning_budget=2048, timeout=180):
+        for chunk in llm.stream(messages):
             sent = True
             yield chunk
         if not sent:

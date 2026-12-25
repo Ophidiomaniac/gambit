@@ -255,7 +255,7 @@ def explain_error(lesson, board, move, best):
                     "alternative_facts": move_description(board, best), "reply_to_played": reply,
                     "opening_plan": DETAILS[lesson.id][1]})}]
     try:
-        body, _ = llm.complete(messages, max_tokens=4096, reasoning_budget=2048, timeout=180)
+        body, _ = llm.complete(messages)
         return plain_coach_text(body[:1800], fallback)
     except llm.CoachUnavailable:
         return fallback

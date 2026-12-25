@@ -55,8 +55,8 @@ def test_llm_uses_bounded_reasoning_and_keeps_only_answer(monkeypatch):
     monkeypatch.setattr(llm.httpx, "post", post)
     answer, _ = llm.complete([{"role": "user", "content": "Why?"}])
     assert answer == "Explanation"
-    assert captured["max_tokens"] == 4096 and captured["reasoning_budget_tokens"] == 2048
-    assert captured["chat_template_kwargs"]["reasoning_effort"] == "high"
+    assert captured["max_tokens"] == 4096 and captured["reasoning_budget_tokens"] == 1024
+    assert captured["chat_template_kwargs"]["reasoning_effort"] == "medium"
 
 
 def test_truncated_answers_are_not_saved(monkeypatch):
@@ -68,7 +68,7 @@ def test_truncated_answers_are_not_saved(monkeypatch):
         llm.complete([])
 
 
-def test_coach_stream_requests_high_reasoning_and_forwards_visible_deltas(monkeypatch):
+def test_coach_stream_requests_medium_reasoning_and_forwards_visible_deltas(monkeypatch):
     captured = {}
     packets = [
         'data: {"choices":[{"delta":{"reasoning_content":"private thought"}}]}',
@@ -87,8 +87,8 @@ def test_coach_stream_requests_high_reasoning_and_forwards_visible_deltas(monkey
     monkeypatch.setattr(llm.httpx, "stream", open_stream)
     assert "".join(llm.stream([{"role": "user", "content": "Why?"}])) == "The move wins space."
     assert captured["stream"] is True and captured["max_tokens"] == 4096
-    assert captured["reasoning_budget_tokens"] == 2048
-    assert captured["chat_template_kwargs"]["reasoning_effort"] == "high"
+    assert captured["reasoning_budget_tokens"] == 1024
+    assert captured["chat_template_kwargs"]["reasoning_effort"] == "medium"
 
 
 def test_personal_context_only_applies_to_owner(client, monkeypatch):

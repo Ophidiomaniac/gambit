@@ -49,7 +49,7 @@ The optional service stores data in a Docker named volume. Configure Docker's st
 
 Host an OpenAI-compatible server exposing `/v1/chat/completions`, or use an existing reachable server. Set its base URL and served model name in `.env`. Coaching can fall back to board-derived explanations when the LLM is unavailable.
 
-Coach requests ask for high reasoning effort, a 2,048-token reasoning budget and up to 4,096 generated tokens. Visible explanations are kept concise, around 256 tokens maximum. Move-exploration and game-practice explanations stream into the page. The server's model chat template must support reasoning controls for those settings to take effect. Streaming makes generation observable, but it does not guarantee factual correctness. Coach prompts are grounded in supplied legal lines and engine evidence.
+Coach requests ask for medium reasoning effort, a 1,024-token reasoning budget and up to 4,096 generated tokens. Visible explanations are kept concise, around 256 tokens maximum. Move-exploration and game-practice explanations stream into the page. The server's model chat template must support reasoning controls for those settings to take effect. Streaming makes generation observable, but it does not guarantee factual correctness. Coach prompts are grounded in supplied legal lines and engine evidence.
 
 ## Start
 

@@ -47,7 +47,7 @@ def narrate(board, played, generated, branches):
                  "Return only a JSON object mapping each step number to its explanation."},
                 {"role": "user", "content": json.dumps({"played": played, "lines": line_evidence})}]
     try:
-        text, _ = llm.complete(messages, max_tokens=4096, reasoning_budget=2048, timeout=180)
+        text, _ = llm.complete(messages)
         data = json.loads(text[text.index("{"):text.rindex("}") + 1])
         for i, step in enumerate(generated):
             value = data.get(str(i))
