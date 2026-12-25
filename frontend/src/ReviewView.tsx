@@ -18,7 +18,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const [runId,setRunId]=useState<number|null>(null),[run,setRun]=useState<ReviewDetail|null>(null);
   const [index,setIndex]=useState(0),[branch,setBranch]=useState<Branch|null>(null),[coachPly,setCoachPly]=useState(0);
   const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null);
-  const [error,setError]=useState(""),[mode,setMode]=useState("standard"),[refresh,setRefresh]=useState(0);
+  const [error,setError]=useState(""),[mode,setMode]=useState("deep"),[refresh,setRefresh]=useState(0);
   const [flipped,setFlipped]=useState(false),[arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
   const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[promote,setPromote]=useState<string[]>([]);
   const [annotation,setAnnotation]=useState<Annotation|null>(null),[annotationError,setAnnotationError]=useState(""),[humanError,setHumanError]=useState(""),[humanLoading,setHumanLoading]=useState(false);

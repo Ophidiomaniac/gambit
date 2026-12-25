@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { libraryRequest } from "./libraryApi";
 import { progressRequest, type Progress } from "./progressApi";
 import { ProgressCharts, StudyReports } from "./ProgressCharts";
+import { ResultsTable } from "./ResultsTable";
 import { TrainingProgress } from "./TrainingProgress";
 
 type Days=Record<string,Record<string,number>>;
@@ -12,7 +13,7 @@ function kindName(kind:string){
 }
 export function ActivityView({active}:{active:boolean}){
   const [days,setDays]=useState<Days>({}),[error,setError]=useState(""),[selected,setSelected]=useState("");
-  const [report,setReport]=useState<Progress|null>(null);
+  const [report,setReport]=useState<Progress|null>(null),[duration,setDuration]=useState("30");
   useEffect(()=>{
     if(active)progressRequest().then(setReport).catch(e=>setError(e.message));
     if(active)libraryRequest<{days:Days}>("activity").then(r=>setDays(r.days)).catch(e=>setError(e.message));
@@ -24,9 +25,9 @@ export function ActivityView({active}:{active:boolean}){
   const total=Object.values(days).reduce((sum,k)=>sum+Object.values(k).reduce((a,b)=>a+b,0),0);
   const breakdown=Object.entries(days[selected]??{}).sort((a,b)=>b[1]-a[1]);
   const count=breakdown.reduce((sum,[,n])=>sum+n,0);
-  return <div><div className="heading"><div><div className="eyebrow">TRAINING / ACTIVITY</div><h1>Activity</h1>
+  return <div><div className="heading"><div><div className="eyebrow">TRAINING / ACTIVITY</div><h1>Profile</h1>
     <p>Your recent Gambit activity, grouped by UTC day.</p></div></div>
-    {report&&<><ProgressCharts report={report}/><StudyReports report={report}/><TrainingProgress progress={report.training_progress}/></>}
+    {report&&<><ResultsTable results={report.game_results} duration={duration}/><ProgressCharts report={report} duration={duration} setDuration={setDuration}/><StudyReports report={report}/><TrainingProgress progress={report.training_progress}/></>}
     <section className="card"><div className="row"><h2>Last 365 days</h2>
       </div><p className="hint">Each square shows recorded actions for one UTC day. Select a day to see its breakdown.</p><p className="muted">{total} recorded actions</p>
       {error&&<p className="error">{error}</p>}

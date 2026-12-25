@@ -2,8 +2,8 @@ import React from "react";
 import type { Progress } from "./progressApi";
 import { RatingChart } from "./RatingChart";
 
-export function ProgressCharts({report}:{report:Progress}){
-  return <><RatingChart ratings={report.ratings}/><p className="hint">{report.rating_note}</p></>
+export function ProgressCharts({report,duration,setDuration}:{report:Progress;duration:string;setDuration:(v:string)=>void}){
+  return <><RatingChart ratings={report.ratings} duration={duration} setDuration={setDuration}/><p className="hint">{report.rating_note}</p></>
 }
 
 export function StudyReports({report}:{report:Progress}){

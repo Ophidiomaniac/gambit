@@ -101,3 +101,5 @@ button.compact{padding:5px 9px;font-size:12px}
 .training-counts{display:grid;gap:8px;margin:14px 0;font-size:13px}
 .training-counts>div{border-bottom:1px solid #344248;padding:5px 0}
 .training-counts strong{font-weight:500;color:#adbfbd}
+
+.continuation-card .review-line{min-height:29px}.results-table{width:100%;border-collapse:collapse;text-align:left}.results-table th,.results-table td{padding:9px;border-bottom:1px solid #354549}.results-table th{color:#a7b9bc;font-size:12px}

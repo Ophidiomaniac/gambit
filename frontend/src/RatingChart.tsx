@@ -10,8 +10,8 @@ const day=86400000;
 const dayValue=(date:string)=>Date.parse(date.slice(0,10)+"T00:00:00Z");
 const dateLabel=(n:number)=>new Date(n).toLocaleDateString(undefined,{month:"short",day:"numeric",timeZone:"UTC"});
 
-export function RatingChart({ratings}:{ratings:Progress["ratings"]}){
-  const [duration,setDuration]=useState("30"),[hover,setHover]=useState<number|null>(null),[cursorX,setCursorX]=useState<number|null>(null);
+export function RatingChart({ratings,duration,setDuration}:{ratings:Progress["ratings"];duration:string;setDuration:(v:string)=>void}){
+  const [hover,setHover]=useState<number|null>(null),[cursorX,setCursorX]=useState<number|null>(null);
   const today=dayValue(new Date().toISOString());
   const daily=series.map(s=>{
     const days=new Map<number,number>();

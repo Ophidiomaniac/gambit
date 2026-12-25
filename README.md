@@ -108,3 +108,13 @@ After updating the schema, run `docker compose exec -T backend alembic upgrade h
 ## Opening lessons
 
 Open the Openings tab to practise eight White and Black repertoires. Guided lessons offer move hints, while challenges test recall. Completions are tracked separately in Activity.
+
+## Learnings, Profile and review retention
+
+Learnings contains the opening course. Each selected opening line automatically requests three Maia continuations from its final position. Select a continuation to preview it on the board. Maia must be enabled and its checkpoint available.
+
+Profile uses the rating chart's duration for the game-results table. Win rate is wins divided by games with known results, including draws in the denominator.
+
+When the 30th completed review is saved, Gambit removes the ten oldest completed reviews and their game records together, leaving 20. Compact statistics, rating events and solved-puzzle counts remain. Unsolved puzzles from removed games are no longer available. Archived games are skipped during reimport. This also removes saved branches for those games.
+
+Deep review is the default and can search up to depth 25 for up to three seconds per position. Select Quick or Standard for faster reviews.

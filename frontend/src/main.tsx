@@ -10,7 +10,7 @@ import { ActivityView } from "./ActivityView";
 import { ReviewView } from "./ReviewView";
 import { CoachView } from "./CoachPanel";
 import { CoachPractice } from "./CoachPractice";
-import { OpeningsView } from "./OpeningsView";
+import { LearningsView } from "./LearningsView";
 import { recordAnalysis } from "./libraryApi";
 import { MoveTable } from "./MoveTable";
 import { streamAnalysis } from "./engine";
@@ -35,8 +35,8 @@ function lineGroups(fen:string,moves:string[]){
   return groups;
 }
 function App(){
-  const [view,setView]=useState<"analysis"|"games"|"activity"|"review"|"coach"|"practice"|"openings">("analysis");
-  const [practiceTag,setPracticeTag]=useState("all"),[practiceOpened,setPracticeOpened]=useState(false);
+  const [view,setView]=useState<"analysis"|"games"|"activity"|"review"|"coach"|"openings">("analysis");
+  const [practiceTag,setPracticeTag]=useState<string|null>(null);
   const [reviewId,setReviewId]=useState<number|null>(null);
   const [reviewTarget,setReviewTarget]=useState<{analysisId:number;ply:number}|null>(null);
   const [positions,setPositions]=useState<Position[]>([start]);
@@ -174,10 +174,9 @@ function App(){
   return <div className="shell">
     <header className="topbar"><div className="brand"><span className="brand-icon">♞</span>Gambit</div>
       <span className="divider"/><nav className="main-nav" aria-label="Workspace">
-        {(["analysis","games","activity","coach","openings"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
-          {v==="games"?"Game library":v==="analysis"?"Board analysis":v==="coach"?"Coach":v==="openings"?"Openings":"Activity"}</button>)}
-        {practiceOpened&&<button className={view==="practice"?"current":""} onClick={()=>setView("practice")}>Game practice</button>}
-      </nav><span className="local">● Local workspace</span><button className="logout" onClick={()=>window.dispatchEvent(new Event("gambit-logout"))}>Sign out</button>
+        {(["analysis","games","openings"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
+          {v==="games"?"Game library":v==="analysis"?"Board analysis":"Learnings"}</button>)}
+      </nav><div className="account-nav"><button className={"profile-link "+(view==="activity"?"current":"")} onClick={()=>setView("activity")}>Profile</button><button className={"profile-link "+(view==="coach"?"current":"")} onClick={()=>{setPracticeTag(null);setView("coach")}}>Coach</button><button className="logout" onClick={()=>window.dispatchEvent(new Event("gambit-logout"))}>Sign out</button></div>
     </header>
     <main>
       <div hidden={view!=="analysis"}>
@@ -264,9 +263,11 @@ function App(){
       </div>
       <div hidden={view!=="games"}><GameLibrary active={view==="games"} openGame={id=>{setReviewTarget(null);setReviewId(id);setView("review")}}/></div>
       <div hidden={view!=="activity"}><ActivityView active={view==="activity"}/></div>
-      {view==="openings"&&<OpeningsView/>}
-      {view==="coach"&&<CoachView openPractice={tag=>{setPracticeTag(tag);setPracticeOpened(true);setView("practice")}} openReview={(id,analysisId,ply)=>{setReviewTarget({analysisId,ply});setReviewId(id);setView("review")}}/>}
-      {view==="practice"&&<div className="practice-view"><div className="heading"><div><div className="eyebrow">COACH / PRACTICE</div><h1>Game practice</h1><p>Find the strongest move in positions from your games.</p></div></div><CoachPractice key={practiceTag} tag={practiceTag==="all"?undefined:practiceTag} close={()=>setView("coach")}/></div>}
+      {view==="openings"&&<LearningsView/>}
+      {view==="coach"&&(practiceTag!==null
+        ? <div><div className="heading"><div><div className="eyebrow">COACH / PRACTICE</div><h1>Game practice</h1><p>Find the strongest move in positions from your games.</p></div></div>
+            <CoachPractice key={practiceTag} tag={practiceTag==="all"?undefined:practiceTag} close={()=>setPracticeTag(null)}/></div>
+        : <CoachView openPractice={setPracticeTag} openReview={(id,analysisId,ply)=>{setReviewTarget({analysisId,ply});setReviewId(id);setView("review")}}/>)}
       {view==="review"&&reviewId!==null&&<ReviewView gameId={reviewId} target={reviewTarget} back={()=>setView(reviewTarget?"coach":"games")}/>}
     </main>
     {notice&&<div className="toast" role="status">{notice}</div>}

@@ -28,7 +28,7 @@ Personal positions are drawn from analyzed games, shuffled, graded and tracked w
 
 ## Phase 5 · Opening trainer — first release implemented
 
-Eight guided White and Black opening lines include interactive recall challenges, position-based transposition handling for the London lines, and separate completion tracking. Broader repertoires, spaced repetition and mastery calibration remain.
+Eight guided White and Black opening lines include interactive recall challenges, position-based transposition handling for the London lines, separate completion tracking, and automatically generated Maia continuations. Broader repertoires, spaced repetition and mastery calibration remain.
 
 ## Phase 6 · Human-like practice — planned
 
@@ -44,4 +44,4 @@ Add weekly training plans, long-term revision priorities, milestones and adaptiv
 
 ## Recommended next milestone
 
-Expand the opening repertoire and add spaced repetition. Phase 4 still needs a persistent review schedule, general-puzzle source and difficulty calibration. Keep all downloaded datasets on D: or in the database.
+Expand the opening repertoire and add spaced repetition. Review retention archives ten oldest games at 30 completed reviews, preserving compact statistics and solved-puzzle totals. Phase 4 still needs a persistent review schedule, general-puzzle source and difficulty calibration. Keep all downloaded datasets on D: or in the database.
