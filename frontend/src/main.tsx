@@ -14,10 +14,19 @@ const empty="8/8/8/8/8/8/8/8 w - - 0 1";
 function score(cp:number|null,mate:number|null){
   return mate!==null?(mate<0?"−":"+")+"M"+Math.abs(mate):cp===null?"—":(cp>0?"+":"")+(cp/100).toFixed(2);
 }
+function lineGroups(fen:string,moves:string[]){
+  const groups:{san:string;j:number}[][]=[];
+  let black=fen.split(" ")[1]==="b";
+  moves.forEach((san,j)=>{
+    if(!black||!groups.length)groups.push([]);
+    groups[groups.length-1].push({san,j});
+    black=!black;
+  });
+  return groups;
+}
 function App(){
   const [positions,setPositions]=useState<Position[]>([start]);
   const [original,setOriginal]=useState<Position[]>([start]);
-  const [headers,setHeaders]=useState<Record<string,string>>({});
   const [index,setIndex]=useState(0),[info,setInfo]=useState<BoardInfo|null>(null);
   const [selected,setSelected]=useState<string|null>(null),[promote,setPromote]=useState<string[]>([]);
   const [flipped,setFlipped]=useState(false),[analysis,setAnalysis]=useState<Analysis|null>(null);
@@ -83,7 +92,7 @@ function App(){
     try{
       const g=await post<Game>("load",{[kind]:value});
       previous.current=g.positions[g.positions.length-1].fen;
-      setPositions(g.positions);setOriginal(g.positions);setHeaders(g.headers);
+      setPositions(g.positions);setOriginal(g.positions);
       setIndex(g.positions.length-1);setDialog(null);setDraft(null);
     }catch(e){setError((e as Error).message)}
   }
@@ -133,7 +142,7 @@ function App(){
     try{
       const data=await post<BoardInfo>("position",{fen:draft});
       const p={fen:data.fen,ply:0,san:null,uci:null};
-      previous.current=p.fen;setPositions([p]);setOriginal([p]);setHeaders({});
+      previous.current=p.fen;setPositions([p]);setOriginal([p]);
       setIndex(0);setDraft(null);setError("");
     }catch(e){setError("Position must be legal before analysis: "+(e as Error).message)}
   }
@@ -154,7 +163,6 @@ function App(){
       <div className="heading"><div><div className="eyebrow">STUDY / ANALYSIS</div><h1>Position analysis</h1>
         <p>Explore positions and engine lines at your own pace.</p></div>
         <div className="actions"><button onClick={()=>open("fen")}>Load FEN</button>
-          <button onClick={()=>void load("fen",start.fen)}>Starting position</button>
           <button className="primary" onClick={()=>open("pgn")}>Load PGN</button></div>
       </div>
       {error&&<div className="error" role="alert">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
@@ -206,13 +214,24 @@ function App(){
             <div className="engine-status">{best?"Depth "+best.depth:"Waiting for a valid position"}{busy&&best?" · Searching deeper…":""}</div>
             {best?<><div className="evaluation"><strong>{score(best.cp,best.mate)}</strong><span className="muted">White perspective · Depth {best.depth}</span></div>
               <div className="lines">{lines.map((l,i)=><div className="line" key={i}>
-                <b>{score(l.cp,l.mate)}</b><div className="line-pv">{l.san.slice(0,12).map((san,j)=>
-                  <button key={j} title={"Play through "+san} onClick={()=>void play(l.uci.slice(0,j+1),true)}>{san}</button>)}</div>
+                <b>{score(l.cp,l.mate)}</b><div className="line-pv">{lineGroups(fen,l.san.slice(0,12)).map((group,g)=>
+                  <React.Fragment key={g}>{g>0&&<span className="ply-separator" aria-hidden="true">|</span>}
+                    {group.map(({san,j})=><button key={j} title={"Play through "+san}
+                      onClick={()=>void play(l.uci.slice(0,j+1),true)}>{san}</button>)}
+                  </React.Fragment>)}</div>
               </div>)}</div><p className="hint">Select any move in a line to replay up to that move.</p>
             </>:<p className="empty">{draft!==null?"Apply a valid position to analyse.":playing?"Playing variation…":busy?"Stockfish is analysing…":"Waiting for a position or engine result."}</p>}
           </section>
-          <section className="card history-card"><div className="row"><h2>Move history</h2>{branched&&<button onClick={()=>{stop();setPositions(original);setIndex(original.length-1)}}>Restore</button>}</div>
-            <p className="hint">{headers.White&&headers.Black?headers.White+" vs "+headers.Black:"Custom position"}</p>
+          <section className="card history-card"><div className="row"><h2>Move history</h2>
+            <div className="actions history-actions">
+              <button title="Set the standard chess starting position" onClick={()=>{
+                stop();setDraft(null);setPositions([start]);setIndex(0);setError("");
+              }}>Start</button>
+              <button title="Restore the originally loaded game or position" disabled={!branched&&index===original.length-1&&draft===null} onClick={()=>{
+                stop();setDraft(null);setPositions(original);setIndex(original.length-1);setError("");
+              }}>Restore</button>
+            </div>
+          </div>
             <MoveTable positions={positions} index={index} go={go}/>
           </section>
           <section className="card"><div className="row"><h2>Position</h2></div><code>{fen}</code>

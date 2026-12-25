@@ -108,3 +108,14 @@ main{padding-inline:10vw}
   .board-area>.row:first-child{padding-left:30px}
   .topbar{padding-inline:10vw}
 }
+
+/* Keep the board and its toolbar on the same width. */
+.board-with-eval .board{width:0;max-width:none;flex:1 1 0}
+button,select{font-size:14px}
+.board-area .icon-control,.board-area .switch{font-size:12px}
+.history-actions{gap:5px}
+.history-actions button{padding:5px 9px;font-size:12px}
+.engine-card{height:335px;overflow:auto}
+.engine-card .line-pv .ply-separator{flex:none;color:#849b97;padding:4px 2px;font-size:13px}
+.engine-card .line-pv button{font-size:13px;padding:4px 6px}
+.nav button{font-size:19px}
