@@ -32,3 +32,5 @@
 .opening-grid .lesson-item{border:1px solid #49605d;background:#20302f;padding:22px;border-radius:14px;min-height:165px;display:flex;flex-direction:column;align-items:flex-start}.opening-grid .lesson-item .actions{margin-top:auto;padding-top:12px;flex-wrap:wrap}.opening-grid{gap:16px}.account-nav{margin-left:auto;display:flex;align-items:center;gap:6px}.account-nav .profile-link{border:0;background:transparent;padding:8px 11px;color:#a9b9bc}.account-nav .current{background:#263c36;color:#91e7ca}.account-nav .logout{margin-left:0}
 
 .back-learnings{margin-bottom:14px}.maia-line{display:block;width:100%;text-align:left;margin:5px 0;font-size:12px;white-space:normal}
+
+.learning-paths .lesson-item{min-height:0;gap:7px;padding:16px 18px;align-items:flex-start}.learning-paths .lesson-item h3,.learning-paths .lesson-item .hint{margin:0}.learning-paths .lesson-item button{margin-top:5px}

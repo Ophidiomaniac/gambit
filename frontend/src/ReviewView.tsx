@@ -269,15 +269,15 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
               <div className="row"><h2><TeacherIcon/> Coach · {selectedMove.move_number}. {selectedMove.san}</h2></div>
               <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
               <p className="hint">{steps.some(s=>s.human_rating!==undefined)?`Step ${step+1} of ${steps.length}`:`Step ${step+1} · Engine guidance`} · {lesson.model==="board-rules"?"Board evidence":"Local coach"}</p>
-              <h3>{step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title}</h3>
-              <p className="lesson-content">{activeStep?.body}</p>
-              <div className="actions"><button disabled={!activeStep?.line_id} onClick={()=>{
+              <h3>{step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (d+)/g," · $1 ELO")}</h3>
+              <p className="lesson-content">{activeStep?.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>
+              <div className="coach-navigation"><button disabled={!activeStep?.line_id} onClick={()=>{
                 const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
               }}>Show line on board</button>
-              <button disabled={step===0} onClick={()=>void goStep(step-1)}>Previous step</button>
+              <button disabled={step===0} onClick={()=>void goStep(step-1)}>Previous</button><span aria-hidden="true">|</span>
               <button className="primary" disabled={humanLoading||(step>=steps.length-1&&steps.some(s=>s.human_rating!==undefined))}
-                onClick={()=>void goStep(step+1)}>{humanLoading?"Loading Maia…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore Maia steps":"Next step"}</button></div>
-              {humanError&&<p className="hint">{humanError}</p>}
+                onClick={()=>void goStep(step+1)}>{humanLoading?"Loading…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore further":"Next"}</button></div>
+              {humanError&&<p className="hint">{humanError.includes("Maia")?"Predictions are unavailable right now.":humanError}</p>}
             </section>
             : selectedMove&&<section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">No corrective lesson for this move.</p></section>}
         {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>

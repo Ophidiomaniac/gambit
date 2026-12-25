@@ -22,8 +22,8 @@ export function OpeningsView(){
   useEffect(()=>{
     setHuman(null);setPreview(null);setPreviewIndex(0);setHumanStatus("");
     if(!lesson)return;
-    let live=true;setHumanStatus("Calculating Maia lines…");
-    fetch("/api/openings/"+lesson.id+"/maia").then(async r=>{const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail??"Maia unavailable");return data as HumanLines}).then(data=>{if(live){setHuman(data);setHumanStatus("")}}).catch(e=>{if(live)setHumanStatus(e.message)});
+    let live=true;setHumanStatus("Calculating continuations…");
+    fetch("/api/openings/"+lesson.id+"/maia").then(async r=>{const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Predictions unavailable");return data as HumanLines}).then(data=>{if(live){setHuman(data);setHumanStatus("")}}).catch(e=>{if(live)setHumanStatus(e.message)});
     return ()=>{live=false};
   },[lesson?.id]);
   function refresh(){request<Lesson[]>("").then(setCatalog).catch(e=>setError(e.message))}
@@ -82,7 +82,7 @@ export function OpeningsView(){
         {!state.complete&&mode==="lesson"&&<><button onClick={()=>setHint(!hint)}>{hint?"Hide hint":"Show hint"}</button>
           {hint&&<p className="hint">Look for {state.hint??"the next move"}.</p>}</>}
         <h3>Move sequence</h3><p className="opening-history">{state.history.map((m,i)=><React.Fragment key={i}>{i>0&&" · "}{m.san}</React.Fragment>)}</p>
-      </section><section className="card"><h2>Maia continuations</h2><p className="hint">Predicted continuations from the end of each opening line{human?" at "+human.elo+" ELO":""}.</p>
+      </section><section className="card"><h2>Predicted continuations</h2><p className="hint">Predicted continuations from the end of each opening line{human?" at "+human.elo+" ELO":""}.</p>
         {humanStatus&&<p className="hint">{humanStatus}</p>}
         {human?.lines.map((l,i)=><div key={i}><h3>Opening line {i+1}</h3><p className="opening-history">{l.opening}</p>
           {l.lines.map((v,j)=><button className="maia-line" key={j} onClick={()=>void showHuman(l.fen,v.uci)}>Line {j+1} · {v.san.join(" ")}</button>)}</div>)}
