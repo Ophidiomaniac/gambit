@@ -52,6 +52,7 @@ def view(db, attempt):
     return {"id": attempt.id, "fen": board.fen(), "last_uci": last, "status": attempt.status,
             "ply": attempt.ply, "solver_moves": (len(puzzle.solution)+1)//2,
             "rating": attempt.rating_after if complete else attempt.rating_before,
+            "rating_change": attempt.rating_after - attempt.rating_before if complete else None,
             "calibration": attempt.calibration, "hint_used": attempt.hint_used,
             "themes": puzzle.themes if complete else [],
             "solution": puzzle.solution if complete else [], "start_fen": puzzle.fen if complete else None,

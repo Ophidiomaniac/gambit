@@ -26,6 +26,7 @@ def test_puzzles_resume_multi_move_and_calibrate(client):
     assert middle["status"] == "active" and middle["last_uci"] == "b8c6"
     result = client.post(f"/api/training/puzzles/{first['id']}", json={"move": "f1b5"}).json()
     assert result["status"] == "solved" and result["rating"] > 1200
+    assert result["rating_change"] == result["rating"] - first["rating"]
     assert client.post(f"/api/training/puzzles/{first['id']}", json={"give_up": True}).json()["status"] == "solved"
     for _ in range(9):
         p = client.post("/api/training/puzzles/next", json={}).json()
@@ -60,6 +61,26 @@ def test_revealing_solution_costs_more_than_wrong_answer():
     service.finish(Sink(), wrong, puzzle, False)
     service.finish(Sink(), reveal, puzzle, False, penalty=24)
     assert reveal.rating_after == wrong.rating_after - 24
+
+
+def test_rating_change_depends_on_player_and_puzzle_ratings():
+    from types import SimpleNamespace
+    from ml.puzzles import service
+
+    class Sink:
+        def add(self, _):
+            pass
+
+    def change(player_rating, puzzle_rating, solved):
+        puzzle = SimpleNamespace(id=1, rating=puzzle_rating, themes=[])
+        attempt = SimpleNamespace(id=1, rating_before=player_rating, calibration=False, hint_used=False)
+        service.finish(Sink(), attempt, puzzle, solved)
+        return attempt.rating_after - player_rating
+
+    assert [change(1200, rating, True) for rating in (1000, 1200, 1400)] == [8, 16, 24]
+    assert [change(1200, rating, False) for rating in (1000, 1200, 1400)] == [-24, -16, -8]
+    assert change(1400, 1200, True) < change(1200, 1200, True)
+    assert change(1400, 1200, False) < change(1200, 1200, False)
 
 
 def test_game_practice_does_not_change_puzzle_or_gambit_rating(client):

@@ -5,7 +5,7 @@ import { post, type BoardInfo, type Position } from "./api";
 type Stats={sources:Record<string,number>;rating:number;calibration_done:number;calibration_total:number;attempts:number;solved:number;
   themes:Record<string,{attempts:number;solved:number}>;available:number};
 type Puzzle={id:number;fen:string;last_uci:string|null;status:"active"|"solved"|"failed";ply:number;
-  solver_moves:number;source:string;source_id:string|null;game_url:string|null;rating:number;calibration:boolean;hint_used:boolean;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number|null};
+  solver_moves:number;source:string;source_id:string|null;game_url:string|null;rating:number;rating_change:number|null;calibration:boolean;hint_used:boolean;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number|null};
 
 async function api<T>(path:string,body?:unknown):Promise<T>{
   const r=await fetch("/api/training/"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -88,6 +88,7 @@ export function GeneralPuzzles(){
       <p className="course-feedback">{puzzle.status==="active"?"Find the strongest move for the side to move. The opponent replies automatically.":
         puzzle.status==="solved"?"Sequence solved. Review the themes and replay the line if you like.":"The move differed from the puzzle solution. Replay the line to see the idea."}</p>
       {puzzle.status!=="active"&&<><p className="hint">Puzzle difficulty · {puzzle.puzzle_rating}</p>
+        {puzzle.rating_change!=null&&<p className="hint">Your puzzle rating · <strong>{puzzle.rating}</strong> ({puzzle.rating_change>0?"+":""}{puzzle.rating_change})</p>}
         {preview&&<p className="solution-line"><strong>Solution</strong> · {preview.slice(1).map(p=>p.san).filter(Boolean).join(" ")}</p>}
         <p className="hint">Source · {puzzle.source==="lichess"?"Lichess":"Gambit generated"}{puzzle.source_id?" · "+puzzle.source_id:""}</p>
         {puzzle.game_url&&<a className="puzzle-source-link" href={puzzle.game_url} target="_blank" rel="noreferrer">View source game on Lichess</a>}
