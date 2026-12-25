@@ -1,0 +1,11 @@
+export type RatingPoint={date:string;rating:number};
+export type RecentGame={game_id:number;analysis_id:number;white:string;black:string;finished_at:string;labels:Record<string,number>};
+export type Progress={phases:Record<string,{moves:number;errors:number}>;openings:Record<string,{games:number;wins:number;losses:number;draws:number}>;ratings:Record<"chesscom"|"gambit"|"coach_practice",RatingPoint[]>;
+  owner_labels:Record<string,number>;player_labels:Record<string,Record<string,number>>;
+  recent_games:RecentGame[];practice:{attempts:number;correct:number};rating_note:string};
+export async function progressRequest():Promise<Progress>{
+  const r=await fetch("/api/coach/progress");
+  if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
+  if(!r.ok)throw new Error("Unable to load progress");
+  return r.json();
+}

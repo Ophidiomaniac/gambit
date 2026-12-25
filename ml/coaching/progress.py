@@ -1,0 +1,61 @@
+from collections import Counter
+
+import chess
+
+from sqlalchemy import select
+
+from app.models import AccountGame, Activity, AnalyzedMove, Game, GameAnalysis
+from app.study_models import RatingEvent
+from ml.coaching.learner import owner_colour, ERRORS
+from ml.coaching.tactics import phase
+from ml.coaching import ratings as rating_service
+
+
+def report(db):
+    rating_service.ensure_games(db)
+    ratings = {"chesscom": [], "gambit": [], "coach_practice": []}
+    rows = db.execute(select(Game, AccountGame).join(AccountGame, AccountGame.game_id == Game.id)
+                      .where(Game.source == "chesscom").order_by(Game.played_at)).all()
+    for game, link in rows:
+        value = game.white_rating if link.colour == "white" else game.black_rating
+        if value:
+            ratings["chesscom"].append({"date": game.played_at.isoformat(), "rating": value})
+    for event in db.scalars(select(RatingEvent).order_by(RatingEvent.created_at, RatingEvent.id)):
+        if event.kind in ratings:
+            ratings[event.kind].append({"date": event.created_at.isoformat(), "rating": event.rating})
+    if not ratings["gambit"] and ratings["chesscom"]:
+        ratings["gambit"].append(dict(ratings["chesscom"][-1]))
+    counts, by_player = Counter(), {"white": Counter(), "black": Counter()}
+    recent, phases, openings = [], {}, {}
+    for run, game in db.execute(select(GameAnalysis, Game).join(Game, Game.id == GameAnalysis.game_id)
+                                .where(GameAnalysis.status == "complete")
+                                .order_by(GameAnalysis.finished_at.desc())):
+        colour = owner_colour(db, game)
+        labels = Counter()
+        for move in db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run.id)):
+            labels[move.label] += 1
+            by_player[move.colour][move.label] += 1
+            if move.colour == colour:
+                counts[move.label] += 1
+                bucket = phases.setdefault(phase(chess.Board(move.fen_before)), {"moves": 0, "errors": 0})
+                bucket["moves"] += 1
+                bucket["errors"] += int(not move.forced and move.label.lower() in ERRORS)
+        if colour and game.opening:
+            opening = openings.setdefault(game.opening, {"games": 0, "wins": 0, "losses": 0, "draws": 0})
+            opening["games"] += 1
+            outcome = game.owner_outcome
+            if not outcome:
+                link = db.scalar(select(AccountGame).where(AccountGame.game_id == game.id,
+                                                             AccountGame.colour == colour).limit(1))
+                outcome = link.outcome if link else None
+            if outcome in ("win", "loss", "draw"):
+                opening[{"win": "wins", "loss": "losses", "draw": "draws"}[outcome]] += 1
+        recent.append({"game_id": game.id, "analysis_id": run.id, "white": game.white, "black": game.black,
+                       "finished_at": run.finished_at, "labels": dict(labels)})
+    attempts = list(db.scalars(select(Activity).where(Activity.kind == "coach_practice")))
+    correct = sum(bool(a.details.get("correct")) for a in attempts)
+    return {"phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
+            "ratings": ratings, "owner_labels": dict(counts), "player_labels": {k: dict(v) for k, v in by_player.items()},
+            "recent_games": recent[:20], "practice": {"attempts": len(attempts), "correct": correct},
+            "rating_note": "Ratings are provisional estimates. "
+                           "Gambit combines analyzed move quality and practice, starting from Chess.com or 1200."}

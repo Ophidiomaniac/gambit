@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
+import { reviewRequest } from "./reviewApi";
 import { libraryRequest, type Account, type Job, type LibraryGame } from "./libraryApi";
 
-export function GameLibrary({openGame}:{openGame:(id:number)=>void}){
+export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active:boolean}){
   const [accounts,setAccounts]=useState<Account[]>([]),[username,setUsername]=useState("");
   const [job,setJob]=useState<Job|null>(null),[working,setWorking]=useState(false),[error,setError]=useState("");
   const [games,setGames]=useState<LibraryGame[]>([]),[total,setTotal]=useState(0),[offset,setOffset]=useState(0);
@@ -23,7 +24,7 @@ export function GameLibrary({openGame}:{openGame:(id:number)=>void}){
       }).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)});
     },220);
     return ()=>{live=false;clearTimeout(timer)};
-  },[account,colour,outcome,search,after,before,min,max,source,offset,revision]);
+  },[account,colour,outcome,search,after,before,min,max,source,offset,revision,active]);
   useEffect(()=>{
     if(!job||!["pending","running"].includes(job.status))return;
     const timer=setTimeout(()=>{
@@ -48,6 +49,13 @@ export function GameLibrary({openGame}:{openGame:(id:number)=>void}){
     try{
       await libraryRequest("games/import-pgn",{pgn,colour:pgnColour});
       setPgn("");setRevision(r=>r+1);setOffset(0);
+    }catch(e){setError((e as Error).message)}
+  }
+  async function openOrAnalyze(g:LibraryGame){
+    if(g.analysis_status==="complete"){openGame(g.id);return}
+    try{
+      await reviewRequest("games/"+g.id,{mode:"standard"});
+      setRevision(r=>r+1);openGame(g.id);
     }catch(e){setError((e as Error).message)}
   }
   function filter(set:(v:string)=>void,value:string){set(value);setOffset(0)}
@@ -94,7 +102,7 @@ export function GameLibrary({openGame}:{openGame:(id:number)=>void}){
           <td>{g.colour==="white"?g.black:g.white}<br/><small className="muted">
             {g.source==="chesscom"?(g.colour==="white"?g.black_rating:g.white_rating)??0:g.source==="bot"?((g.colour==="white"?g.black_rating:g.white_rating)??0):0}</small></td>
           <td><span className={"result "+g.outcome}>{g.outcome}</span><br/><small className="muted">{g.colour}</small></td>
-          <td>{g.opening??"—"}<br/><small className="muted">{g.source}</small></td><td><button onClick={()=>openGame(g.id)}>Review</button></td>
+          <td>{g.opening??"—"}<br/><small className="muted">{g.source}</small></td><td><button disabled={g.analysis_status==="pending"||g.analysis_status==="running"} onClick={()=>void openOrAnalyze(g)}>{g.analysis_status==="complete"?"Review":["pending","running"].includes(g.analysis_status??"")?"Analyzing…":"Analyze"}</button></td>
         </tr>)}
       </tbody></table></div>
       {!games.length&&<p className="empty">{loading?"Loading games…":"No games found. Import a Chess.com account to get started."}</p>}

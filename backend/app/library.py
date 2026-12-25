@@ -14,7 +14,7 @@ from sqlalchemy import select, func, case
 from sqlalchemy.orm import Session
 
 from app.database import get_db, engine
-from app.models import AccountGame, Activity, ChessAccount, Game, ImportJob, utcnow
+from app.models import AccountGame, Activity, ChessAccount, Game, GameAnalysis, ImportJob, utcnow
 
 router = APIRouter(prefix="/api/library", tags=["library"])
 import_lock = threading.Lock()
@@ -223,9 +223,11 @@ def games(account_id: int | None = None, colour: str | None = None, outcome: str
         query = query.where((Game.white.like(term, escape="!")) | (Game.black.like(term, escape="!")) |
                             (Game.opening.like(term, escape="!")))
     total = db.scalar(select(func.count()).select_from(query.subquery()))
-    rows = db.execute(query.order_by(Game.played_at.desc(), Game.id.desc()).offset(offset).limit(limit))
+    rows = db.execute(query.order_by(Game.played_at.desc(), Game.id.desc()).offset(offset).limit(limit)).all()
+    statuses = dict(db.execute(select(GameAnalysis.game_id, GameAnalysis.status).where(
+        GameAnalysis.game_id.in_([g.id for g, _, _ in rows]))).all())
     return {"total": total, "games": [
-        {"id": g.id, "account_id": a.id if a else None, "username": a.username if a else None,
+        {"id": g.id, "analysis_status": statuses.get(g.id), "account_id": a.id if a else None, "username": a.username if a else None,
          "source": g.source, "played_at": g.played_at,
          "white": g.white, "black": g.black, "white_rating": g.white_rating, "black_rating": g.black_rating,
          "colour": link.colour if link else g.owner_colour, "outcome": link.outcome if link else g.owner_outcome,

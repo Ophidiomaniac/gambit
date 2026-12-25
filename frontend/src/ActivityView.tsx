@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { libraryRequest } from "./libraryApi";
+import { progressRequest, type Progress } from "./progressApi";
+import { ProgressCharts, StudyReports } from "./ProgressCharts";
+import { Walkthrough } from "./walkthrough";
 
 type Days=Record<string,Record<string,number>>;
 function dayKey(d:Date){return d.toISOString().slice(0,10)}
@@ -9,7 +12,9 @@ function kindName(kind:string){
 }
 export function ActivityView({active}:{active:boolean}){
   const [days,setDays]=useState<Days>({}),[error,setError]=useState(""),[selected,setSelected]=useState("");
+  const [report,setReport]=useState<Progress|null>(null);
   useEffect(()=>{
+    if(active)progressRequest().then(setReport).catch(e=>setError(e.message));
     if(active)libraryRequest<{days:Days}>("activity").then(r=>setDays(r.days)).catch(e=>setError(e.message));
   },[active]);
   const today=new Date(),end=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()));
@@ -21,7 +26,9 @@ export function ActivityView({active}:{active:boolean}){
   const count=breakdown.reduce((sum,[,n])=>sum+n,0);
   return <div><div className="heading"><div><div className="eyebrow">TRAINING / ACTIVITY</div><h1>Activity</h1>
     <p>Your recent Gambit activity, grouped by UTC day.</p></div></div>
-    <section className="card"><h2>Last 365 days</h2><p className="muted">{total} recorded actions</p>
+    {report&&<><ProgressCharts report={report}/><StudyReports report={report}/></>}
+    <section className="card"><div className="row"><h2>Last 365 days</h2>
+      <Walkthrough title="Activity calendar" steps={["Each square represents a UTC day.","Hover or focus a square to see its action breakdown.","Darker squares indicate more recorded activity."]}/></div><p className="muted">{total} recorded actions</p>
       {error&&<p className="error">{error}</p>}
       <div className="heatmap-wrap"><div className="heatmap">{cells.map(d=>{
         const key=dayKey(d),entries=Object.entries(days[key]??{}),n=entries.reduce((sum,[,v])=>sum+v,0);
@@ -34,5 +41,10 @@ export function ActivityView({active}:{active:boolean}){
       {selected&&<div className="activity-breakdown"><strong>{selected} · {count} actions</strong>
         {breakdown.map(([kind,n])=><span key={kind}>{kindName(kind)} · {n}</span>)}</div>}
     </section>
+    {report&&<section className="card"><h2>Training summary</h2>
+      <p>{report.recent_games.length} recent analyzed games · {report.practice.attempts} practice attempts</p>
+      <p className="hint">Practice accuracy · {report.practice.attempts?Math.round(100*report.practice.correct/report.practice.attempts)+"%":"No attempts yet"}</p>
+      <div className="coach-tags">{Object.entries(report.owner_labels).map(([k,v])=><span className="pill" key={k}>{k} · {v}</span>)}</div>
+    </section>}
   </div>
 }
