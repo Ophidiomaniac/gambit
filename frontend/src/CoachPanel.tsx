@@ -17,8 +17,8 @@ export function CoachView({openReview,openPractice}:{openReview:(gameId:number,a
     {error&&<p className="error">{error}</p>}
     <section className="card"><div className="row"><h2>Weakness report</h2>
       </div>
-      <p className="hint">Choose a recurring pattern to practise positions from your analyzed games.</p>
-      <div className="coach-tags practice-filters"><button className="primary compact" onClick={()=>openPractice("all")}>Practice all positions</button>
+      <p className="hint">Practise unresolved positions from your analyzed games, or choose a recurring pattern.</p>
+      <div className="coach-tags practice-filters"><button className="primary compact" onClick={()=>openPractice("all")}>Practice all unresolved positions</button>
       {Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([t,n])=>
         <button className="pill" key={t} onClick={()=>openPractice(t)}>{tagName(t)} · {n}</button>)}</div>
       {report&&<p className="hint">{report.training_progress.game_puzzles.solved} of {report.training_progress.game_puzzles.total} game puzzles solved.</p>}

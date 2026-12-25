@@ -54,10 +54,17 @@ def test_game_puzzle_completion_counts_unique_positions_after_retry(client, monk
     finally:
         session.close()
     monkeypatch.setattr(training, "examine_choice", lambda *args: (None, []))
+    items = client.get("/api/coach/training").json()
+    assert len(items) == 1
+    params = {"tag": items[0]["tags"][0]}
+    assert client.get("/api/coach/training", params=params).json() == items
     url = f"/api/coach/training/{run}/1"
     attempt = "a" * 32
     assert not client.post(url, json={"uci": "e2e4", "attempt": attempt}).json()["correct"]
+    assert client.get("/api/coach/training").json() == items
     assert client.post(url, json={"uci": "d2d4", "attempt": attempt}).json()["correct"]
+    assert not client.get("/api/coach/training").json()
+    assert not client.get("/api/coach/training", params=params).json()
     assert client.post(url, json={"uci": "d2d4", "attempt": "b" * 32}).json()["correct"]
     progress = client.get("/api/coach/progress").json()["training_progress"]["game_puzzles"]
     assert progress == {"total": 1, "solved": 1, "remaining": 0}

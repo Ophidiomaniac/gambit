@@ -16,6 +16,14 @@ from ml.coaching.service import CoachError
 from ml.coaching.study import ERRORS
 
 
+PRACTICE_EVENT_KINDS = ("game_puzzle_solved", "coach_practice")
+
+
+def solved_positions(events):
+    return {(event.details.get("analysis_id"), event.details.get("ply")) for event in events
+            if event.kind == "game_puzzle_solved" or event.details.get("correct")}
+
+
 def eligible(move):
     if move.forced or move.label.lower() not in ERRORS or not move.lines:
         return False
@@ -26,7 +34,7 @@ def eligible(move):
     return False
 
 
-def pool(db, tag=None):
+def pool(db, tag=None, excluded=()):
     runs = db.scalars(select(GameAnalysis).where(GameAnalysis.status == "complete"))
     for run in runs:
         game = db.get(Game, run.game_id)
@@ -35,7 +43,7 @@ def pool(db, tag=None):
             continue
         for move in db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run.id,
                                                          AnalyzedMove.colour == colour)):
-            if not eligible(move):
+            if (run.id, move.ply) in excluded or not eligible(move):
                 continue
             facts = evidence.position_evidence(move)
             if tag and tag not in facts["tags"]:
@@ -44,9 +52,10 @@ def pool(db, tag=None):
 
 
 def exercises(db, tag=None):
+    solved = solved_positions(db.scalars(select(Activity).where(Activity.kind.in_(PRACTICE_EVENT_KINDS))))
     items = [{"analysis_id": r.id, "game_id": g.id, "ply": m.ply, "fen": m.fen_before,
               "colour": m.colour, "label": m.label, "played_uci": m.uci, "tags": f["tags"],
-              "players": g.white + " vs " + g.black} for r, g, m, f in pool(db, tag)]
+              "players": g.white + " vs " + g.black} for r, g, m, f in pool(db, tag, excluded=solved)]
     for item in items:
         previous = db.scalar(select(AnalyzedMove).where(AnalyzedMove.analysis_id == item["analysis_id"],
                                                         AnalyzedMove.ply == item["ply"] - 1))

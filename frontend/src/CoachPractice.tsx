@@ -98,7 +98,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
     <div className="row"><h2>Game practice {tag?"· "+tagName(tag):""}</h2><button onClick={close}>Back to coach</button></div>
     {error&&<p className="error" role="alert">{error}</p>}
     {!items&&!error&&<p>Loading positions…</p>}
-    {items&&!item&&<p className="empty">{items.length?"Practice complete. Start again from Coach to reshuffle.":"No suitable positions in this category yet."}</p>}
+    {items&&!item&&<p className="empty">{items.length?"Practice complete.":"No unresolved positions to practise here."}</p>}
     {item&&<>
       <div className="step-progress"><div style={{width:((index+(result?.correct?1:0))/(items?.length||1)*100)+"%"}}/></div>
       <p className="hint">{index+1} / {items?.length} · {item.players}</p>
@@ -114,7 +114,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
           <div className="practice-board-controls">
             {result?.correct&&<div className="actions"><button aria-label="Previous explored move" disabled={!cursor||busy} onClick={()=>navigate(cursor-1)}>‹</button>
               <button aria-label="Next explored move" disabled={cursor>=line.length-1||busy} onClick={()=>navigate(cursor+1)}>›</button></div>}
-            <div className="actions"><button disabled={busy} onClick={retry}>Retry</button>
+            <div className="actions">{result&&!result.correct&&<button disabled={busy} onClick={retry}>Retry</button>}
               <button className="primary" disabled={!result?.correct||busy} onClick={next}>Next position</button></div>
           </div>
         </section>

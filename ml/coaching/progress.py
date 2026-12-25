@@ -117,11 +117,10 @@ def report(db):
             game_results.append({"date": game.played_at.isoformat(), "outcome": outcome, "source": game.source,
                                  "opponent_rating": opponent})
     game_results.extend({"date": a["played_at"], "outcome": a.get("outcome"), "source": a.get("source", "pgn"), "opponent_rating": a.get("opponent_rating")} for a in archives if a.get("colour"))
-    attempts = list(db.scalars(select(Activity).where(Activity.kind == "coach_practice")))
+    practice_events = list(db.scalars(select(Activity).where(Activity.kind.in_(training.PRACTICE_EVENT_KINDS))))
+    attempts = [event for event in practice_events if event.kind == "coach_practice"]
     correct = sum(bool(a.details.get("correct")) for a in attempts)
-    solved_events = list(db.scalars(select(Activity).where(Activity.kind == "game_puzzle_solved")))
-    solved = {(a.details.get("analysis_id"), a.details.get("ply")) for a in solved_events}
-    solved.update((a.details.get("analysis_id"), a.details.get("ply")) for a in attempts if a.details.get("correct"))
+    solved = training.solved_positions(practice_events)
     archived_solved = sum(a.get("solved_puzzles", 0) for a in archives)
     solved_count = len(available & solved) + archived_solved
     other_kinds = {"general_puzzles": "general_puzzle_solved", "opening_lessons": "opening_lesson_completed",
