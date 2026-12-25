@@ -162,7 +162,7 @@ def refine(analysis_id, finished_at, bind):
                 "wrong (why the played move is worse and how the opponent can respond) and "
                 "better (why the top engine move helps). No markdown. Refer only to supplied legal lines.")
             try:
-                text, model = llm.complete(prompt)
+                text, model = llm.complete(prompt, reasoning_budget=1024, max_tokens=2048)
                 start, end = text.find("{"), text.rfind("}")
                 data = json.loads(text[start:end + 1]) if start >= 0 else {}
                 if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 1800 for k in ("wrong", "better")):

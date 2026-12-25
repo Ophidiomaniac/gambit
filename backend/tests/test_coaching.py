@@ -74,8 +74,11 @@ def test_refined_steps_are_cached_without_chat(client, monkeypatch):
         bind = db.get_bind()
     finally:
         gen.close()
-    monkeypatch.setattr(study.llm, "complete", lambda _: (
-        '{"wrong":"The reply creates a threat.","better":"The alternative improves the position."}', "test-model"))
+    def complete(_, *, reasoning_budget, max_tokens):
+        assert (reasoning_budget, max_tokens) == (1024, 2048)
+        return '{"wrong":"The reply creates a threat.","better":"The alternative improves the position."}', "test-model"
+
+    monkeypatch.setattr(study.llm, "complete", complete)
     study.refine(run, None, bind)
     result = client.get(f"/api/reviews/{run}").json()
     assert result["coaching"]["1"]["model"] == "test-model"
