@@ -98,17 +98,11 @@ def fallback_steps(move, reply, best):
         played_text += " No verified opponent continuation is stored for this position."
     best_text = "No verified alternative is stored."
     if best:
+        from ml.coaching.exploration import move_description
+
         best_move = chess.Move.from_uci(best["uci"][0])
-        bf = describe_move(played, best_move)
-        best_text = f"Stockfish prefers {best['san'][0]}, moving the {bf['piece']} from {bf['from']} to {bf['to']}."
-        if bf.get("checkmate"):
-            best_text += " It delivers checkmate immediately."
-        elif bf.get("captures"):
-            best_text += f" It captures a {bf['captures']}."
-        elif bf.get("gives_check"):
-            best_text += " It gives check."
-        else:
-            best_text += " Compare its continuation with the played move to see how the position changes."
+        comparison = f"Stockfish prefers {best['san'][0]} compared to {move.san}. " if best_move != played_move else ""
+        best_text = comparison + move_description(played, best_move)
     return [{"title": "What went wrong" if move.label.lower() == "blunder" else "What could be better", "body": played_text, "line_id": None},
             {"title": "What to play instead", "body": best_text, "line_id": None}]
 
@@ -160,7 +154,8 @@ def refine(analysis_id, finished_at, bind):
                 facts = evidence.position_evidence(move, following, rich=True)
             prompt = prompts.messages(facts, [], "Return a JSON object with exactly two string fields: "
                 "wrong (why the played move is worse and how the opponent can respond) and "
-                "better (why the top engine move helps). No markdown. Refer only to supplied legal lines.")
+                "better (what the top move achieves, why it matters compared to the played move, and one idea "
+                "to recognise next time). No markdown. Refer only to supplied legal lines.")
             try:
                 text, model = llm.complete(prompt, reasoning_budget=1024, max_tokens=2048)
                 start, end = text.find("{"), text.rfind("}")

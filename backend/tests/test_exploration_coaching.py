@@ -90,7 +90,17 @@ def test_exploration_comment_and_saved_annotation(client, monkeypatch):
         return {"lines": [{"san": [board.san(move)], "uci": [move.uci()]}]}
 
     monkeypatch.setattr(exploration, "analyse", analyse)
-    monkeypatch.setattr(llm, "stream", lambda *a, **kw: iter(("The pawn ", "controls the centre.")))
+    def stream(messages):
+        import json
+        facts = json.loads(messages[-1]["content"])
+        assert "why that matters" in messages[0]["content"]
+        assert "Stockfish prefers X compared to Y." in messages[0]["content"]
+        assert facts["played"] == "e4"
+        assert "control" in facts["played_facts"]
+        assert facts["top_move_facts"] and facts["top_reply_facts"]
+        return iter(("The pawn ", "controls the centre."))
+
+    monkeypatch.setattr(llm, "stream", stream)
     exploration.context.cache_clear()
     payload = {"root_ply": 0, "moves": ["e2e4"]}
     base = "/api/reviews/" + str(run_id)

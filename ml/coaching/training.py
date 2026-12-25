@@ -127,7 +127,7 @@ def answer(db, analysis_id, ply, uci, attempt):
     if correct:
         explanation = f"{chosen_facts['san']} is a top or closely rated engine choice."
     else:
-        explanation = f"Stockfish prefers {best_facts['san']} to {chosen_facts['san']}."
+        explanation = f"Stockfish prefers {best_facts['san']} compared to {chosen_facts['san']}."
     if best_facts.get("checkmate"):
         explanation += " The preferred move delivers checkmate."
     elif best_facts.get("captures"):

@@ -1,5 +1,6 @@
 """On-demand coaching for a single explored move."""
 from functools import lru_cache
+import json
 import re
 import threading
 
@@ -67,23 +68,40 @@ def context(fen, uci):
             "before_lines": before_lines, "lines": after_lines}
 
 
+def comment_inputs(data):
+    fallback = data["description"]
+    facts = {"position_before": data["fen_before"], "played": data["san"], "played_facts": data["description"],
+             "engine_alternatives": [line["san"][:4] for line in data["before_lines"]],
+             "replies": [line["san"][:4] for line in data["lines"]]}
+    if data["before_lines"]:
+        best = data["before_lines"][0]
+        facts["top_move_facts"] = move_description(chess.Board(data["fen_before"]), chess.Move.from_uci(best["uci"][0]))
+        if best["san"][0] != data["san"]:
+            fallback += f" Stockfish prefers {best['san'][0]} compared to {data['san']}. {facts['top_move_facts']}"
+    if data["lines"]:
+        reply = chess.Move.from_uci(data["lines"][0]["uci"][0])
+        facts["top_reply_facts"] = move_description(chess.Board(data["fen"]), reply)
+        fallback += " In the engine line, " + facts["top_reply_facts"]
+    messages = [
+        {"role": "system", "content": (
+            "You are Gambit, a practical chess teacher. Lead with the concrete reason the played move helps or hurts. "
+            "Explain what it changes and why that matters now, using a supplied square, piece, or legal reply as evidence. "
+            "If the engine's alternative is relevant, say what it accomplishes compared to the played move. "
+            "Give the learner one thing to look for on their next move. Avoid restating notation, piece travel, or engine rankings "
+            "as the whole explanation. If you compare engine choices, use 'Stockfish prefers X compared to Y.' "
+            "Use only supplied facts and legal lines. Qualify uncertain ideas and avoid invented tactics, forced claims, "
+            "centipawns, and numerical evaluations. Keep the answer to two or three short sentences."
+        )},
+        {"role": "user", "content": json.dumps(facts)},
+    ]
+    return messages, fallback
+
+
 @lru_cache(maxsize=256)
 def comment(fen, uci):
-    data = context(fen, uci)
-    fallback = data["description"]
-    if data["before_lines"]:
-        best = data["before_lines"][0]["san"][0]
-        fallback += " Stockfish also prefers this move." if best == data["san"] else f" Stockfish instead prefers {best}."
-    if data["lines"]:
-        fallback += " The strongest reply starts " + data["lines"][0]["san"][0] + "."
+    messages, fallback = comment_inputs(context(fen, uci))
     _coach_slot.acquire()
     try:
-        evidence = {"position_before": fen, "played": data["san"], "facts": data["description"],
-                    "engine_alternatives": [l["san"][:4] for l in data["before_lines"]],
-                    "replies": [l["san"][:4] for l in data["lines"]]}
-        import json
-        messages = [{"role": "system", "content": "You are a concise chess teacher. Explain only the move just played and its concrete purpose or drawback. Use the supplied legal lines as evidence. Do not mention centipawns, numerical evaluations, future coaching steps, or invented tactics. Reply in two short sentences."},
-                    {"role": "user", "content": json.dumps(evidence)}]
         body, model = llm.complete(messages)
         return {"body": plain_coach_text(body[:1800], fallback), "model": model}
     except llm.CoachUnavailable:
@@ -93,18 +111,7 @@ def comment(fen, uci):
 
 
 def stream_comment(data):
-    fallback = data["description"]
-    if data["before_lines"]:
-        best = data["before_lines"][0]["san"][0]
-        fallback += " Stockfish also prefers this move." if best == data["san"] else f" Stockfish instead prefers {best}."
-    if data["lines"]:
-        fallback += " The strongest reply starts " + data["lines"][0]["san"][0] + "."
-    evidence = {"position_before": data["fen_before"], "played": data["san"], "facts": data["description"],
-                "engine_alternatives": [l["san"][:4] for l in data["before_lines"]],
-                "replies": [l["san"][:4] for l in data["lines"]]}
-    import json
-    messages = [{"role": "system", "content": "You are a careful chess teacher. Explain only the move just played, its concrete purpose or drawback, and what the supplied legal lines support. Do not invent tactics or claim a line is forced. Do not mention centipawns or numerical evaluations. Give at most two short sentences and stay within 256 visible tokens."},
-                {"role": "user", "content": json.dumps(evidence)}]
+    messages, fallback = comment_inputs(data)
     _coach_slot.acquire()
     sent = False
     try:
