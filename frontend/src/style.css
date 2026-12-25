@@ -119,3 +119,15 @@ button,select{font-size:14px}
 .engine-card .line-pv .ply-separator{flex:none;color:#849b97;padding:4px 2px;font-size:13px}
 .engine-card .line-pv button{font-size:13px;padding:4px 6px}
 .nav button{font-size:19px}
+
+/* Compact analysis workspace */
+.workspace{grid-template-columns:minmax(0,1.125fr) minmax(320px,.875fr)}
+.board-area>*{max-width:828px}
+.board-with-eval{max-width:828px}
+.engine-card{height:350px;overflow:hidden}
+.engine-card .line-pv{overflow:visible;flex-wrap:nowrap;gap:2px}
+.engine-card .line-pv button{padding:4px 5px}
+@media(max-width:850px){
+  .workspace{grid-template-columns:1fr}
+  .board-area{width:90%;justify-self:center}
+}

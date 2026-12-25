@@ -11,6 +11,7 @@ import "./style.css";
 
 const start:Position={fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",ply:0,san:null,uci:null};
 const empty="8/8/8/8/8/8/8/8 w - - 0 1";
+const blank:Position={fen:empty,ply:0,san:null,uci:null};
 function score(cp:number|null,mate:number|null){
   return mate!==null?(mate<0?"−":"+")+"M"+Math.abs(mate):cp===null?"—":(cp>0?"+":"")+(cp/100).toFixed(2);
 }
@@ -25,8 +26,8 @@ function lineGroups(fen:string,moves:string[]){
   return groups;
 }
 function App(){
-  const [positions,setPositions]=useState<Position[]>([start]);
-  const [original,setOriginal]=useState<Position[]>([start]);
+  const [positions,setPositions]=useState<Position[]>([blank]);
+  const [original,setOriginal]=useState<Position[]>([blank]);
   const [index,setIndex]=useState(0),[info,setInfo]=useState<BoardInfo|null>(null);
   const [selected,setSelected]=useState<string|null>(null),[promote,setPromote]=useState<string[]>([]);
   const [flipped,setFlipped]=useState(false),[analysis,setAnalysis]=useState<Analysis|null>(null);
@@ -34,9 +35,9 @@ function App(){
   const [arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
   const [error,setError]=useState("");
   const [dialog,setDialog]=useState<"pgn"|"fen"|null>(null),[input,setInput]=useState("");
-  const [draft,setDraft]=useState<string|null>(empty),[tool,setTool]=useState("move");
+  const [draft,setDraft]=useState<string|null>(null),[tool,setTool]=useState("move");
   const [notice,setNotice]=useState("");
-  const playback=useRef(0),previous=useRef(start.fen),soundOff=useRef(false);
+  const playback=useRef(0),previous=useRef(empty),soundOff=useRef(false);
   const fen=draft??positions[index].fen;
   soundOff.current=muted;
   useEffect(()=>{
@@ -46,7 +47,7 @@ function App(){
   },[]);
   useEffect(()=>{
     const c=new AbortController();setInfo(null);setAnalysis(null);setSelected(null);setPromote([]);
-    if(draft!==null)return ()=>c.abort();
+    if(draft!==null||fen===empty)return ()=>c.abort();
     post<BoardInfo>("position",{fen},c.signal).then(data=>{
       setInfo(data);
       if(previous.current!==fen&&!soundOff.current)sound(moveSound(previous.current,fen,data.check,data.checkmate));
@@ -168,7 +169,7 @@ function App(){
       {error&&<div className="error" role="alert">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
       <div className="workspace">
         <section className="board-area">
-          <div className="row"><span className="pill">{draft!==null?"Position editor":(info?.turn==="black"?"Black":"White")+" to move"}</span>
+          <div className="row"><span className="pill">{draft!==null?"Position editor":fen===empty?"Empty board":(info?.turn==="black"?"Black":"White")+" to move"}</span>
             <div className="actions"><label className="switch"><input type="checkbox" checked={arrows} onChange={e=>setArrows(e.target.checked)}/> <span>Show lines</span></label>
               <button className="icon-control" onClick={()=>setFlipped(!flipped)} title="Flip board"><Icon name="flip"/> <span>Flip</span></button>
               <button className="icon-control" aria-label={muted?"Enable sound":"Mute sound"} title={muted?"Sound off":"Sound on"} onClick={()=>{setMuted(!muted);unlockAudio()}}><Icon name={muted?"muted":"sound"}/></button></div></div>
@@ -214,7 +215,7 @@ function App(){
             <div className="engine-status">{best?"Depth "+best.depth:"Waiting for a valid position"}{busy&&best?" · Searching deeper…":""}</div>
             {best?<><div className="evaluation"><strong>{score(best.cp,best.mate)}</strong><span className="muted">White perspective · Depth {best.depth}</span></div>
               <div className="lines">{lines.map((l,i)=><div className="line" key={i}>
-                <b>{score(l.cp,l.mate)}</b><div className="line-pv">{lineGroups(fen,l.san.slice(0,12)).map((group,g)=>
+                <b>{score(l.cp,l.mate)}</b><div className="line-pv">{lineGroups(fen,l.san.slice(0,4)).map((group,g)=>
                   <React.Fragment key={g}>{g>0&&<span className="ply-separator" aria-hidden="true">|</span>}
                     {group.map(({san,j})=><button key={j} title={"Play through "+san}
                       onClick={()=>void play(l.uci.slice(0,j+1),true)}>{san}</button>)}
