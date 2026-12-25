@@ -11,7 +11,6 @@ import "./style.css";
 
 const start:Position={fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",ply:0,san:null,uci:null};
 const empty="8/8/8/8/8/8/8/8 w - - 0 1";
-const blank:Position={fen:empty,ply:0,san:null,uci:null};
 function score(cp:number|null,mate:number|null){
   return mate!==null?(mate<0?"−":"+")+"M"+Math.abs(mate):cp===null?"—":(cp>0?"+":"")+(cp/100).toFixed(2);
 }
@@ -26,8 +25,8 @@ function lineGroups(fen:string,moves:string[]){
   return groups;
 }
 function App(){
-  const [positions,setPositions]=useState<Position[]>([blank]);
-  const [original,setOriginal]=useState<Position[]>([blank]);
+  const [positions,setPositions]=useState<Position[]>([start]);
+  const [original,setOriginal]=useState<Position[]>([start]);
   const [index,setIndex]=useState(0),[info,setInfo]=useState<BoardInfo|null>(null);
   const [selected,setSelected]=useState<string|null>(null),[promote,setPromote]=useState<string[]>([]);
   const [flipped,setFlipped]=useState(false),[analysis,setAnalysis]=useState<Analysis|null>(null);
@@ -37,7 +36,7 @@ function App(){
   const [dialog,setDialog]=useState<"pgn"|"fen"|null>(null),[input,setInput]=useState("");
   const [draft,setDraft]=useState<string|null>(null),[tool,setTool]=useState("move");
   const [notice,setNotice]=useState("");
-  const playback=useRef(0),previous=useRef(empty),soundOff=useRef(false);
+  const playback=useRef(0),previous=useRef(start.fen),soundOff=useRef(false);
   const fen=draft??positions[index].fen;
   soundOff.current=muted;
   useEffect(()=>{
