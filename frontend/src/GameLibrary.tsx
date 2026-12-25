@@ -86,9 +86,13 @@ export function GameLibrary({openGame}:{openGame:(id:number)=>void}){
         <label>Max rating<input type="number" min="0" value={max} onChange={e=>filter(setMax,e.target.value)}/></label>
       </div>
       <div className="library-table-wrap"><table className="library-table"><thead><tr>
-        <th>Date</th><th>Players</th><th>Result</th><th>Opening</th><th></th></tr></thead><tbody>
+        <th>Date</th><th>You</th><th>Opponent</th><th>Result</th><th>Opening</th><th></th></tr></thead><tbody>
         {games.map(g=><tr key={g.id+":"+(g.account_id??"local")}>
-          <td>{g.played_at.slice(0,10)}</td><td>{g.white} {g.white_rating??""}<br/><span className="muted">{g.black} {g.black_rating??""}</span></td>
+          <td>{g.played_at.slice(0,10)}</td>
+          <td>{g.colour==="white"?g.white:g.black}<br/><small className="muted">
+            {g.source==="chesscom"?(g.colour==="white"?g.white_rating:g.black_rating)??"—":"Gambit unrated"}</small></td>
+          <td>{g.colour==="white"?g.black:g.white}<br/><small className="muted">
+            {g.source==="chesscom"?(g.colour==="white"?g.black_rating:g.white_rating)??0:g.source==="bot"?((g.colour==="white"?g.black_rating:g.white_rating)??0):0}</small></td>
           <td><span className={"result "+g.outcome}>{g.outcome}</span><br/><small className="muted">{g.colour}</small></td>
           <td>{g.opening??"—"}<br/><small className="muted">{g.source}</small></td><td><button onClick={()=>openGame(g.id)}>Review</button></td>
         </tr>)}
