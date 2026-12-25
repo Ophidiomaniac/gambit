@@ -193,23 +193,27 @@ def lookup(username: str, db: Session = Depends(get_db)):
 
 @router.get("/games")
 def games(account_id: int | None = None, colour: str | None = None, outcome: str | None = None,
-          search: str = "", after: date | None = None, before: date | None = None,
+          source: str | None = None, search: str = "", after: date | None = None, before: date | None = None,
           min_rating: int | None = Query(None, ge=0), max_rating: int | None = Query(None, ge=0),
           offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=100),
           db: Session = Depends(get_db)):
-    query = select(Game, AccountGame, ChessAccount).join(AccountGame, AccountGame.game_id == Game.id).join(
+    perspective = func.coalesce(AccountGame.colour, Game.owner_colour)
+    result = func.coalesce(AccountGame.outcome, Game.owner_outcome)
+    query = select(Game, AccountGame, ChessAccount).outerjoin(AccountGame, AccountGame.game_id == Game.id).outerjoin(
         ChessAccount, ChessAccount.id == AccountGame.account_id)
     if account_id is not None:
         query = query.where(AccountGame.account_id == account_id)
+    if source in ("chesscom", "pgn", "bot"):
+        query = query.where(Game.source == source)
     if colour in ("white", "black"):
-        query = query.where(AccountGame.colour == colour)
+        query = query.where(perspective == colour)
     if outcome in ("win", "loss", "draw"):
-        query = query.where(AccountGame.outcome == outcome)
+        query = query.where(result == outcome)
     if after:
         query = query.where(Game.played_at >= datetime.combine(after, day_time.min))
-    if before:
+    if before and before < date.max:
         query = query.where(Game.played_at < datetime.combine(before + timedelta(days=1), day_time.min))
-    rating = case((AccountGame.colour == "white", Game.white_rating), else_=Game.black_rating)
+    rating = case((perspective == "white", Game.white_rating), else_=Game.black_rating)
     if min_rating is not None:
         query = query.where(rating >= min_rating)
     if max_rating is not None:
@@ -221,12 +225,57 @@ def games(account_id: int | None = None, colour: str | None = None, outcome: str
     total = db.scalar(select(func.count()).select_from(query.subquery()))
     rows = db.execute(query.order_by(Game.played_at.desc(), Game.id.desc()).offset(offset).limit(limit))
     return {"total": total, "games": [
-        {"id": g.id, "account_id": a.id, "username": a.username, "played_at": g.played_at,
+        {"id": g.id, "account_id": a.id if a else None, "username": a.username if a else None,
+         "source": g.source, "played_at": g.played_at,
          "white": g.white, "black": g.black, "white_rating": g.white_rating, "black_rating": g.black_rating,
-         "colour": link.colour, "outcome": link.outcome, "opening": g.opening, "rated": g.rated,
-         "time_control": g.time_control, "url": g.url}
+         "colour": link.colour if link else g.owner_colour, "outcome": link.outcome if link else g.owner_outcome,
+         "opening": g.opening, "rated": g.rated, "time_control": g.time_control, "url": g.url}
         for g, link, a in rows
     ]}
+
+
+class PgnImport(BaseModel):
+    pgn: str = Field(min_length=1, max_length=200_000)
+    colour: str = Field(pattern=r"^(white|black)$")
+
+
+@router.post("/games/import-pgn")
+def import_pgn(body: PgnImport, db: Session = Depends(get_db)):
+    stream = io.StringIO(body.pgn)
+    game = chess.pgn.read_game(stream)
+    if not game or game.errors or not list(game.mainline_moves()) or chess.pgn.read_game(stream):
+        raise HTTPException(422, "Provide one valid PGN game")
+    if not game.board().is_valid() or game.board().chess960:
+        raise HTTPException(422, "Unsupported starting position")
+    key = hashlib.sha256(("pgn:" + body.pgn.strip()).encode()).hexdigest()
+    existing = db.scalar(select(Game).where(Game.source_key == key))
+    if existing:
+        return {"id": existing.id, "created": False}
+    h = game.headers
+    result = h.get("Result", "*")
+    white_result = "win" if result == "1-0" else "loss" if result == "0-1" else "draw" if result == "1/2-1/2" else "unknown"
+    black_result = "win" if result == "0-1" else "loss" if result == "1-0" else white_result
+    try:
+        played = datetime.strptime(h.get("UTCDate", h.get("Date", "")), "%Y.%m.%d")
+    except ValueError:
+        played = utcnow()
+    def rating(name):
+        try:
+            return int(h.get(name, ""))
+        except ValueError:
+            return None
+    saved = Game(source_key=key, source="pgn", url=None, pgn=body.pgn, played_at=played,
+                 white=h.get("White", "White")[:64], black=h.get("Black", "Black")[:64],
+                 white_rating=rating("WhiteElo"), black_rating=rating("BlackElo"),
+                 white_result=white_result, black_result=black_result,
+                 time_control=h.get("TimeControl", "")[:64], rated=False,
+                 opening=h.get("Opening", "")[:255] or None, owner_colour=body.colour,
+                 owner_outcome=(white_result if body.colour == "white" else black_result))
+    db.add(saved)
+    db.flush()
+    db.add(Activity(event_key="pgn:" + str(saved.id), kind="import", count=1, details={"game_id": saved.id}))
+    db.commit()
+    return {"id": saved.id, "created": True}
 
 
 @router.get("/games/{game_id}")
