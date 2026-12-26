@@ -1,47 +1,58 @@
 # Gambit implementation status
 
-This compares the current local application with the original project plan. The plan has been adjusted to use MySQL, one saved analysis per game, one-way coaching, and Maia predictions without external master-game retrieval.
+## Available
 
-## Phase 1A · Chess foundation — implemented
+* **Board analysis** — temporary legal play, FEN/PGN, Stockfish lines, evaluation,
+  navigation and board editing.
+* **Library and review** — Chess.com Rapid import, PGN and bot games, one saved
+  review per game, classifications, evaluation graph, coach explanations and
+  saved variations. Review retention keeps compact statistics when old reviews
+  are removed.
+* **Coach** — one-way explanations for reviewed and explored moves, personal
+  game practice and Maia-predicted alternatives. The explanations can fall back
+  to board-derived text when the local model is unavailable.
+* **Learnings** — opening, endgame, gambit, trap, middlegame, calculation,
+  defence and pawn-structure courses. Study chapters combine original notes,
+  replayable positions, reflection questions and optional cached coach insights.
+  Practice, challenges and mastery remain available in each course.
+* **Play and puzzles** — Maia or limited-strength Stockfish opponents, saved bot
+  games, rated general puzzles, hints, retries, calibration and theme statistics.
+* **Profile** — rating history, game results, retained move statistics, training
+  progress and an activity calendar. Mobile layout and LAN web-app access exist.
 
-React and FastAPI workspace, legal board play, PGN/FEN loading, navigation, and Stockfish analysis are available. Board analysis remains temporary.
+## Lesson pacing
 
-## Phase 1B · Chess.com integration — implemented
+Openings have ten main stages. Concept courses have five and endgames have
+four actionable stages after the introduction. Introductions contain four or
+five smaller study chapters. The interface groups stages into Learn, Practise
+and Apply, Master or Review, with one group expanded at a time. A chapter
+selector lets learners jump directly to a topic and progress is saved.
 
-Rapid archive import, deduplication, metadata, filtering, progress and manual refresh are available. The library also accepts PGNs and supports future bot games.
+Add another chapter when a topic has a distinct decision, defensive resource
+or technique to practise. Avoid splitting a paragraph solely to increase the
+stage count. The six new middlegame courses include additional practice and
+challenge positions.
 
-## Phase 1C · Game analysis — implemented with follow-up work
+## Remaining priorities
 
-Game review persists classifications, evaluation graphs, engine lines and saved branches. Reanalysis overwrites the single result while retaining user branches. The current Quick, Standard and Deep presets use fixed limits per position. Adaptive deepening of critical positions and classifier calibration remain improvements.
+1. **Spaced repetition** — schedule due game puzzles, general puzzles and
+   lesson positions across sessions. Keep solved status separate from review
+   due dates, and allow learners to revisit a topic.
+2. **Adaptive training plans** — turn recurring weaknesses and due work into
+   a manageable weekly plan with milestones and progress reports.
+3. **Endgame tablebases** — add optional Syzygy probing for supported positions,
+   with files stored outside the repository in the configured assets directory.
+   Current endgame practice uses Stockfish.
+4. **Analysis and rating calibration** — benchmark brilliant/tricky labels,
+   tactical tags, Maia predictions and the Gambit estimate against a reviewed
+   sample. Add adaptive analysis depth for critical positions.
+5. **Course quality** — expand original explanations and examples where learners
+   struggle, review coach supplements for correctness, and add more varied
+   mastery positions. Legal replay checks do not prove a line is strategically
+   sound.
+6. **Operations** — document and test database backup/restore, recovery after
+   interrupted jobs, and deployment on another device. Continue mobile and
+   accessibility checks.
 
-## Phase 2 · Personal coach — implemented with follow-up work
-
-The local model explains verified moves and saved branches. Explanations follow one-way steps, and explored moves can receive individual feedback. The diagnostic taxonomy has initial board-derived tags and needs broader coverage and validation. Conversational follow-up was deliberately removed.
-
-## Phase 3 · Human-level context — implemented for local use
-
-Maia-3 runs locally and supplies up to three 2600-rated lines and one line using the current Gambit rating. These are model predictions. The original master-game retrieval and external sample requirement was removed at the user's request. A systematic rating-checkpoint benchmark remains open.
-
-## Phase 4 · Personal training — in progress
-
-Personal positions are drawn from analyzed games, shuffled, graded and tracked with a provisional puzzle rating. The practice board supports retry and free exploration after solving. General puzzle import, a persistent spaced-repetition schedule, adaptive difficulty and broader motif validation remain.
-
-## Phase 5 · Opening trainer — first release implemented
-
-Eight guided White and Black opening lines include interactive recall challenges, position-based transposition handling for the London lines, separate completion tracking, and automatically generated Maia continuations. Broader repertoires, spaced repetition and mastery calibration remain.
-
-## Phase 6 · Human-like practice — planned
-
-Build playable Maia opponents, adjustable strength and styles, bot-game storage, guided opening practice and post-game feedback.
-
-## Phase 7 · Endgame trainer — planned
-
-Add guided endgame exercises, mate and pawn-ending lessons, and Syzygy tablebase integration. Store tablebases on D:.
-
-## Phase 8 · Adaptive coach — planned
-
-Add weekly training plans, long-term revision priorities, milestones and adaptive reports. Evaluate whether retrieval and prompting need further improvement before considering fine-tuning.
-
-## Recommended next milestone
-
-Expand the opening repertoire and add spaced repetition. Review retention archives ten oldest games at 30 completed reviews, preserving compact statistics and solved-puzzle totals. Phase 4 still needs a persistent review schedule, general-puzzle source and difficulty calibration. Keep all downloaded datasets on D: or in the database.
+The next suggested milestone is spaced repetition followed by the weekly plan.
+Keep downloaded models, datasets and tablebases outside the repository.
