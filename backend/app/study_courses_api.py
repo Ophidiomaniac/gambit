@@ -8,7 +8,7 @@ import hashlib
 from app.coach_api import call
 from app.database import get_db
 from app.models import Activity
-from ml.curriculum import enrich
+from ml.curriculum import enrich, verify
 from ml.curriculum.study import chapters, endgame_replay, REVISION
 
 router = APIRouter(prefix="/api/course-study", tags=["course study"])
@@ -28,10 +28,12 @@ def get_study(kind: Kind, lesson_id: str, tasks: BackgroundTasks, db: Session = 
     material = call(chapters, kind, lesson_id)
     key = progress_key(kind, lesson_id)
     row = db.scalar(select(Activity).where(Activity.event_key == key))
+    verify.schedule(tasks, db, kind, lesson_id)
     enrich.schedule(tasks, db, kind, lesson_id)
+    audit_status, warnings = verify.status(db, kind, lesson_id)
     status, notes = enrich.status(db, kind, lesson_id)
     return {"chapters": material, "read": row.details.get("read", []) if row else [],
-            "coach_status": status, "coach_notes": notes, "revision": REVISION}
+            "coach_status": status, "coach_notes": notes, "audit_status": audit_status, "audit_warnings": warnings, "revision": REVISION}
 
 
 @router.post("/{kind}/{lesson_id}/read")
@@ -54,6 +56,7 @@ def mark_read(kind: Kind, lesson_id: str, body: ReadChapter, db: Session = Depen
 @router.post("/{kind}/{lesson_id}/coach")
 def retry_coach(kind: Kind, lesson_id: str, tasks: BackgroundTasks, db: Session = Depends(get_db)):
     call(chapters, kind, lesson_id)
+    verify.schedule(tasks, db, kind, lesson_id, retry=True)
     enrich.schedule(tasks, db, kind, lesson_id, retry=True)
     return {"status": enrich.status(db, kind, lesson_id)[0]}
 

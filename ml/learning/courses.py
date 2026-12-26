@@ -182,4 +182,13 @@ def session(db, lesson_id, action, stage=None, move=None):
                                 details={"lesson": lesson_id, "category": lesson.category}))
         row.details = data
         db.commit()
-        return view(lesson, at, state, data, feedback if action == "move" else "", wrong)
+        result = view(lesson, at, state, data, feedback if action == "move" else "", wrong)
+        if at in (5, 6, 7) and not state["done"]:
+            from ml.curriculum import verify
+            fen, _, moves = compiled(example)
+            path = list(moves[:state["cursor"]]) if at == 5 else state["path"]
+            if len(path) < len(moves):
+                board, _, _ = board_at(example, path)
+                result["coach"] += verify.advice(db, "concept", lesson.id, board,
+                                                  chess.Move.from_uci(moves[len(path)]))
+        return result

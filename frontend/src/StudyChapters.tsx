@@ -3,7 +3,9 @@ import React, { useEffect, useState } from "react";
 type Kind = "opening" | "endgame" | "concept";
 export type StudyPosition = { fen: string; san: string | null; uci: string | null };
 type Chapter = { title: string; paragraphs: string[]; positions: StudyPosition[]; question: string | null; answer: string | null };
-type Study = { chapters: Chapter[]; read: number[]; coach_status: "idle" | "pending" | "ready" | "unavailable"; coach_notes: string[] };
+type Study = { chapters: Chapter[]; read: number[]; coach_status: "idle" | "pending" | "ready" | "unavailable"; coach_notes: string[];
+  audit_status: "idle" | "pending" | "ready" | "unavailable" | "live";
+  audit_warnings: {line:number;ply:number;played:string;alternative:string;loss:number}[] };
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch("/api/course-study/" + path, body === undefined ? undefined :
@@ -47,13 +49,13 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage,
     onPosition(positions[ply] ?? null);
   }, [study, index, ply, line, onPosition]);
   useEffect(() => {
-    if (study?.coach_status !== "pending") return;
+    if (study?.coach_status !== "pending" && study?.audit_status !== "pending") return;
     let live = true;
     const timer = window.setInterval(() => {
       request<Study>(path).then(s => { if (live) setStudy(s); }).catch(() => {});
     }, 10000);
     return () => { live = false; window.clearInterval(timer); };
-  }, [study?.coach_status, path]);
+  }, [study?.coach_status, study?.audit_status, path]);
   function select(i: number) {
     if (onStage) { onStage(i); return; }
     setIndex(i); setPly(0); setAnswer(false); setLine(null); setError("");
@@ -77,7 +79,7 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage,
   async function retryCoach() {
     try {
       await request(path + "/coach", {});
-      setStudy(s => s ? { ...s, coach_status: "pending" } : s);
+      setStudy(s => s ? { ...s, coach_status: "pending", audit_status: s.audit_status === "unavailable" ? "pending" : s.audit_status } : s);
     } catch (e) { setError((e as Error).message); }
   }
   if (!study || !current) return <div className="study-reader"><p>{error || "Loading study chapters…"}</p></div>;
@@ -90,6 +92,16 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage,
     </label>
     <h4>{current.title}</h4>
     {current.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+    {study.audit_status === "ready" && <details className="study-audit">
+      <summary>Stockfish checked the study lines · depth 12</summary>
+      {study.audit_warnings.length ? <>
+        <p>Some moves are shown for comparison or as traps. Stockfish found a stronger alternative in these positions.</p>
+        <ul>{study.audit_warnings.map((w,i)=><li key={i}>Line {w.line}, half-move {w.ply}: {w.played} · alternative {w.alternative}</li>)}</ul>
+      </> : <p>No moves crossed the audit’s evaluation-loss threshold.</p>}
+    </details>}
+    {study.audit_status === "live" && <p className="hint">Stockfish checks practice moves and calculates optional example continuations.</p>}
+    {study.audit_status === "pending" && <p className="hint">Stockfish is checking the study lines…</p>}
+    {study.audit_status === "unavailable" && <button onClick={() => void retryCoach()}>Retry line checks</button>}
     {study.coach_notes[index] && <div className="study-coach-note"><strong>Coach insight</strong><p>{study.coach_notes[index]}</p></div>}
     {study.coach_status === "pending" && <p className="hint">Coach is preparing additional insights…</p>}
     {study.coach_status === "unavailable" && <button onClick={() => void retryCoach()}>Retry coach insights</button>}

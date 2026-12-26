@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.models import Activity
 from ml.coaching import llm
+from ml.curriculum import verify
+import chess.engine
 from ml.curriculum.study import REVISION, chapters
 
 _lock = threading.Lock()
@@ -77,17 +79,25 @@ def parse_notes(raw, count):
 def generate(bind, kind, lesson_id, key):
     try:
         material = chapters(kind, lesson_id)
+        warnings, checks = [], []
+        if kind in ("opening", "concept"):
+            verify.ensure(bind, kind, lesson_id)
+            with Session(bind) as db:
+                _, warnings = verify.status(db, kind, lesson_id)
+                checks = verify.evidence(db, kind, lesson_id)
         prompt = [
             {"role": "system", "content":
              "You are a chess teacher. Expand each supplied chapter with one useful conceptual paragraph. "
              "Explain a causal connection between the position and the plan, and give a concrete way to "
              "recognise or test it. Add insight instead of repeating the chapter or using generic advice. "
              "Use only the supplied material. Each paragraph should be distinct, around 45 to 75 words. "
-             "Do not invent moves, variations, historical claims, evaluations or links. Do not use algebraic move notation. "
+             "Stockfish warnings identify teaching moves that may be inferior. Describe those as alternatives or mistakes, never as best play. "
+              "Do not invent moves, variations, historical claims, evaluations or links. Do not use algebraic move notation. "
              "Return only JSON in the form {\"notes\":[\"paragraph for chapter 1\"]}, one entry per chapter."},
-            {"role": "user", "content": json.dumps(
-                [{"title": c["title"], "paragraphs": c["paragraphs"], "question": c["question"],
-                  "answer": c["answer"]} for c in material])},
+            {"role": "user", "content": json.dumps({
+                "chapters": [{"title": c["title"], "paragraphs": c["paragraphs"], "question": c["question"],
+                              "answer": c["answer"]} for c in material],
+                "stockfish_warnings": warnings[:24], "stockfish_checks": checks[:24]})},
         ]
         with _worker:
             raw, model = llm.complete(prompt, max_tokens=3072, reasoning_budget=1024, visible_limit=6000)
@@ -97,7 +107,7 @@ def generate(bind, kind, lesson_id, key):
                 db.add(Activity(event_key=key, kind="study_coach_cache", count=1,
                                 details={"notes": notes, "model": model, "revision": REVISION}))
                 db.commit()
-    except (llm.CoachUnavailable, SQLAlchemyError, ValueError, TypeError, KeyError) as exc:
+    except (llm.CoachUnavailable, SQLAlchemyError, ValueError, TypeError, KeyError, OSError, TimeoutError, chess.engine.EngineError) as exc:
         log.warning("Course coach supplement unavailable for %s/%s (%s)",
                     kind, lesson_id, type(exc).__name__)
         with _lock:

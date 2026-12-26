@@ -266,3 +266,7 @@
 .difficulty-meter { display:inline-flex; gap:3px; align-items:center; }
 .difficulty-meter i { width:8px; height:8px; border-radius:2px; background:#35474b; }
 .difficulty-meter i.filled { background:#69cbb5; }
+
+.study-audit { margin:.65rem 0; color:var(--muted, #a7babd); font-size:.82rem; }
+.study-audit summary { cursor:pointer; font-weight:600; }
+.study-audit ul { max-height:12rem; overflow-y:auto; padding-left:1.2rem; }

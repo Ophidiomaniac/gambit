@@ -12,7 +12,7 @@ from ml.openings.details import DETAILS
 from ml.endgames.course import BY_ID as ENDGAMES_BY_ID, TECHNIQUES
 from ml.coaching.service import CoachError
 
-REVISION = "2026-12-26-2"
+REVISION = "2026-12-26-3"
 
 
 @lru_cache(maxsize=128)

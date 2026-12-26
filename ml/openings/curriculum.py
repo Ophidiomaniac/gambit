@@ -426,4 +426,14 @@ def session(db, lesson_id, action, stage=None, move=None):
     data.update(stage=at, stages=states)
     row.details = data
     db.commit()
-    return view(lesson, at, state, data, feedback, wrong)
+    result = view(lesson, at, state, data, feedback, wrong)
+    if at in (2, 3, 4, 5, 6, 8) and not state["done"]:
+        from ml.curriculum import verify
+        options = units(lesson, at)
+        if options:
+            line = options[min(state["unit"], len(options)-1)]["line"]
+            path = state["path"]
+            if len(path) < len(line):
+                result["coach"] += verify.advice(db, "opening", lesson.id, board_at(path),
+                                                  chess.Move.from_uci(line[len(path)]))
+    return result

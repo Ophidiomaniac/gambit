@@ -33,3 +33,20 @@ and legal replays remain available if it is offline.
 The difficulty levels in `difficulty.py` are editorial teaching estimates.
 They reflect prerequisites, forcing variations and planning demands for a
 beginner. They are not Elo ratings or engine evaluations.
+
+## Stockfish checks
+
+Opening and concept examples are audited at depth 12. The audit compares each
+scripted move with Stockfish's preferred move from the same position and records
+alternatives when the estimated loss reaches 100 centipawns. Deliberate traps
+remain in the lesson and are marked as examples. The coach receives the cached
+position evidence. Depth-limited results can change with engine version or depth.
+
+Run `python -m ml.curriculum.verify` in the backend container to populate the
+cache. Use `--kind opening`, `--kind concept`, or `--lesson ID` to limit it.
+Endgame practice checks moves with Stockfish at depth 15 and can use installed
+Syzygy tables. Optional endgame replays are calculated on request.
+
+The triangulation starting positions are drawn from the position examples at
+https://chess-with-me.com/learn/endgame/triangulation . Gambit calculates its own
+continuations locally.
