@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 const prefix = "gambit:tab:v1:";
 const navigationEvent = "gambit-navigation";
 const navigationKeys = ["workspace-page", "practice-tag", "review-id", "review-target",
-  "learnings-section", "selected-gambit", "opening-lesson", "endgame-lesson", "concept-lesson:"];
+  "learnings-section", "selected-gambit", "opening-lesson", "endgame-lesson", "concept-lesson:", "pattern-lesson"];
 const isNavigationKey = (key: string) => navigationKeys.some(k => k.endsWith(":") ? key.startsWith(k) : key === k);
 let pending: ReturnType<typeof setTimeout> | undefined;
 

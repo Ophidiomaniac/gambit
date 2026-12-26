@@ -29,13 +29,18 @@ def stage_progress(db):
             data = row.details or {}
             if kind != "course_progress":
                 data = upgrade(data, endgame=kind == "endgame_progress")
+            limit = 24 if ident == "exchange-workshop" else stage_count
             completed[ident] = sum(1 for k, state in data.get("stages", {}).items()
-                                   if k.isdigit() and 0 <= int(k) < stage_count and state.get("done"))
-        result[name] = {"done": sum(completed.values()), "total": len(ids) * stage_count}
+                                   if k.isdigit() and 0 <= int(k) < limit and state.get("done"))
+        result[name] = {"done": sum(completed.values()), "total": sum(24 if i == "exchange-workshop" else stage_count for i in ids)}
     gambits = result["gambits_lessons"]
     gambits["total"] += 10 * len(GAMBIT_PARENTS)
     for row in rows:
         if row.kind == "course_progress" and row.event_key.removeprefix("course:") in GAMBIT_PARENTS:
             gambits["done"] += sum(1 for k, state in (row.details or {}).get("stages", {}).items()
                                    if k.isdigit() and 0 <= int(k) < 10 and state.get("done"))
+    pattern_rows = list(db.scalars(select(Activity).where(Activity.kind == "pattern_progress")))
+    from ml.patterns.catalog import PATTERNS
+    result["patterns_lessons"] = {"done": sum(len(set(r.details.get("completed", []))) for r in pattern_rows),
+                                  "total": len(PATTERNS) * 10}
     return result

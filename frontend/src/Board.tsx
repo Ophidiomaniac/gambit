@@ -24,10 +24,10 @@ function Arrow({move,flipped,rank,warning=false}:{move:string;flipped:boolean;ra
   const pts=[[x+nx*.09,y+ny*.09],[bx+nx*.09,by+ny*.09],[bx+nx*.25,by+ny*.25],[ex,ey],[bx-nx*.25,by-ny*.25],[bx-nx*.09,by-ny*.09],[x-nx*.09,y-ny*.09]];
   return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={warning?"#e45252":["#167a50","#27965f","#4fae75"][rank]} opacity={warning ? .48 : [.78,.57,.40][rank]}/>;
 }
-export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free,badge,warningArrow,wrongSquare,hintSquare,moveDuration=190}:{
+export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free,badge,warningArrow,wrongSquare,hintSquare,focusSquare,moveDuration=190}:{
   fen:string;info:BoardInfo|null;flipped:boolean;selected:string|null;last:string|null;
   onSelect:(sq:string)=>void;onMove:(from:string,to:string)=>void;arrows:string[];free:boolean;warningArrow?:string|null;badge?:{square:string;label:string}|null;
-  wrongSquare?:string|null;hintSquare?:string|null;moveDuration?:number;
+  wrongSquare?:string|null;hintSquare?:string|null;focusSquare?:string|null;moveDuration?:number;
 }){
   const pieces=squares(fen),ref=useRef<HTMLDivElement>(null),previous=useRef(fen);
   const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
@@ -53,7 +53,7 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
       const sq=file+rank,piece=pieces[sq],dark=(files.indexOf(file)+rank)%2===1;
       const checked=!!info?.check && piece===(info.turn==="white"?"K":"k");
       return <button key={sq} data-square={sq}
-        className={["square",dark?"dark":"light",selected===sq||hintSquare===sq?"selected":"",checked?"in-check":"",last&&(last.slice(0,2)===sq||last.slice(2,4)===sq)?"last":""].join(" ")}
+        className={["square",dark?"dark":"light",selected===sq||hintSquare===sq?"selected":"",focusSquare===sq?"focus-piece":"",checked?"in-check":"",last&&(last.slice(0,2)===sq||last.slice(2,4)===sq)?"last":""].join(" ")}
         aria-label={sq+(piece?" "+(piece===piece.toUpperCase()?"white ":"black ")+piece.toUpperCase():"")}
         onClick={()=>onSelect(sq)}
         onDragOver={e=>{if(free||targets.has(sq)){e.preventDefault();e.dataTransfer.dropEffect="move"}}}

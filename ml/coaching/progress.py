@@ -167,6 +167,9 @@ def report(db):
     lesson_stages = stage_progress(db)
     lesson_totals = {"opening_lessons": len(COURSE), "endgame_lessons": len(COURSES)}
     lesson_totals.update({c + "_lessons": sum(l.category == c for l in LESSONS) for c in CATEGORIES})
+    from ml.patterns.catalog import PATTERNS
+    lesson_totals["patterns_lessons"] = len(PATTERNS)
+    other["patterns_lessons"] = sum(r.count for r in db.scalars(select(Activity).where(Activity.kind == "pattern_completed")))
     lesson_totals["opening_lessons"] -= len(GAMBIT_PARENTS)
     lesson_totals["gambits_lessons"] += len(GAMBIT_PARENTS)
     puzzle_total = db.scalar(select(func.count(Puzzle.id)).where(Puzzle.active.is_(True))) or 0
