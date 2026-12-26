@@ -58,12 +58,16 @@ export function EndgamesView(){
     {error&&<p className="error" role="alert">{error}</p>}
     {!course||!state?<section className="card concept-catalog"><h2>Endgame catalogue</h2>
       <p className="hint">Study positions with kings, pawns and pieces, then practise the technique.</p>
-      <div className="opening-grid">{courses.map(c=><article className="lesson-item" key={c.id}>
-        <span className="eyebrow">{groups.find(g=>g.ids.includes(c.id))?.title??"Endgame"}</span>
-        <h4>{c.title}</h4><p className="hint">{c.idea}</p><DifficultyBadge difficulty={c.difficulty}/>
-        <div className="course-card-bottom"><span>{c.completed.length}/9 stages</span>
-          <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===9?0:undefined)}>{c.completed.length===9?"Revisit":c.started?"Resume":"Start"}</button></div>
-      </article>)}</div>
+      {[...groups, {title:"Other endings",description:"Additional endgame techniques.",
+        ids:courses.filter(c=>!groups.some(g=>g.ids.includes(c.id))).map(c=>c.id)}]
+        .filter(g=>g.ids.length>0).map(g=><section className="catalog-group" key={g.title}>
+          <h3>{g.title}</h3><p className="hint">{g.description}</p>
+          <div className="opening-grid">{courses.filter(c=>g.ids.includes(c.id)).map(c=><article className="lesson-item" key={c.id}>
+            <h4>{c.title}</h4><p className="hint">{c.idea}</p><DifficultyBadge difficulty={c.difficulty}/>
+            <div className="course-card-bottom"><span>{c.completed.length}/9 stages</span>
+              <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===9?0:undefined)}>{c.completed.length===9?"Revisit":c.started?"Resume":"Start"}</button></div>
+          </article>)}</div>
+        </section>)}
     </section>:<>
       <div className="course-title"><h2>{course.title}</h2><button onClick={()=>{setCourse(null);setState(null);refresh()}}>All endgames</button></div>
       <div className="course-layout"><section className="course-board">
