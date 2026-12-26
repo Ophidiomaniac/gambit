@@ -1,3 +1,4 @@
+import { useTabState } from "./tabState";
 import React, { useEffect, useState } from "react";
 import type { Difficulty } from "./DifficultyBadge";
 import { OpeningsView } from "./OpeningsView";
@@ -9,9 +10,9 @@ type Gambit = {id:string;title:string;idea:string;started:boolean;stage:number;c
 type Section = "openings" | "endgames" | ConceptCategory;
 
 export function LearningsView(){
-  const [section,setSection]=useState<Section|null>(null);
+  const [section,setSection]=useTabState<Section|null>("learnings-section",null,true);
   const [openingGambits,setOpeningGambits]=useState<Gambit[]>([]);
-  const [selectedGambit,setSelectedGambit]=useState<string|null>(null);
+  const [selectedGambit,setSelectedGambit]=useTabState<string|null>("selected-gambit",null,true);
   const [counts,setCounts]=useState<Partial<Record<Section,number>>>({});
   useEffect(()=>{
     Promise.all([fetch("/api/openings"),fetch("/api/training/endgames"),fetch("/api/learning")]).then(async ([a,b,c])=>{

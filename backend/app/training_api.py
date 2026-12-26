@@ -36,6 +36,11 @@ def next_puzzle(body: PuzzleSelection | None = None, db: Session = Depends(get_d
     return call(service.next_puzzle, db, body.theme if body else None)
 
 
+@router.get("/puzzles/{attempt_id}")
+def puzzle_attempt(attempt_id: int, db: Session = Depends(get_db)):
+    return call(service.get_attempt, db, attempt_id)
+
+
 @router.post("/puzzles/{attempt_id}")
 def answer(attempt_id: int, body: Answer, db: Session = Depends(get_db)):
     return call(service.answer, db, attempt_id, body.move, body.give_up, body.retry)

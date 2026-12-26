@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import { useTabState } from "./tabState";
+import React, { useEffect, useState, useRef } from "react";
 import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
 import { Board } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
@@ -33,6 +34,8 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit }: {
   category: ConceptCategory; openingGambits?: (Lesson & {parent:string})[]; onOpenGambit?: (id:string) => void
 }) {
+  const [remembered,setRemembered]=useTabState<string|null>("concept-lesson:"+category,null,true);
+  const attempted=useRef<string|null>(null);
   const [catalog, setCatalog] = useState<Lesson[]>([]), [lesson, setLesson] = useState<Lesson | null>(null);
   const [state, setState] = useState<CourseState | null>(null), [info, setInfo] = useState<BoardInfo | null>(null);
   const [selected, setSelected] = useState<string | null>(null), [promotion, setPromotion] = useState<string[]>([]);
@@ -41,6 +44,12 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
   const path = conceptPaths[category];
   function refresh() { request<Lesson[]>("?category=" + category).then(setCatalog).catch(e => setError(e.message)); }
   useEffect(() => { refresh(); }, [category]);
+  useEffect(()=>{
+    if(!remembered){attempted.current=null;if(lesson){setLesson(null);setState(null)}return}
+    if(lesson?.id===remembered||busy||attempted.current===remembered)return;
+    const target=catalog.find(l=>l.id===remembered);
+    if(target){attempted.current=remembered;void action(target,"open")}
+  },[remembered,catalog,lesson,busy]);
   useEffect(() => {
     setInfo(null); setSelected(null);
     if (!state?.fen) return;
@@ -51,8 +60,8 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
   }, [state?.fen]);
   async function action(l: Lesson, act: Action, stage?: number, move?: string) {
     if (busy) return;
-    setBusy(true); setError(""); setHint(false); setSelected(null); setPromotion([]);
-    try { setState(await request<CourseState>("/" + l.id + "/session", { action: act, stage, move })); setLesson(l); }
+    attempted.current=l.id;setBusy(true); setError(""); setHint(false); setSelected(null); setPromotion([]);
+    try { setState(await request<CourseState>("/" + l.id + "/session", { action: act, stage, move })); setLesson(l);setRemembered(l.id); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const playable = !!state && (state.stage === 6 || state.stage === 7) && !state.done && !busy;
@@ -67,7 +76,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
     if (selected && info?.legal.some(m => m.uci.slice(0, 2) === selected && m.uci.slice(2, 4) === sq)) { move(selected, sq); return; }
     setSelected(info?.legal.some(m => m.uci.slice(0, 2) === sq) && selected !== sq ? sq : null);
   }
-  function close() { setLesson(null); setState(null); setError(""); refresh(); }
+  function close() { setRemembered(null);setLesson(null); setState(null); setError(""); refresh(); }
   return <div className="course-view">
     <div className="heading"><div><div className="eyebrow">TRAINING / LEARNINGS</div><h1>{path.title}</h1>
       <p>{path.description}</p></div></div>

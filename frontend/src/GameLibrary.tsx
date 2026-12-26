@@ -1,3 +1,4 @@
+import { useTabState } from "./tabState";
 import React, { useEffect, useRef, useState } from "react";
 import { reviewRequest } from "./reviewApi";
 import { libraryRequest, type Account, type Job, type LibraryGame } from "./libraryApi";
@@ -10,9 +11,9 @@ const resultNames: Record<string, string> = {win:"Win", loss:"Loss", draw:"Draw"
 export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active:boolean}){
   const [accounts,setAccounts]=useState<Account[]>([]),[username,setUsername]=useState("");
   const [job,setJob]=useState<Job|null>(null),[working,setWorking]=useState(false),[error,setError]=useState("");
-  const [games,setGames]=useState<LibraryGame[]>([]),[total,setTotal]=useState(0),[offset,setOffset]=useState(0);
-  const [colour,setColour]=useState(""),[outcome,setOutcome]=useState("");
-  const [search,setSearch]=useState(""),[revision,setRevision]=useState(0);
+  const [games,setGames]=useState<LibraryGame[]>([]),[total,setTotal]=useState(0),[offset,setOffset]=useTabState<number>("library-offset",0);
+  const [colour,setColour]=useTabState<string>("library-colour",""),[outcome,setOutcome]=useTabState<string>("library-outcome","");
+  const [search,setSearch]=useTabState<string>("library-search",""),[revision,setRevision]=useState(0);
   const [loading,setLoading]=useState(false);
   const [source,setSource]=useState(""),[pgn,setPgn]=useState(""),[pgnColour,setPgnColour]=useState("white");
   const listTop=useRef<HTMLDivElement>(null);

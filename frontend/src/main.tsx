@@ -4,6 +4,7 @@ import { post, type Position, type BoardInfo, type Game, type Analysis } from ".
 import { Board, squares } from "./Board";
 import { Piece } from "./Piece";
 import { Icon } from "./Icon";
+import { useTabState, writeTab, clearTab, initializeHistory } from "./tabState";
 import { AuthGate } from "./AuthGate";
 import { GameLibrary } from "./GameLibrary";
 import { ActivityView } from "./ActivityView";
@@ -39,13 +40,13 @@ function lineGroups(fen:string,moves:string[]){
   return groups;
 }
 function App(){
-  const [view,setView]=useState<"analysis"|"games"|"activity"|"review"|"coach"|"openings"|"bot"|"puzzles">("analysis");
-  const [practiceTag,setPracticeTag]=useState<string|null>(null);
-  const [reviewId,setReviewId]=useState<number|null>(null);
-  const [reviewTarget,setReviewTarget]=useState<{analysisId:number;ply:number}|null>(null);
-  const [positions,setPositions]=useState<Position[]>([start]);
-  const [original,setOriginal]=useState<Position[]>([start]);
-  const [index,setIndex]=useState(0),[info,setInfo]=useState<BoardInfo|null>(null);
+  const [view,setView]=useTabState<"analysis"|"games"|"activity"|"review"|"coach"|"openings"|"bot"|"puzzles">("workspace-page","analysis",true);
+  const [practiceTag,setPracticeTag]=useTabState<string|null>("practice-tag",null,true);
+  const [reviewId,setReviewId]=useTabState<number|null>("review-id",null,true);
+  const [reviewTarget,setReviewTarget]=useTabState<{analysisId:number;ply:number}|null>("review-target",null,true);
+  const [positions,setPositions]=useTabState<Position[]>("analysis-positions",[start]);
+  const [original,setOriginal]=useTabState<Position[]>("analysis-original",[start]);
+  const [index,setIndex]=useTabState<number>("analysis-index",0),[info,setInfo]=useState<BoardInfo|null>(null);
   const [selected,setSelected]=useState<string|null>(null),[promote,setPromote]=useState<string[]>([]);
   const [flipped,setFlipped]=useState(false),[analysis,setAnalysis]=useState<Analysis|null>(null);
   const [busy,setBusy]=useState(false),[playing,setPlaying]=useState(false);
@@ -55,7 +56,7 @@ function App(){
   const [draft,setDraft]=useState<string|null>(null),[tool,setTool]=useState("move");
   const [notice,setNotice]=useState("");
   const playback=useRef(0),previous=useRef(start.fen),soundOff=useRef(false);
-  const fen=draft??positions[index].fen;
+  const fen=draft??positions[index]?.fen??start.fen;
   soundOff.current=muted;
   useEffect(()=>{
     const unlock=()=>unlockAudio();
@@ -180,7 +181,7 @@ function App(){
       <span className="divider"/><nav className="main-nav" aria-label="Workspace">
         {(["analysis","games","bot","openings","puzzles"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
           {v==="games"?"Game library":v==="analysis"?"Board analysis":v==="bot"?"Play bot":v==="puzzles"?"Puzzles":"Learnings"}</button>)}
-      </nav><div className="account-nav"><button className={"profile-link "+(view==="activity"?"current":"")} onClick={()=>setView("activity")}>Profile</button><button className={"profile-link "+(view==="coach"?"current":"")} onClick={()=>{setPracticeTag(null);setView("coach")}}>Coach</button><button className="logout" onClick={()=>window.dispatchEvent(new Event("gambit-logout"))}>Sign out</button></div>
+      </nav><div className="account-nav"><button className={"profile-link "+(view==="activity"?"current":"")} onClick={()=>setView("activity")}>Profile</button><button className={"profile-link "+(view==="coach"?"current":"")} onClick={()=>{setPracticeTag(null);setView("coach")}}>Coach</button><button className="logout" onClick={()=>{clearTab();window.dispatchEvent(new Event("gambit-logout"))}}>Sign out</button></div>
     </header>
     <main>
       <div hidden={view!=="analysis"}>
@@ -266,7 +267,7 @@ function App(){
         </aside>
       </div>
       </div>
-      <div hidden={view!=="games"}><GameLibrary active={view==="games"} openGame={id=>{setReviewTarget(null);setReviewId(id);setView("review")}}/></div>
+      <div hidden={view!=="games"}><GameLibrary active={view==="games"} openGame={id=>{writeTab("review-position:"+id,0);setReviewTarget(null);setReviewId(id);setView("review")}}/></div>
       <div hidden={view!=="activity"}><ActivityView active={view==="activity"}/></div>
       {view==="openings"&&<LearningsView/>}
       {view==="puzzles"&&<GeneralPuzzles/>}
@@ -274,7 +275,7 @@ function App(){
       {view==="coach"&&(practiceTag!==null
         ? <div><div className="heading"><div><div className="eyebrow">COACH / PRACTICE</div><h1>Game practice</h1><p>Find the strongest move in positions from your games.</p></div></div>
             <CoachPractice key={practiceTag} tag={practiceTag==="all"?undefined:practiceTag} close={()=>setPracticeTag(null)}/></div>
-        : <CoachView openPractice={setPracticeTag} openReview={(id,analysisId,ply)=>{setReviewTarget({analysisId,ply});setReviewId(id);setView("review")}}/>)}
+        : <CoachView openPractice={setPracticeTag} openReview={(id,analysisId,ply)=>{writeTab("review-position:"+id,ply);setReviewTarget({analysisId,ply});setReviewId(id);setView("review")}}/>)}
       {view==="review"&&reviewId!==null&&<ReviewView gameId={reviewId} target={reviewTarget} back={()=>setView(reviewTarget?"coach":"games")}/>}
     </main>
     {notice&&<div className="toast" role="status">{notice}</div>}
@@ -287,4 +288,5 @@ function App(){
     </section></div>}
   </div>
 }
+initializeHistory();
 createRoot(document.getElementById("root")!).render(<AuthGate><App/></AuthGate>);

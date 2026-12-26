@@ -190,6 +190,13 @@ def finish(db, attempt, puzzle, solved):
                     count=1, details={"puzzle_id": puzzle.id, "theme": core(puzzle)}))
 
 
+def get_attempt(db, attempt_id):
+    attempt = db.get(PuzzleAttempt, attempt_id)
+    if not attempt:
+        raise CoachError(404, "Puzzle attempt not found")
+    return view(db, attempt)
+
+
 def answer(db, attempt_id, uci=None, give_up=False, retry=False):
     with _lock:
         attempt = db.get(PuzzleAttempt, attempt_id)

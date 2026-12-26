@@ -1,3 +1,4 @@
+import { readTab, writeTab } from "./tabState";
 import React, { useEffect, useRef, useState } from "react";
 import { post, type BoardInfo, type Game, type Position } from "./api";
 import { Board } from "./Board";
@@ -62,7 +63,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       if(!live)return;
       setMeta(m);setFlipped(m.colour==="black");setPositions(g.positions);
       setRunId(runs[0]?.id??null);
-      const at=target?Math.min(target.ply,g.positions.length-1):0;
+      const saved=readTab<number>("review-position:"+gameId,target?.ply??0);
+      const at=Math.max(0,Math.min(Number.isFinite(saved)?saved:0,g.positions.length-1));
       setIndex(at);setCoachPly(at);returnIndex.current=at;previous.current=g.positions[at].fen;
     }
     void load().catch(e=>{if(live)setError(e.message)});
@@ -124,7 +126,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   function mainGo(n:number){
     requestId.current++;setBusy(false);setBranch(null);
     const at=Math.max(0,Math.min(positions.length-1,n));setIndex(at);setCoachPly(at);setStep(0);setHumanError("");
-    returnIndex.current=at;setSelected(null);
+    returnIndex.current=at;writeTab("review-position:"+gameId,at);setSelected(null);
   }
   function navigate(n:number){
     if(branch){setBranch({...branch,index:Math.max(0,Math.min(branch.positions.length-1,n))});setSelected(null)}

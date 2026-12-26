@@ -1,3 +1,4 @@
+import { useTabState } from "./tabState";
 import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
 import { ThemePicker } from "./ThemePicker";
@@ -18,6 +19,7 @@ async function api<T>(path:string,body?:unknown):Promise<T>{
   return data as T;
 }
 export function GeneralPuzzles(){
+  const [attemptId,setAttemptId]=useTabState<number|null>("puzzle-attempt",null);
   const [stats,setStats]=useState<Stats|null>(null),[puzzle,setPuzzle]=useState<Puzzle|null>(null);
   const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null);
   const [hintSquare,setHintSquare]=useState<string|null>(null),[hintBusy,setHintBusy]=useState(false);
@@ -25,7 +27,7 @@ export function GeneralPuzzles(){
   const [preview,setPreview]=useState<Position[]|null>(null),[cursor,setCursor]=useState(0);
   const [historyCursor,setHistoryCursor]=useState<number|null>(null);
   const [replyPosition,setReplyPosition]=useState<PuzzlePosition|null>(null);
-  const [theme,setTheme]=useState(""),[themeChoice,setThemeChoice]=useState("");
+  const [theme,setTheme]=useTabState<string>("puzzle-theme",""),[themeChoice,setThemeChoice]=useState("");
   const historyIndex=historyCursor??Math.max(0,(puzzle?.history.length??1)-1);
   const viewedHistory=historyCursor===null?null:puzzle?.history[historyCursor];
   const fen=preview?.[cursor]?.fen??viewedHistory?.fen??replyPosition?.fen??puzzle?.fen;
@@ -33,9 +35,16 @@ export function GeneralPuzzles(){
   function refresh(){api<Stats>("puzzles").then(setStats).catch(e=>setError(e.message))}
   async function next(selectedTheme=theme){
     setBusy(true);setError("");setPreview(null);setCursor(0);setHistoryCursor(null);setSelected(null);setHintSquare(null);setPromotion([]);
-    try{setPuzzle(await api<Puzzle>("puzzles/next",{theme:selectedTheme||null}));setTheme(selectedTheme);refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
+    try{const p=await api<Puzzle>("puzzles/next",{theme:selectedTheme||null});setPuzzle(p);setAttemptId(p.id);setTheme(selectedTheme);refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
-  useEffect(()=>{void next()},[]);
+  useEffect(()=>{
+    let live=true;
+    if(attemptId){
+      api<Puzzle>("puzzles/"+attemptId).then(p=>{if(live){setPuzzle(p);refresh()}})
+        .catch(()=>{if(live){setAttemptId(null);void next()}});
+    }else void next();
+    return ()=>{live=false};
+  },[]);
   useEffect(()=>{
     setInfo(null);setSelected(null);setPromotion([]);
     if(!fen)return;

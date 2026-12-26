@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import { useTabState } from "./tabState";
+import React, { useEffect, useState, useRef } from "react";
 import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
 import { Board } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
@@ -24,12 +25,20 @@ async function api<T>(path:string,body?:unknown):Promise<T>{
   return data as T;
 }
 export function EndgamesView(){
+  const [remembered,setRemembered]=useTabState<string|null>("endgame-lesson",null,true);
+  const attempted=useRef<string|null>(null);
   const [courses,setCourses]=useState<Course[]>([]),[course,setCourse]=useState<Course|null>(null),[state,setState]=useState<State|null>(null);
   const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null),[hint,setHint]=useState(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[promotion,setPromotion]=useState<string[]>([]);
   const [studyPosition,setStudyPosition]=useState<StudyPosition|null>(null);
   function refresh(){api<Course[]>("").then(setCourses).catch(e=>setError(e.message))}
   useEffect(()=>{refresh()},[]);
+  useEffect(()=>{
+    if(!remembered){attempted.current=null;if(course){setCourse(null);setState(null)}return}
+    if(course?.id===remembered||busy||attempted.current===remembered)return;
+    const target=courses.find(c=>c.id===remembered);
+    if(target){attempted.current=remembered;void action(target,"open")}
+  },[remembered,courses,course,busy]);
   useEffect(()=>{
     setInfo(null);setSelected(null);
     if(!state?.fen)return;
@@ -38,8 +47,8 @@ export function EndgamesView(){
   },[state?.fen]);
   async function action(c:Course,act:string,stage?:number,move?:string){
     if(busy)return;
-    setBusy(true);setError("");setHint(false);setSelected(null);setPromotion([]);
-    try{setState(await api<State>("/"+c.id,{action:act,stage,move}));setCourse(c)}
+    attempted.current=c.id;setBusy(true);setError("");setHint(false);setSelected(null);setPromotion([]);
+    try{setState(await api<State>("/"+c.id,{action:act,stage,move}));setCourse(c);setRemembered(c.id)}
     catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   function move(from:string,to:string){
@@ -69,7 +78,7 @@ export function EndgamesView(){
           </article>)}</div>
         </section>)}
     </section>:<>
-      <div className="course-title"><h2>{course.title}</h2><button onClick={()=>{setCourse(null);setState(null);refresh()}}>All endgames</button></div>
+      <div className="course-title"><h2>{course.title}</h2><button onClick={()=>{setRemembered(null);setCourse(null);setState(null);refresh()}}>All endgames</button></div>
       <div className="course-layout"><section className="course-board">
         <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>{state.unit_count>0&&<span>Position {state.unit+1} / {state.unit_count}</span>}</div>
         <Board fen={state.stage<5?studyPosition?.fen??state.fen:state.fen} info={state.stage<5?null:info} flipped={state.stage<5?course.colour==="black":state.fen.split(" ")[1]==="b"} selected={selected} last={state.stage<5?studyPosition?.uci??null:state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
