@@ -23,3 +23,13 @@ inside the backend environment. Use `--lesson scotch` or `--limit 3` to
 limit the work. Use `--kind endgame` or `--kind concept` for other courses.
 The local language model is required for supplements. The authored chapters
 and legal replays remain available if it is offline.
+
+## Additional opening references
+
+* Deutz Gambit and the Max Lange transition — https://www.thechesswebsite.com/deutz-gambit/
+* Rousseau tactical examples and defensive alternatives — https://chessatlas.net/traps/rousseau
+* Two Knights Defence — https://chessopeningacademy.com/openings/two-knights-defence/
+
+The difficulty levels in `difficulty.py` are editorial teaching estimates.
+They reflect prerequisites, forcing variations and planning demands for a
+beginner. They are not Elo ratings or engine evaluations.

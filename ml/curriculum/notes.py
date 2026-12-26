@@ -130,3 +130,26 @@ CONCEPT_NOTES = {
     "hanging-pawns": ("Adjacent central pawns can gain space while lacking neighbouring pawn support.", "Keep pieces active behind the pair and compare the timing of an advance with maintaining tension.", "An advance may leave a backward pawn or an outpost. Check whether the opponent can blockade both pawns."),
     "passed-pawns": ("A passed pawn has no opposing pawn on its own or adjacent files able to stop it.", "Support the pawn with king or rook and calculate promotion races before advancing.", "The defender can blockade or sacrifice material to stop promotion. Count checks and captures in the race."),
 }
+
+OPENINGS.update({
+ "bishops": (
+  "Bc4 eyes f7 from move two. The uncommitted g1 knight makes the move order different from the Italian Game.",
+  "Choose a quiet d3 setup or prepare d4. Develop the knight when it supports your central plan.",
+  "Black can meet Bc4 with ...Nf6, ...Bc5 or ...c6. Against ...c6 and ...d5, check whether the bishop needs to move.",
+  "After development, compare central tension and king safety. A quick queen sortie can lose time if Black develops with threats."),
+ "two-knights": (
+  "The knights develop to f3 and c6 before ...Nf6 attacks e4. Ng5 adds a second attacker to f7.",
+  "Use ...d5 to counter in the centre. After exd5, ...Na5 attacks the bishop and changes the tactical balance.",
+  "The Fried Liver and Traxler are sharp branches. The former exposes the king after Nxf7; the latter counterattacks f2 and requires precise calculation.",
+  "When the forcing moves end, compare material with king safety. Complete development before trying to hold extra material."),
+ "deutz": (
+  "The Deutz arises in the Italian after both sides develop, White castles and plays d4. The centre can open immediately.",
+  "After ...exd4 consider e5, which attacks the f6 knight. Calculate ...d5 and the resulting exchanges before committing.",
+  "The Scotch reaches d4 earlier. Black can also capture on d4 with a bishop or knight, changing the tactical balance.",
+  "In open positions, development and exposed kings can outweigh a pawn. Recount material and forcing checks after each exchange."),
+ "rousseau": (
+  "Black answers Bc4 with ...f5, attacking e4. Advancing the f-pawn also opens lines toward the black king.",
+  "Against d3 or d4, calculate the central captures and develop the kingside. A pawn offer is only useful if the activity is real.",
+  "The classical Italian develops ...Bc5. White can decline the gambit, accept it or counter in the centre.",
+  "If the centre opens, prioritise king safety and development. If it closes, assess whether the f-file gives either side useful activity."),
+})

@@ -110,3 +110,26 @@ for _id, _lines in {
 }.items():
     _entry = DETAILS[_id]
     DETAILS[_id] = (*_entry[:4], _entry[4] + _lines)
+
+from ml.openings.extra import DETAILS as EXTRA_DETAILS
+DETAILS.update(EXTRA_DETAILS)
+# The same branches are available within their parent Italian course.
+_entry = DETAILS["italian"]
+DETAILS["italian"] = (*_entry[:3], _entry[3] + (
+    "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6",
+    "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d4 exd4 e5 d5",
+    "e4 e5 Nf3 Nc6 Bc4 f5 d3 fxe4 dxe4 Nf6"), _entry[4])
+GAMBIT_NOTES.update({
+ "deutz": "The Deutz offers central tension after castling. Following ...exd4, e5 attacks the knight and ...d5 counterattacks the bishop. The resulting Max Lange positions require calculation.",
+ "rousseau": "The Rousseau offers the f-pawn to challenge e4. White can decline or open the centre; check king safety and development before accepting complications.",
+})
+
+from ml.openings.extra import BRANCHES
+for _id, _branches in BRANCHES.items():
+    _entry = DETAILS[_id]
+    DETAILS[_id] = (*_entry[:3], _entry[3] + tuple(b[1] for b in _branches), _entry[4])
+
+from ml.openings.extra import TACTICAL_BRANCHES
+for _id, _branches in TACTICAL_BRANCHES.items():
+    _entry = DETAILS[_id]
+    DETAILS[_id] = (*_entry[:3], _entry[3] + tuple(b[1] for b in _branches), _entry[4])

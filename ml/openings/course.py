@@ -39,6 +39,8 @@ COURSE = (
     Lesson("kings", "King's Indian Defence", "black", "Fianchetto the bishop and prepare a central or kingside counterattack.",
            ("d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O",)),
 )
+from ml.openings.extra import COURSES as EXTRA_COURSES
+COURSE += tuple(Lesson(i, title, side, idea, (line,)) for i, title, side, idea, line in EXTRA_COURSES)
 BY_ID = {lesson.id: lesson for lesson in COURSE}
 
 

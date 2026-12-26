@@ -7,7 +7,8 @@ from sqlalchemy import select
 
 from app.models import Activity
 from ml.openings.course import BY_ID
-from ml.openings.details import DETAILS, GAMBIT_NOTES
+from ml.openings.details import DETAILS, GAMBIT_NOTES, BRANCHES
+from ml.openings.extra import LINE_NOTES, TACTICAL_BRANCHES
 from ml.coaching.exploration import move_description
 from ml.coaching.human_steps import current_rating
 from ml.coaching.service import CoachError
@@ -23,7 +24,8 @@ GUIDED = {2, 4}
 # The moves needed to establish each opening before Maia takes over.
 IDENTITY_PLIES = {"scotch": 5, "vienna": 3, "slav": 4, "scandinavian": 2,
                   "italian": 5, "ruy": 5, "sicilian": 2, "french": 2,
-                  "caro": 2, "queens": 3, "london": 5, "kings": 4}
+                  "caro": 2, "queens": 3, "london": 5, "kings": 4,
+                  "bishops": 3, "two-knights": 6, "deutz": 9, "rousseau": 6}
 
 
 def moves_for(line):
@@ -143,6 +145,7 @@ COMPARISONS = {
     "scotch": "italian", "vienna": "king_gambit", "italian": "ruy", "ruy": "italian",
     "queens": "london", "london": "queens", "sicilian": "open_game", "french": "caro",
     "caro": "french", "slav": "queens", "scandinavian": "caro", "kings": "slav",
+    "bishops": "italian", "two-knights": "italian", "deutz": "scotch", "rousseau": "italian",
 }
 EXTRA_EXAMPLES = {
     "king_gambit": ("King's Gambit", "e4 e5 f4 exf4 Nf3 d5"),
@@ -201,6 +204,11 @@ def view(lesson, stage, state, all_state, feedback="", wrong=False, pending=Fals
                     coach += " " + move_description(previous, last)
             if stage in GUIDED:
                 coach = (coach + " Next, play " + before.san(chess.Move.from_uci(expected)) + ". " + detail).strip()
+    if stage in (4, 5, 6, 8) and unit:
+        for title, line, explanation in LINE_NOTES.get(lesson.id, ()) + BRANCHES.get(lesson.id, ()) + TACTICAL_BRANCHES.get(lesson.id, ()):
+            if unit["line"] == moves_for(line):
+                coach = title + ": " + explanation + " " + coach
+                break
     if stage == 9 and not coach:
         coach = "Play the opening against a rating-matched opponent. You can undo and retry any move."
     replay = chess.Board()
