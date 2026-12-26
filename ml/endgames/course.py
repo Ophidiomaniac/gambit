@@ -25,6 +25,34 @@ COURSES = (
     ("minor-ending", "Minor-piece endings", "Improve the minor piece and king, and watch pawn weaknesses and passed pawns.",
      ("8/5pk1/6p1/8/2B5/5P2/6K1/4n3 w - - 0 1", "8/5pk1/6p1/8/3N4/5P2/6K1/4b3 w - - 0 1", "8/4pk2/6p1/8/3B4/5P2/6K1/2b5 w - - 0 1")),
 )
+COURSES += (
+    ("ladder-mate", "Ladder mate",
+     "Use two rooks to cut off successive ranks or files and drive the king to the edge.",
+     ("8/1R6/8/8/8/8/8/1R2K1k1 w - - 0 1",
+      "8/1R6/5R2/8/8/8/8/4K1k1 w - - 0 1",
+      "8/8/8/8/8/8/7R/k1K4R w - - 0 1")),
+    ("bishop-pair-mate", "Two bishops and king mate",
+     "Coordinate bishops on opposite colours with your king to confine the enemy king.",
+     ("8/8/8/8/8/8/7B/k1K4B w - - 0 1",
+      "8/8/6B1/8/5B2/8/2K5/k7 w - - 0 1",
+      "8/8/8/5B2/8/4B3/8/5K1k w - - 0 1")),
+    ("bishop-knight-mate", "Bishop and knight mate",
+     "Drive the king toward a corner controlled by your bishop, coordinating the knight and king.",
+     ("1B6/8/8/8/8/8/k1KN4/8 w - - 0 1",
+      "8/8/8/8/8/8/2KB4/k3N3 w - - 0 1",
+      "3B4/8/8/8/2N5/1K6/8/1k6 w - - 0 1")),
+    ("two-knights-mate", "Two knights mating patterns",
+     "Recognise mating patterns with two knights. They cannot force mate against a lone king.",
+     ("8/8/8/8/6N1/3N4/8/5K1k w - - 0 1",
+      "8/8/8/8/4N3/5N1K/8/7k w - - 0 1",
+      "8/8/8/8/6N1/5NK1/8/7k w - - 0 1")),
+)
+TECHNIQUES = {
+    "ladder-mate": "Keep the rooks far enough apart to protect one another. Alternate checks to shrink the king's space, and avoid stalemate.",
+    "bishop-pair-mate": "The bishops cover both square colours. Use the king to close escape squares, then move the bishops forward without giving up control.",
+    "bishop-knight-mate": "The bishop controls only one colour. Use the king and knight to steer the defender toward a matching corner, checking for stalemate.",
+    "two-knights-mate": "A lone king can avoid a forced mate against two knights. These positions teach the mating net when the defender is already trapped. An enemy pawn can sometimes change the theory.",
+}
 BY_ID = {c[0]: c for c in COURSES}
 STAGES = ("Introduction", "Guided practice", "Practice", "Challenges", "Mastery")
 _lock = threading.Lock()
@@ -80,7 +108,8 @@ def view(course, stage, state, data, feedback=""):
     return {"stage": stage, "stages": list(STAGES), "completed": [int(k) for k,v in data["stages"].items() if v["done"]],
             "fen": board.fen(), "last_uci": last, "done": state["done"], "unit": state["unit"],
             "unit_count": len(positions(course, stage)), "attempts": state["attempts"], "correct": state["correct"],
-            "coach": feedback or state.get("feedback") or course[2], "plan": course[2], "hint": expected}
+            "coach": feedback or state.get("feedback") or TECHNIQUES.get(course[0], course[2]),
+            "plan": course[2], "hint": expected}
 
 
 def session(db, course_id, action, stage=None, uci=None):
@@ -124,7 +153,7 @@ def session(db, course_id, action, stage=None, uci=None):
                 feedback = move_description(board, move) + " Try another move. " + (course[2] if at < 3 else "Look for a more effective continuation.")
             else:
                 state["correct"] += 1
-                feedback = move_description(board, move) + " " + course[2]
+                feedback = move_description(board, move) + " " + TECHNIQUES.get(course_id, course[2])
                 path = state["path"] + [uci]
                 board.push(move)
                 if opponent and not board.is_game_over() and chess.Move.from_uci(opponent) in board.legal_moves:

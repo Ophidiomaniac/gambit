@@ -7,7 +7,8 @@ type Course={id:string;title:string;idea:string;started:boolean;stage:number;com
 type State={stage:number;stages:string[];completed:number[];fen:string;last_uci:string|null;done:boolean;
   unit:number;unit_count:number;attempts:number;correct:number;coach:string;plan:string;hint:string|null};
 const groups=[
-  {title:"Basic mates",description:"Learn to checkmate with a queen or rook and an active king.",ids:["queen-mate","rook-mate"]},
+  {title:"Mating techniques",description:"Coordinate your king and pieces to confine the defender and recognise mating patterns.",
+    ids:["queen-mate","rook-mate","ladder-mate","bishop-pair-mate","bishop-knight-mate","two-knights-mate"]},
   {title:"Pawn endings",description:"Use opposition, key squares and accurate tempo counting.",ids:["opposition","pawn-race"]},
   {title:"Piece endings",description:"Improve piece activity and coordinate with your king.",ids:["rook-activity","minor-ending"]},
 ];
