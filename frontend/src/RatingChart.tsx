@@ -5,7 +5,7 @@ import type { Progress } from "./progressApi";
 const series=[
   {key:"chesscom",name:"Chess.com Rapid",color:"#ef626b"},
   {key:"gambit",name:"Gambit estimate",color:"#32d5c5"},
-  {key:"general_puzzle",name:"Puzzle rating",color:"#b582f1"}
+  {key:"general_puzzle",name:"Puzzle skill",color:"#b582f1"}
 ] as const;
 const day=86400000;
 const dayValue=(date:string)=>Date.parse(indiaDay(date)+"T00:00:00Z");

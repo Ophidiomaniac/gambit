@@ -38,6 +38,15 @@ def test_positive_coach_fallback_separates_actual_and_suggested_replies():
     assert steps[0]["title"].startswith("Why this great")
 
 
+def test_coach_line_capture_facts_block_false_material_claims():
+    from ml.coaching.evidence import capture_facts
+    fen = "rnb2rk1/pp2qp2/2p1pn1p/4N1p1/2BP3B/2Q3R1/PPP2P1P/2KR4 w - - 0 17"
+    facts = capture_facts(fen, ["h4g5", "h6g5", "g3g5", "g8h8"])
+    assert facts["white_captures"] == ["pawn", "pawn"]
+    assert facts["black_captures"] == ["bishop"]
+    assert facts["checks"] == [{"colour": "white", "move": "Rxg5+"}]
+
+
 def test_reanalysis_overwrites_single_review(client):
     pgn = '[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 *'
     game = client.post("/api/library/games/import-pgn", json={"pgn": pgn, "colour": "white"}).json()

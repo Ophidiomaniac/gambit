@@ -83,6 +83,10 @@
 .theme-pills{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .puzzle-summary{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-bottom:16px}
 .puzzle-summary>div{display:grid;gap:2px}.puzzle-summary strong{font-size:23px;color:#9ae5c6}
+.puzzle-progress{display:flex;align-items:center;gap:12px;margin:0 0 12px;color:#acc7bd;font-size:12px;font-weight:650}
+.puzzle-progress>div{display:flex;align-items:center;gap:8px}
+.puzzle-progress i{width:12px;height:12px;border:1.5px solid #72858a;border-radius:50%;background:transparent;transition:background .18s ease,box-shadow .18s ease,border-color .18s ease}
+.puzzle-progress i.complete{background:#70d9b0;border-color:#70d9b0}.puzzle-progress i.current{box-shadow:0 0 0 4px #70d9b033,0 0 12px #70d9b0aa}
 .puzzle-summary p{flex:1 1 180px;margin:0}.puzzle-themes{margin-top:18px}
 .theme-rate{display:inline-block;width:48px;height:6px;background:#344149;border-radius:5px;overflow:hidden;margin-right:6px;vertical-align:middle}
 .theme-rate i{display:block;height:100%;background:#71cba9}

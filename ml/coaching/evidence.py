@@ -6,7 +6,28 @@ from ml.coaching.pressure import move_pressure
 from ml.coaching.move_facts import describe_move
 from ml.coaching.milestones import along
 
-VERSION = "3"
+VERSION = "4"
+
+
+def capture_facts(fen, moves):
+    """Summarize verified captures and checks from one legal engine line."""
+    board = chess.Board(fen)
+    result = {"white_captures": [], "black_captures": [], "checks": []}
+    for raw in moves:
+        move = chess.Move.from_uci(raw)
+        if move not in board.legal_moves:
+            break
+        colour = chess.COLOR_NAMES[board.turn]
+        if board.is_capture(move):
+            victim = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(move.to_square)
+            if victim:
+                result[colour + "_captures"].append(chess.piece_name(victim))
+        gives_check = board.gives_check(move)
+        san = board.san(move)
+        board.push(move)
+        if gives_check:
+            result["checks"].append({"colour": colour, "move": san})
+    return result
 
 
 def variation(fen, moves, limit=8):
@@ -45,7 +66,8 @@ def position_evidence(move, next_move=None, rich=False):
     for line in (move.lines or [])[:3]:
         pv = variation(move.fen_before, line.get("uci", []))
         if pv["uci"]:
-            lines.append({**pv, "cp": line.get("cp"), "mate": line.get("mate")})
+            lines.append({**pv, "cp": line.get("cp"), "mate": line.get("mate"),
+                          "capture_facts": capture_facts(move.fen_before, pv["uci"])})
     hints = clues(board, played, lines[0]["uci"][0] if lines else None, inaccurate)
     tags = []
     if move.forced:

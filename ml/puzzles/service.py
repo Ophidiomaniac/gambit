@@ -29,11 +29,30 @@ def stats(db):
             row = themes.setdefault(theme, {"attempts": 0, "solved": 0})
             row["attempts"] += 1
             row["solved"] += int(attempt.status == "solved")
-    sources = dict(db.execute(select(Puzzle.source, func.count(Puzzle.id)).group_by(Puzzle.source)).all())
+    sources = dict(db.execute(select(Puzzle.source, func.count(Puzzle.id)).where(Puzzle.active.is_(True))
+                              .group_by(Puzzle.source)).all())
     return {"sources": sources, "rating": attempts[-1].rating_after if attempts else 1200,
             "calibration_done": min(CALIBRATION, len(attempts)), "calibration_total": CALIBRATION,
             "attempts": len(attempts), "solved": sum(a.status == "solved" for a in attempts),
-            "themes": themes, "available": len(list(db.scalars(select(Puzzle.id))))}
+            "themes": themes, "available": db.scalar(select(func.count(Puzzle.id)).where(Puzzle.active.is_(True)))}
+
+
+def objective(puzzle):
+    themes = {str(theme).lower() for theme in (puzzle.themes or [])}
+    for name, text in (("mate in one", "Find a forced checkmate in one move."),
+                       ("mate in two", "Find a forced checkmate in two moves."),
+                       ("mate in three", "Find a forced checkmate in three moves.")):
+        if name in themes:
+            return text
+    if "checkmate" in themes:
+        return "Find a forced checkmate sequence."
+    if "material gain" in themes or "hanging piece" in themes or "capturing the defender" in themes:
+        return "Find a sequence that wins material."
+    if "trade" in themes or "exchange" in themes:
+        return "Find a favourable trade or exchange."
+    if any(theme in themes for theme in ("fork", "pin", "skewer", "discovered attack", "sacrifice")):
+        return "Find a tactical sequence that creates a lasting advantage."
+    return "Find a sequence that improves your position."
 
 
 def board_for(puzzle, ply):
@@ -48,10 +67,18 @@ def board_for(puzzle, ply):
 def view(db, attempt):
     puzzle = db.get(Puzzle, attempt.puzzle_id)
     board, last = board_for(puzzle, attempt.ply)
+    history_board = chess.Board(puzzle.fen)
+    history_last = puzzle.last_uci
+    history = [{"fen": history_board.fen(), "last_uci": history_last}]
+    for uci in puzzle.solution[:attempt.ply]:
+        history_board.push_uci(uci)
+        history_last = uci
+        history.append({"fen": history_board.fen(), "last_uci": history_last})
     complete = attempt.status != "active"
     if attempt.off_line_uci:
         last = attempt.off_line_uci
         board.push_uci(last)
+        history.append({"fen": board.fen(), "last_uci": last})
     return {"id": attempt.id, "fen": board.fen(), "last_uci": last, "status": attempt.status,
             "solver_colour": puzzle.fen.split()[1],
             "wrong_move": bool(attempt.off_line_uci and not complete),
@@ -61,7 +88,7 @@ def view(db, attempt):
             "calibration": attempt.calibration, "hint_used": attempt.hint_used,
             "themes": puzzle.themes if complete else [],
             "solution": puzzle.solution if complete else [], "start_fen": puzzle.fen if complete else None,
-            "puzzle_rating": puzzle.rating, "source": puzzle.source,
+            "history": history, "goal": objective(puzzle), "puzzle_rating": puzzle.rating, "source": puzzle.source,
             "source_id": puzzle.source_id if complete else None, "game_url": puzzle.game_url if complete else None}
 
 
@@ -74,7 +101,7 @@ def next_puzzle(db):
         calibration = len(history) < CALIBRATION
         offsets = (-300, 200, 0, -150, 300, -250, 150, 0, -100, 100)
         target = max(600, min(2600, rating + (offsets[len(history)] if calibration else 0)))
-        puzzles = list(db.scalars(select(Puzzle)))
+        puzzles = list(db.scalars(select(Puzzle).where(Puzzle.active.is_(True))))
         if not puzzles: raise CoachError(503, "The general puzzle bank has not been generated yet.")
         seen = {a.puzzle_id for a in history}
         pool = [p for p in puzzles if p.id not in seen]

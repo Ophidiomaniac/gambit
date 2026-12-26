@@ -9,6 +9,7 @@ class Puzzle(Base):
     __tablename__ = "general_puzzles"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     fingerprint: Mapped[str] = mapped_column(String(64), unique=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", index=True)
     fen: Mapped[str] = mapped_column(String(128))
     last_uci: Mapped[str | None] = mapped_column(String(5), nullable=True)
     solution: Mapped[list] = mapped_column(JSON)

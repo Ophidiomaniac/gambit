@@ -3,7 +3,7 @@ import pytest
 from sqlalchemy import select
 from app.database import get_db
 from app.main import app
-from app.puzzle_models import Puzzle
+from app.puzzle_models import Puzzle, PuzzleAttempt
 from app.study_models import RatingEvent
 from ml.endgames.course import COURSES
 from ml.tactics.traits import move_traits
@@ -23,9 +23,12 @@ def test_puzzles_resume_multi_move_and_calibrate(client):
     first = client.post("/api/training/puzzles/next", json={}).json()
     assert first["last_uci"] == "e7e5" and first["solver_moves"] == 2 and not first["themes"]
     assert 900 <= first["puzzle_rating"] <= 1450 and not first["solution"]
+    assert first["history"] == [{"fen": first["fen"], "last_uci": "e7e5"}]
+    assert first["goal"] == "Find a sequence that improves your position."
     assert client.post("/api/training/puzzles/next", json={}).json()["id"] == first["id"]
     middle = client.post(f"/api/training/puzzles/{first['id']}", json={"move": "g1f3"}).json()
     assert middle["status"] == "active" and middle["last_uci"] == "b8c6"
+    assert len(middle["history"]) == 3 and middle["history"][-1]["fen"] == middle["fen"]
     assert middle["before_reply"]["last_uci"] == "g1f3"
     assert chess.Board(middle["before_reply"]["fen"]).turn == chess.BLACK
     result = client.post(f"/api/training/puzzles/{first['id']}", json={"move": "f1b5"}).json()
@@ -101,6 +104,35 @@ def test_rating_change_depends_on_player_and_puzzle_ratings():
     assert change(1200, 1063, hint_used=True, wrong_after_hint=True) == -4
     assert change(1200, 1063, solved=False) == -6
     assert change(1200, 1400, solved=False) == -14
+
+
+def test_puzzle_objectives_give_a_small_theme_hint():
+    from types import SimpleNamespace
+    from ml.puzzles.service import objective
+    assert objective(SimpleNamespace(themes=["Mate in one"])) == "Find a forced checkmate in one move."
+    assert objective(SimpleNamespace(themes=["Mate in two"])) == "Find a forced checkmate in two moves."
+    assert objective(SimpleNamespace(themes=["Material gain"])) == "Find a sequence that wins material."
+    assert objective(SimpleNamespace(themes=["Trade"])) == "Find a favourable trade or exchange."
+
+
+def test_puzzle_theme_tags_a_direct_rook_trade():
+    from ml.puzzles.themes import puzzle_themes
+    fen = "r2r2k1/8/8/8/8/8/8/R2R2K1 w - - 0 1"
+    assert "Trade" in puzzle_themes(fen, ["d1d8", "a8d8"])
+
+
+def test_inactive_generated_puzzles_are_excluded_from_the_bank(client):
+    db = next(app.dependency_overrides[get_db]())
+    seed(db)
+    rows = list(db.scalars(select(Puzzle).order_by(Puzzle.id)))
+    rows[0].active = False
+    db.commit()
+    stats = client.get("/api/training/puzzles").json()
+    assert stats["sources"]["generated"] == len(rows) - 1
+    assert stats["available"] == len(rows) - 1
+    puzzle = client.post("/api/training/puzzles/next", json={}).json()
+    attempt = db.scalar(select(PuzzleAttempt).order_by(PuzzleAttempt.id.desc()))
+    assert attempt.puzzle_id != rows[0].id
 
 
 def test_game_practice_does_not_change_puzzle_or_gambit_rating(client):
