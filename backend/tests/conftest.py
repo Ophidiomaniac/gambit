@@ -18,6 +18,7 @@ def close_endgame_engine_after_tests():
 @pytest.fixture(autouse=True)
 def isolated_database(monkeypatch):
     monkeypatch.setenv("GAMBIT_SESSION_SECRET", "test-session-secret")
+    monkeypatch.setenv("GAMBIT_COACH_WORKERS", "1")
     from ml.coaching import study
     monkeypatch.setattr(study, "schedule", lambda *args: None)
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)

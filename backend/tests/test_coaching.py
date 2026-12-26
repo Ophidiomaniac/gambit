@@ -124,3 +124,28 @@ def test_coaching_must_finish_before_review_is_published(client, monkeypatch, re
     ready = client.get(f"/api/reviews/{run}").json()
     assert ready["status"] == "complete" and len(ready["moves"]) == 2
     assert all(c["model"] == "test-model" for c in ready["coaching"].values())
+
+
+def test_saved_coaching_runs_in_parallel(monkeypatch):
+    import threading
+    import time
+    class FakeSession:
+        def __init__(self, bind): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def scalars(self, query): return range(8)
+    lock = threading.Lock()
+    counts = {"active": 0, "peak": 0, "finished": 0}
+    def generate(*args):
+        with lock:
+            counts["active"] += 1
+            counts["peak"] = max(counts["peak"], counts["active"])
+        time.sleep(.03)
+        with lock:
+            counts["active"] -= 1
+            counts["finished"] += 1
+    monkeypatch.setenv("GAMBIT_COACH_WORKERS", "4")
+    monkeypatch.setattr(study, "Session", FakeSession)
+    monkeypatch.setattr(study, "refine_position", generate)
+    study.refine(1, None, None, strict=True)
+    assert counts["finished"] == 8 and counts["peak"] == 4

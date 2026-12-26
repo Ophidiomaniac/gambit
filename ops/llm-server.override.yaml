@@ -9,17 +9,17 @@ services:
       - --port
       - "8000"
       - --alias
-      - ${GAMBIT_LLM_MODEL_ALIAS:-mugiwara-9b}
+      - ${LLM_MODEL_NAME:-local-model}
       - --n-gpu-layers
       - "99"
       - --ctx-size
-      - "24576"
+      - "${LLM_CONTEXT_SIZE:-49152}"
       - --parallel
-      - "4"
+      - "${LLM_PARALLEL_SLOTS:-8}"
       - --flash-attn
-      - "on"
+      - "${LLM_FLASH_ATTENTION:-on}"
       - --batch-size
-      - "2048"
+      - "${LLM_BATCH_SIZE:-2048}"
       - --ubatch-size
-      - "512"
+      - "${LLM_UBATCH_SIZE:-512}"
       - --kv-unified
