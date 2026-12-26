@@ -41,7 +41,7 @@ def test_puzzles_resume_multi_move_and_calibrate(client):
         client.post(f"/api/training/puzzles/{p['id']}", json={"give_up": True}).raise_for_status()
     stats = client.get("/api/training/puzzles").json()
     assert stats["calibration_done"] == 10 and stats["attempts"] == 10
-    assert stats["themes"]["Development"] == {"attempts": 10, "solved": 1}
+    assert stats["themes"]["Positional improvement"] == {"attempts": 10, "solved": 1, "correct": 1}
     assert not client.post("/api/training/puzzles/next", json={}).json()["calibration"]
     assert len(list(db.scalars(select(RatingEvent).where(RatingEvent.kind == "general_puzzle")))) == 10
 
@@ -90,7 +90,8 @@ def test_rating_change_depends_on_player_and_puzzle_ratings():
             pass
 
     def change(player_rating, puzzle_rating, *, hint_used=False, wrong_after_hint=False, solved=True):
-        puzzle = SimpleNamespace(id=1, rating=puzzle_rating, themes=[])
+        puzzle = SimpleNamespace(id=1, rating=puzzle_rating, themes=["Positional improvement"],
+                                 fen=chess.STARTING_FEN, solution=["g1f3"])
         attempt = SimpleNamespace(id=1, rating_before=player_rating, calibration=False,
                                   hint_used=hint_used, had_wrong_move=wrong_after_hint,
                                   wrong_after_hint=wrong_after_hint)
@@ -109,16 +110,18 @@ def test_rating_change_depends_on_player_and_puzzle_ratings():
 def test_puzzle_objectives_give_a_small_theme_hint():
     from types import SimpleNamespace
     from ml.puzzles.service import objective
-    assert objective(SimpleNamespace(themes=["Mate in one"])) == "Find a forced checkmate in one move."
-    assert objective(SimpleNamespace(themes=["Mate in two"])) == "Find a forced checkmate in two moves."
-    assert objective(SimpleNamespace(themes=["Material gain"])) == "Find a sequence that wins material."
-    assert objective(SimpleNamespace(themes=["Trade"])) == "Find a favourable trade or exchange."
+    def goal(theme):
+        return objective(SimpleNamespace(themes=[theme], fen=chess.STARTING_FEN, solution=["g1f3"]))
+    assert goal("Mate in 1") == "Find a forced checkmate in one move."
+    assert goal("Mate in 2") == "Find a forced checkmate in two moves."
+    assert goal("Material gain") == "Find a sequence that wins material."
+    assert goal("Trade") == "Find a favourable exchange."
 
 
 def test_puzzle_theme_tags_a_direct_rook_trade():
     from ml.puzzles.themes import puzzle_themes
     fen = "r2r2k1/8/8/8/8/8/8/R2R2K1 w - - 0 1"
-    assert "Trade" in puzzle_themes(fen, ["d1d8", "a8d8"])
+    assert puzzle_themes(fen, ["d1d8", "a8d8"]) == ["Exchange"]
 
 
 def test_inactive_generated_puzzles_are_excluded_from_the_bank(client):

@@ -98,6 +98,19 @@
 .puzzle-progress i{width:12px;height:12px;border:1.5px solid #72858a;border-radius:50%;background:transparent;transition:background .18s ease,box-shadow .18s ease,border-color .18s ease}
 .puzzle-progress i.complete{background:#70d9b0;border-color:#70d9b0}.puzzle-progress i.current{box-shadow:0 0 0 4px #70d9b033,0 0 12px #70d9b0aa}
 .puzzle-summary p{flex:1 1 180px;margin:0}.puzzle-themes{margin-top:18px}
+.theme-picker{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:14px 0}
+.theme-picker select{max-width:100%;background:#233137;color:inherit;border:1px solid #42545b;border-radius:8px;padding:8px}
+.theme-performance button{font-size:12px;padding:5px 10px}
+@media(max-width:600px){
+  .theme-performance,.theme-performance tbody{display:block;width:100%}
+  .theme-performance thead{display:none}
+  .theme-performance tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 0;border-bottom:1px solid #344149}
+  .theme-performance th,.theme-performance td{padding:0;border:0;text-align:left}
+  .theme-performance th{grid-column:1 / -1}
+  .theme-performance td[data-label]::before{content:attr(data-label);display:block;color:#a8bcb4;font-size:11px}
+  .theme-performance .theme-play{grid-column:1 / -1}
+  .theme-performance .theme-rate{display:none}
+}
 .theme-rate{display:inline-block;width:48px;height:6px;background:#344149;border-radius:5px;overflow:hidden;margin-right:6px;vertical-align:middle}
 .theme-rate i{display:block;height:100%;background:#71cba9}
 .puzzle-source-link{display:inline-block;margin:8px 0;color:#a0e5cc;font-size:13px}

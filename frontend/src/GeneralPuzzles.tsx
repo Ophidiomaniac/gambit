@@ -3,11 +3,11 @@ import { Board } from "./Board";
 import { post, type BoardInfo, type Position } from "./api";
 
 type Stats={sources:Record<string,number>;rating:number;calibration_done:number;calibration_total:number;attempts:number;solved:number;
-  themes:Record<string,{attempts:number;solved:number}>;available:number};
+  correct:number;themes:Record<string,{attempts:number;solved:number;correct:number}>;available_themes:string[];available:number};
 type PuzzlePosition={fen:string;last_uci:string|null};
 type Puzzle={id:number;fen:string;last_uci:string|null;status:"active"|"solved"|"failed";ply:number;
   solver_colour:"w"|"b";wrong_move:boolean;before_reply?:PuzzlePosition|null;history:PuzzlePosition[];goal:string;
-  solver_moves:number;source:string;source_id:string|null;game_url:string|null;rating:number;rating_change:number|null;calibration:boolean;hint_used:boolean;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number};
+  solver_moves:number;source:string;source_id:string|null;game_url:string|null;rating:number;rating_change:number|null;calibration:boolean;hint_used:boolean;accurate:boolean|null;themes:string[];solution:string[];start_fen:string|null;puzzle_rating:number};
 
 async function api<T>(path:string,body?:unknown):Promise<T>{
   const r=await fetch("/api/training/"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -24,14 +24,15 @@ export function GeneralPuzzles(){
   const [preview,setPreview]=useState<Position[]|null>(null),[cursor,setCursor]=useState(0);
   const [historyCursor,setHistoryCursor]=useState<number|null>(null);
   const [replyPosition,setReplyPosition]=useState<PuzzlePosition|null>(null);
+  const [theme,setTheme]=useState(""),[themeChoice,setThemeChoice]=useState("");
   const historyIndex=historyCursor??Math.max(0,(puzzle?.history.length??1)-1);
   const viewedHistory=historyCursor===null?null:puzzle?.history[historyCursor];
   const fen=preview?.[cursor]?.fen??viewedHistory?.fen??replyPosition?.fen??puzzle?.fen;
   const canPlay=puzzle?.status==="active"&&!puzzle.wrong_move&&!busy&&!hintBusy&&!preview&&historyCursor===null;
   function refresh(){api<Stats>("puzzles").then(setStats).catch(e=>setError(e.message))}
-  async function next(){
+  async function next(selectedTheme=theme){
     setBusy(true);setError("");setPreview(null);setCursor(0);setHistoryCursor(null);setSelected(null);setHintSquare(null);setPromotion([]);
-    try{setPuzzle(await api<Puzzle>("puzzles/next",{}));refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
+    try{setPuzzle(await api<Puzzle>("puzzles/next",{theme:selectedTheme||null}));setTheme(selectedTheme);refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   useEffect(()=>{void next()},[]);
   useEffect(()=>{
@@ -85,6 +86,7 @@ export function GeneralPuzzles(){
     {stats&&<section className="card puzzle-summary"><div><span className="hint">Your puzzle rating</span><strong>{stats.rating}</strong></div>
       <div><span className="hint">Calibration</span><strong>{stats.calibration_done} / {stats.calibration_total}</strong></div>
       <div><span className="hint">Solved</span><strong>{stats.solved} / {stats.attempts}</strong></div>
+      <div><span className="hint">Unaided accuracy</span><strong>{stats.attempts?Math.round(100*stats.correct/stats.attempts)+"%":"—"}</strong></div>
       <span className="hint">Bank · {Object.entries(stats.sources).map(([name,n])=>name+" "+n).join(" · ")}</span>
       <p className="hint">{stats.calibration_done<stats.calibration_total?"The first 10 results use larger rating adjustments.":"Puzzles now match your current rating."}</p>
     </section>}
@@ -113,7 +115,7 @@ export function GeneralPuzzles(){
     </section><aside className="course-side"><section className="card course-coach"><h2>Training feedback</h2>
       <p className="course-feedback" role="status">{puzzle.wrong_move?"That move misses the solution. Undo it when you’re ready to try again.":
         replyPosition?"Opponent is replying…":puzzle.status==="active"?puzzle.goal:
-        puzzle.status==="solved"?"Sequence solved.": "Solution revealed. Replay the full line to see the idea."}</p>
+        puzzle.status==="solved"?(puzzle.accurate?"Sequence solved without help.":"Sequence solved after a retry or hint. It counts as solved, with no unaided accuracy credit."): "Solution revealed. Replay the full line to see the idea."}</p>
       {puzzle.status!=="active"&&<>
         {puzzle.rating_change!=null&&<p className="hint">Your rating · <strong>{puzzle.rating}</strong> ({puzzle.rating_change>0?"+":""}{puzzle.rating_change})</p>}
         {preview&&<p className="solution-line"><strong>Solution</strong> · {preview.slice(1).map(p=>p.san).filter(Boolean).join(" ")}</p>}
@@ -123,10 +125,16 @@ export function GeneralPuzzles(){
         <button className="primary" disabled={busy} onClick={()=>void next()}>Next puzzle</button></>}
     </section></aside></div>}
     {stats&&<section className="card puzzle-themes"><h2>Performance by theme</h2>
-      <p className="hint">Each completed puzzle contributes to every theme it contains.</p>
-      {Object.keys(stats.themes).length?<table className="move-stats-table"><thead><tr><th>Theme</th><th>Solved</th><th>Attempts</th><th>Success</th></tr></thead>
+      <p className="hint">Each puzzle has one core theme. Accuracy counts solves without mistakes or hints. Retried solves still count as solved.</p>
+      <div className="theme-picker"><label htmlFor="theme-choice">Practice a theme</label>
+        <select id="theme-choice" value={themeChoice} onChange={e=>setThemeChoice(e.target.value)}>
+          <option value="">Mixed themes</option>{stats.available_themes.map(t=><option key={t} value={t}>{t}</option>)}
+        </select><button className="primary" disabled={busy} onClick={()=>void next(themeChoice)}>Play selected</button>
+        {theme&&<span className="hint">Current filter · {theme}</span>}</div>
+      {Object.keys(stats.themes).length?<table className="move-stats-table theme-performance"><thead><tr><th>Theme</th><th>Solved</th><th>Attempts</th><th>Accuracy</th><th>Practice</th></tr></thead>
         <tbody>{Object.entries(stats.themes).sort((a,b)=>b[1].attempts-a[1].attempts).map(([t,v])=><tr key={t}><th>{t}</th>
-          <td>{v.solved}</td><td>{v.attempts}</td><td><div className="theme-rate"><i style={{width:100*v.solved/v.attempts+"%"}}/></div>{Math.round(100*v.solved/v.attempts)}%</td></tr>)}</tbody></table>:
+          <td data-label="Solved">{v.solved}</td><td data-label="Attempts">{v.attempts}</td><td data-label="Accuracy"><div className="theme-rate"><i style={{width:100*v.correct/v.attempts+"%"}}/></div>{Math.round(100*v.correct/v.attempts)}%</td>
+          <td className="theme-play"><button disabled={busy||!stats.available_themes.includes(t)} onClick={()=>{setThemeChoice(t);void next(t);window.scrollTo({top:0,behavior:"smooth"})}}>Play</button></td></tr>)}</tbody></table>:
         <p className="empty">Complete a puzzle to see your theme statistics.</p>}
     </section>}
   </div>

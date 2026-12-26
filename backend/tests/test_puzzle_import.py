@@ -13,7 +13,7 @@ def test_lichess_row_starts_after_the_preface_move_and_keeps_attribution():
     assert board.turn == chess.WHITE
     assert puzzle["last_uci"] == "e8d7"
     assert puzzle["solution"] == ["a2e6", "d7d8", "f7f8"]
-    assert "Mate in two" in puzzle["themes"]
+    assert puzzle["themes"] == ["Mate in 2"]
     assert puzzle["source_id"] == "00sHx"
 
 

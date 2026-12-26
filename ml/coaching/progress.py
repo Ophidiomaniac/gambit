@@ -130,11 +130,24 @@ def report(db):
     learned = list(db.scalars(select(Activity).where(Activity.kind == "learning_lesson_completed")))
     for category in ("gambits", "traps", "midgame", "calculation", "defense", "structures"):
         other[category + "_lessons"] = sum(event.count for event in learned if event.details.get("category") == category)
+    from ml.openings.course import COURSE
+    from ml.endgames.course import COURSES
+    from ml.learning.catalog import LESSONS, CATEGORIES
+    from app.puzzle_models import Puzzle, PuzzleAttempt
+    from sqlalchemy import func
+    lesson_totals = {"opening_lessons": len(COURSE), "endgame_lessons": len(COURSES)}
+    lesson_totals.update({c + "_lessons": sum(l.category == c for l in LESSONS) for c in CATEGORIES})
+    puzzle_total = db.scalar(select(func.count(Puzzle.id)).where(Puzzle.active.is_(True))) or 0
+    puzzle_solved = db.scalar(select(func.count(func.distinct(PuzzleAttempt.puzzle_id)))
+                             .join(Puzzle, Puzzle.id == PuzzleAttempt.puzzle_id)
+                             .where(Puzzle.active.is_(True), PuzzleAttempt.status == "solved")) or 0
     return {"game_results": game_results, "phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
             "ratings": ratings, "retained_labels": dict(retained_labels), "retained_traits": dict(retained_traits),
             "retained_moves": sum(retained_labels.values()), "owner_labels": dict(counts), "player_labels": {k: dict(v) for k, v in by_player.items()},
             "recent_games": recent[:20], "practice": {"attempts": len(attempts), "correct": correct},
             "training_progress": {"game_puzzles": {"total": len(available) + archived_solved, "solved": solved_count,
-                                                    "remaining": len(available) - len(available & solved)}, **other},
+                                                    "remaining": len(available) - len(available & solved)},
+                                  "lesson_totals": lesson_totals,
+                                  "general_puzzle_bank": {"solved": puzzle_solved, "total": puzzle_total}, **other},
             "rating_note": "Ratings are provisional estimates. "
                            "Gambit combines analyzed move quality and practice, starting from Chess.com or 1200."}

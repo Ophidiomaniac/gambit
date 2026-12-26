@@ -9,6 +9,7 @@ from app.models import Activity, utcnow
 from app.puzzle_models import Puzzle, PuzzleAttempt
 from app.study_models import RatingEvent
 from ml.coaching.service import CoachError
+from ml.puzzles.themes import THEMES, primary_theme
 
 _lock = threading.Lock()
 CALIBRATION = 10
@@ -19,27 +20,66 @@ def finished(db):
                            .order_by(PuzzleAttempt.id)))
 
 
+def core(puzzle):
+    return primary_theme(puzzle.fen, puzzle.solution, puzzle.themes)
+
+
+def accurate(attempt):
+    # Solving after a retry still counts as solved, but not as an unaided success.
+    return attempt.status == "solved" and not attempt.had_wrong_move and not attempt.hint_used
+
+
 def stats(db):
     attempts = finished(db)
     themes = {}
     for attempt in attempts:
         puzzle = db.get(Puzzle, attempt.puzzle_id)
         if not puzzle: continue
-        for theme in puzzle.themes:
-            row = themes.setdefault(theme, {"attempts": 0, "solved": 0})
-            row["attempts"] += 1
-            row["solved"] += int(attempt.status == "solved")
+        theme = core(puzzle)
+        row = themes.setdefault(theme, {"attempts": 0, "solved": 0, "correct": 0})
+        row["attempts"] += 1
+        row["solved"] += int(attempt.status == "solved")
+        row["correct"] += int(accurate(attempt))
     sources = dict(db.execute(select(Puzzle.source, func.count(Puzzle.id)).where(Puzzle.active.is_(True))
                               .group_by(Puzzle.source)).all())
     return {"sources": sources, "rating": attempts[-1].rating_after if attempts else 1200,
             "calibration_done": min(CALIBRATION, len(attempts)), "calibration_total": CALIBRATION,
             "attempts": len(attempts), "solved": sum(a.status == "solved" for a in attempts),
-            "themes": themes, "available": db.scalar(select(func.count(Puzzle.id)).where(Puzzle.active.is_(True)))}
+            "correct": sum(accurate(a) for a in attempts), "themes": themes,
+            "available_themes": sorted({core(p) for p in db.scalars(select(Puzzle).where(Puzzle.active.is_(True)))},
+                                       key=THEMES.index),
+            "available": db.scalar(select(func.count(Puzzle.id)).where(Puzzle.active.is_(True)))}
 
 
 def objective(puzzle):
+    theme = core(puzzle)
+    goals = {
+        "Fork": "Find a move that attacks multiple targets.",
+        "Pin": "Find a way to restrict an opposing piece with a pin.",
+        "Skewer": "Find a forcing attack on pieces along the same line.",
+        "Discovered attack": "Find a move that opens a line for another piece.",
+        "Deflection": "Find a way to draw a defender away from its duty.",
+        "Remove the defender": "Find a way to remove a key defender.",
+        "Interference": "Find a way to interrupt the connection between enemy pieces.",
+        "Sacrifice": "Find a promising sacrifice and calculate the continuation.",
+        "Trapped piece": "Find a way to restrict and win an opposing piece.",
+        "Promotion": "Find a sequence that promotes a pawn.",
+        "Passed pawn": "Find a way to use a passed pawn.",
+        "Hanging piece": "Find a way to win an undefended or vulnerable piece.",
+        "Exchange": "Find a favourable exchange.",
+        "Material gain": "Find a sequence that wins material.",
+        "King attack": "Find a way to increase pressure on the enemy king.",
+        "Defensive move": "Find the move that addresses the opponent's threat.",
+        "Positional improvement": "Find a sequence that improves your position.",
+    }
+    if theme in goals:
+        return goals[theme]
     themes = {str(theme).lower() for theme in (puzzle.themes or [])}
-    for name, text in (("mate in one", "Find a forced checkmate in one move."),
+    for name, text in (("mate in 1", "Find a forced checkmate in one move."),
+                       ("mate in 2", "Find a forced checkmate in two moves."),
+                       ("mate in 3", "Find a forced checkmate in three moves."),
+                       ("mate in 4+", "Find a longer forced checkmate."),
+                       ("mate in one", "Find a forced checkmate in one move."),
                        ("mate in two", "Find a forced checkmate in two moves."),
                        ("mate in three", "Find a forced checkmate in three moves.")):
         if name in themes:
@@ -86,22 +126,31 @@ def view(db, attempt):
             "rating": attempt.rating_after if complete else attempt.rating_before,
             "rating_change": attempt.rating_after - attempt.rating_before if complete else None,
             "calibration": attempt.calibration, "hint_used": attempt.hint_used,
-            "themes": puzzle.themes if complete else [],
+            "accurate": accurate(attempt) if complete else None,
+            "themes": [core(puzzle)] if complete else [],
             "solution": puzzle.solution if complete else [], "start_fen": puzzle.fen if complete else None,
             "history": history, "goal": objective(puzzle), "puzzle_rating": puzzle.rating, "source": puzzle.source,
             "source_id": puzzle.source_id if complete else None, "game_url": puzzle.game_url if complete else None}
 
 
-def next_puzzle(db):
+def next_puzzle(db, theme=None):
     with _lock:
-        active = db.scalar(select(PuzzleAttempt).where(PuzzleAttempt.status == "active").order_by(PuzzleAttempt.id.desc()))
-        if active: return view(db, active)
+        if theme is not None and theme not in THEMES:
+            raise CoachError(422, "Unknown puzzle theme")
+        for active in db.scalars(select(PuzzleAttempt).where(PuzzleAttempt.status == "active")
+                                 .order_by(PuzzleAttempt.id.desc())):
+            if theme is None or core(db.get(Puzzle, active.puzzle_id)) == theme:
+                return view(db, active)
         history = finished(db)
         rating = history[-1].rating_after if history else 1200
         calibration = len(history) < CALIBRATION
         offsets = (-300, 200, 0, -150, 300, -250, 150, 0, -100, 100)
         target = max(600, min(2600, rating + (offsets[len(history)] if calibration else 0)))
         puzzles = list(db.scalars(select(Puzzle).where(Puzzle.active.is_(True))))
+        if theme is not None:
+            puzzles = [p for p in puzzles if core(p) == theme]
+        if theme is not None and not puzzles:
+            raise CoachError(404, "No active puzzles for this theme")
         if not puzzles: raise CoachError(503, "The general puzzle bank has not been generated yet.")
         seen = {a.puzzle_id for a in history}
         pool = [p for p in puzzles if p.id not in seen]
@@ -138,7 +187,7 @@ def finish(db, attempt, puzzle, solved):
     db.add(RatingEvent(event_key=f"general-puzzle:{attempt.id}", kind="general_puzzle",
                        rating=attempt.rating_after, details={"puzzle_id": puzzle.id, "solved": solved}))
     db.add(Activity(event_key=f"general-puzzle:{attempt.id}", kind="general_puzzle_solved" if solved else "general_puzzle_failed",
-                    count=1, details={"puzzle_id": puzzle.id, "themes": puzzle.themes}))
+                    count=1, details={"puzzle_id": puzzle.id, "theme": core(puzzle)}))
 
 
 def answer(db, attempt_id, uci=None, give_up=False, retry=False):

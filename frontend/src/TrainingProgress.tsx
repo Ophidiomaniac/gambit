@@ -2,19 +2,20 @@ import React from "react";
 import type { Progress } from "./progressApi";
 
 export function TrainingProgress({progress}:{progress:Progress["training_progress"]}){
-  const game=progress.game_puzzles;
-  const counts=[["General puzzles",progress.general_puzzles],["Opening lessons",progress.opening_lessons],
-    ["Opening challenges",progress.opening_challenges],["Endgame lessons",progress.endgame_lessons],
-    ["Endgame challenges",progress.endgame_challenges],["Gambit lessons",progress.gambits_lessons],
-    ["Trap lessons",progress.traps_lessons],["Midgame lessons",progress.midgame_lessons],
-    ["Calculation lessons",progress.calculation_lessons],["Defensive technique lessons",progress.defense_lessons],
-    ["Pawn structure lessons",progress.structures_lessons]] as const;
+  const lessons=[["Openings","opening_lessons"],["Endgames","endgame_lessons"],
+    ["Gambits","gambits_lessons"],["Traps","traps_lessons"],["Midgame strategies","midgame_lessons"],
+    ["Calculation","calculation_lessons"],["Defensive technique","defense_lessons"],
+    ["Pawn structures","structures_lessons"]] as const;
+  const rows=[{label:"Game practice",done:progress.game_puzzles.solved,total:progress.game_puzzles.total},
+    {label:"General puzzles",done:progress.general_puzzle_bank.solved,total:progress.general_puzzle_bank.total},
+    ...lessons.map(([label,key])=>({label,done:progress[key],total:progress.lesson_totals[key]??0}))];
   return <section className="card training-progress"><h2>Training progress</h2>
-    <p className="hint">Unique game positions solved and completed training activities.</p>
-    <div className="training-total"><strong>Game practice puzzles</strong><span>{game.solved} / {game.total} solved</span></div>
-    <div className="report-track"><i style={{width:(game.total?100*game.solved/game.total:0)+"%"}}/></div>
-    <p className="hint">{game.remaining} positions left to solve.</p>
-    <div className="training-counts">{counts.map(([label,count])=><div key={label}><span>{label}</span><strong>{count} completed</strong></div>)}</div>
-
+    <p className="hint">Solved positions and completed lessons.</p>
+    <div className="training-bars">{rows.map(({label,done,total})=><div className="training-bar-row" key={label}>
+      <span>{label}</span><div className="report-track" role="progressbar" aria-label={label}
+        aria-valuemin={0} aria-valuemax={total||1} aria-valuenow={Math.min(done,total)}>
+        <i style={{width:(total?Math.min(100,100*done/total):0)+"%"}}/></div>
+      <small>{done} / {total}</small>
+    </div>)}</div>
   </section>
 }

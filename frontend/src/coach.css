@@ -101,6 +101,10 @@ button.compact{padding:5px 9px;font-size:12px}
 .training-counts{display:grid;gap:8px;margin:14px 0;font-size:13px}
 .training-counts>div{border-bottom:1px solid #344248;padding:5px 0}
 .training-counts strong{font-weight:500;color:#adbfbd}
+.training-bars{display:grid;gap:9px;margin-top:14px;max-width:520px}
+.training-bar-row{display:grid;grid-template-columns:minmax(95px,1fr) minmax(40px,1fr) minmax(48px,auto);align-items:center;gap:9px;font-size:12px}
+.training-bar-row .report-track{width:100%;height:6px}
+.training-bar-row small{color:#adbfbd;text-align:right;white-space:nowrap;font-size:11px}
 
 .continuation-card .review-line{min-height:29px}.results-table{width:100%;border-collapse:collapse;text-align:left}.results-table th,.results-table td{padding:9px;border-bottom:1px solid #354549}.results-table th{color:#a7b9bc;font-size:12px}
 

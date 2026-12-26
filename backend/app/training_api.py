@@ -16,6 +16,10 @@ class Answer(BaseModel):
     retry: bool = False
 
 
+class PuzzleSelection(BaseModel):
+    theme: str | None = None
+
+
 class EndgameAction(BaseModel):
     action: str = Field(pattern=r"^(open|reset|next|move)$")
     stage: int | None = Field(default=None, ge=0, le=4)
@@ -28,8 +32,8 @@ def puzzle_stats(db: Session = Depends(get_db)):
 
 
 @router.post("/puzzles/next")
-def next_puzzle(db: Session = Depends(get_db)):
-    return call(service.next_puzzle, db)
+def next_puzzle(body: PuzzleSelection | None = None, db: Session = Depends(get_db)):
+    return call(service.next_puzzle, db, body.theme if body else None)
 
 
 @router.post("/puzzles/{attempt_id}")
