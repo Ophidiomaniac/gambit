@@ -10,6 +10,7 @@ OPENING_LEVELS = (
  (1, """
 bishops|A natural developing move and a small set of central choices.
 italian|Clear development and castling plans, with a quieter main line.
+reti|Flexible first-move choices require understanding transpositions.
 london|A repeatable setup with straightforward development.
  """),
  (2, """
@@ -87,6 +88,7 @@ pawn-chains|Identify the base and direction of a pawn chain.
 bishop-activity|Compare a bishop's scope with its own pawns.
 outposts|Recognise supported squares for a knight.
 exchange-decisions|Evaluate the position left after a trade.
+exchange-workshop|Compare multiple recaptures, forcing alternatives and resulting endings.
 piece-coordination|Notice how pieces support the same target.
 defensive-trades|Remove an attacker while preserving king safety.
 king-escape|Create an escape square before threats arrive.

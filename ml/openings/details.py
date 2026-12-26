@@ -133,3 +133,13 @@ from ml.openings.extra import TACTICAL_BRANCHES
 for _id, _branches in TACTICAL_BRANCHES.items():
     _entry = DETAILS[_id]
     DETAILS[_id] = (*_entry[:3], _entry[3] + tuple(b[1] for b in _branches), _entry[4])
+
+DETAILS["reti"] = (
+    "Nf3 develops the king's knight and controls e5 and d4 without committing a central pawn.",
+    "Against ...d5, c4 challenges the centre. A kingside fianchetto supports the centre from a distance and prepares castling.",
+    "The move 1.Nf3 can transpose to queen's pawn or English positions. The Réti setup often adds c4 and g3.",
+    ("Nf3 d5 c4 c6 g3 Nf6 Bg2",
+     "Nf3 Nf6 g3 g6 Bg2 Bg7 O-O O-O d3 d5",
+     "Nf3 c5 c4 Nc6 Nc3 g6 g3 Bg7 Bg2"),
+    ("Nf3 d5 c4 dxc4 Qa4+ Bd7",
+     "Nf3 d5 b3 c5 Bb2 Nc6 e3"))

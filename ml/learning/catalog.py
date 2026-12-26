@@ -179,5 +179,12 @@ GAMBIT_THEORY = {
 from ml.learning.strategies import make_lessons
 
 LESSONS += make_lessons(Lesson, ex)
+LESSONS += (Lesson("exchange-workshop", "midgame", "Exchange decisions masterclass",
+    "Decide when to trade, retreat, counterattack or keep tension across 24 practical positions.",
+    "Calculate the resulting position and the opponent's forcing replies before committing.",
+    (ex("fen:6k1/8/2p2n2/3p4/4PN2/8/8/6K1 w - - 0 1", "e5 Nd7",
+        "The pawn advance attacks the knight.", "Look for a move that attacks f6."),
+     ex("e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", "dxc6 d4 exd4 Nxd4",
+        "The d-pawn recapture opens the bishop's diagonal.", "Compare the two pawn recaptures."))),)
 BY_ID = {lesson.id: lesson for lesson in LESSONS}
 CATEGORIES = ("gambits", "traps", "midgame", "calculation", "defense", "structures")

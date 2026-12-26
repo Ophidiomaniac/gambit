@@ -78,6 +78,10 @@ ENDGAMES = {
 }
 
 MIDDLEGAMES = {
+    "exchange-workshop": ("An exchange changes the activity, structure and safety of the remaining pieces.",
+        "Compare accepting, retreating and counterattacking before committing. Calculate the recaptures.",
+        "Check intermediate moves and whether the opponent can decline the trade.",
+        "Reassess the remaining pieces and pawn structure before choosing the next plan."),
     "minority-attack": ("A minority attack uses fewer pawns against a larger pawn group, often a and b against a, b and c.", "Prepare b4–b5 with pieces aimed at the resulting c-pawn weakness. If the opponent exchanges, inspect the open files.", "The defender may answer in the centre or advance the c-pawn. Check whether your advance creates a target or releases tension.", "After the structure changes, attack the weak pawn with enough pieces and avoid exchanging every active piece."),
     "opposite-castling": ("When kings castle on opposite wings, pawn advances can open lines against the enemy king while your king is on the other side.", "Count the moves needed to open a file and place a rook or queen behind the advancing pawns.", "The defender can counterattack on the other wing or break in the centre. Calculate checks and captures before continuing.", "Once a file opens, compare threats on both kings. An apparently fast attack can fail if the opponent gives check first."),
     "piece-coordination": ("Coordinated pieces defend one another, cover complementary squares and attack the same weaknesses.", "Identify your least active piece and give it a route toward a useful square. Count attackers and defenders around a target.", "The opponent may trade a key defender or create a second threat. Recount the pieces after each exchange.", "Open a file when your pieces can use it. A supported central break can activate a bishop and rook together."),
@@ -183,3 +187,9 @@ ENDGAMES.update({
   "Cut off the enemy king or check from the side. Calculate the promotion threat before moving the rook away.",
   "A careless check may let the pawn promote or the king attack the rook. Verify the next promotion square."),
 })
+
+OPENINGS["reti"] = (
+    "The knight on f3 controls e5 and d4. Both central pawns remain flexible, so the eventual structure depends on Black's reply.",
+    "Against ...d5, challenge the centre with c4 and consider g3 and Bg2. Castle before opening lines if the king is exposed.",
+    "Black can mirror the fianchetto, play ...c5, or take on c4. Check whether the pawn can be recovered with tempo and whether the centre can advance.",
+    "A later d4 or e4 break can turn the position into a familiar central structure. Compare the resulting pawn chains before choosing the break.")

@@ -1,3 +1,4 @@
+import { ExchangeWorkshop } from "./ExchangeWorkshop";
 import { useTabState } from "./tabState";
 import React, { useEffect, useState, useRef } from "react";
 import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
@@ -16,7 +17,7 @@ export const conceptPaths = {
   defense: { title: "Defensive technique", description: "Recognise threats, trade attackers and keep your king safe." },
   structures: { title: "Pawn structures", description: "Understand pawn chains, isolated and hanging pawns, and passed-pawn plans." },
 };
-type Lesson = { difficulty: Difficulty; id: string; title: string; idea: string; started: boolean; stage: number; completed: number[] };
+type Lesson = { stage_total?: number; difficulty: Difficulty; id: string; title: string; idea: string; started: boolean; stage: number; completed: number[] };
 type CourseState = { stage: number; stages: string[]; completed: number[]; fen: string; last_uci: string | null;
   colour: "white" | "black"; done: boolean; cursor: number; line_length: number; attempts: number; correct: number;
   coach: string; reading: { title: string; body: string }[]; hint: string | null; wrong: boolean; unit: number; unit_count: number };
@@ -60,6 +61,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
   }, [state?.fen]);
   async function action(l: Lesson, act: Action, stage?: number, move?: string) {
     if (busy) return;
+    if(l.id==="exchange-workshop"){attempted.current=l.id;setLesson(l);setRemembered(l.id);setState(null);return}
     attempted.current=l.id;setBusy(true); setError(""); setHint(false); setSelected(null); setPromotion([]);
     try { setState(await request<CourseState>("/" + l.id + "/session", { action: act, stage, move })); setLesson(l);setRemembered(l.id); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -77,6 +79,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
     setSelected(info?.legal.some(m => m.uci.slice(0, 2) === sq) && selected !== sq ? sq : null);
   }
   function close() { setRemembered(null);setLesson(null); setState(null); setError(""); refresh(); }
+  if(lesson?.id==="exchange-workshop") return <ExchangeWorkshop onClose={close}/>;
   return <div className="course-view">
     <div className="heading"><div><div className="eyebrow">TRAINING / LEARNINGS</div><h1>{path.title}</h1>
       <p>{path.description}</p></div></div>
@@ -87,9 +90,9 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
         ...(category==="gambits"?openingGambits.map(l=>({...l, opening:true})):[])
       ].sort((a,b)=>a.difficulty.level-b.difficulty.level||a.difficulty.order-b.difficulty.order).map(l =>
         <article className="lesson-item" key={l.id}><h3>{l.title}</h3>{l.opening&&<span className="pill">{l.parent}</span>}<p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
-          <div className="course-card-bottom"><span>{l.completed.length} / {l.opening?10:9} stages</span>
-            <button className="primary" disabled={busy} onClick={() => l.opening?onOpenGambit?.(l.id):void action(l, "open", l.completed.length === 9 ? 0 : undefined)}>
-              {l.completed.length === (l.opening?10:9) ? "Revisit" : l.started ? "Resume" : "Start"}</button></div>
+          <div className="course-card-bottom"><span>{l.completed.length} / {l.opening?10:(l.stage_total??9)} stages</span>
+            <button className="primary" disabled={busy} onClick={() => l.opening?onOpenGambit?.(l.id):void action(l, "open", l.completed.length === (l.stage_total??9) ? 0 : undefined)}>
+              {l.completed.length === (l.opening?10:(l.stage_total??9)) ? "Revisit" : l.started ? "Resume" : "Start"}</button></div>
         </article>)}</div></section> : <>
       <div className="course-title"><h2>{lesson.title}</h2><button onClick={close}>All {path.title.toLowerCase()}</button></div>
       <div className="course-layout"><section className="course-board">

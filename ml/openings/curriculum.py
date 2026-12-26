@@ -25,7 +25,7 @@ GUIDED = {2, 4}
 IDENTITY_PLIES = {"scotch": 5, "vienna": 3, "slav": 4, "scandinavian": 2,
                   "italian": 5, "ruy": 5, "sicilian": 2, "french": 2,
                   "caro": 2, "queens": 3, "london": 5, "kings": 4,
-                  "bishops": 3, "two-knights": 6, "deutz": 9, "rousseau": 6}
+                  "reti": 3, "bishops": 3, "two-knights": 6, "deutz": 9, "rousseau": 6}
 
 
 def moves_for(line):

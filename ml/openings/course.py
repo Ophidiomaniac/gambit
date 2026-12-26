@@ -41,6 +41,12 @@ COURSE = (
 )
 from ml.openings.extra import COURSES as EXTRA_COURSES
 COURSE += tuple(Lesson(i, title, side, idea, (line,)) for i, title, side, idea, line in EXTRA_COURSES)
+COURSE += (Lesson("reti", "Réti / Zukertort Opening", "white",
+    "Develop the king's knight to f3, control e5 and d4, and choose a central plan after Black responds.",
+    ("Nf3 d5 c4 e6 g3 Nf6 Bg2 Be7 O-O O-O d4",
+     "Nf3 Nf6 g3 d5 Bg2 c5 O-O Nc6 d4",
+     "Nf3 c5 c4 Nc6 Nc3 g6 g3 Bg7 Bg2",
+     "Nf3 d5 b3 Nf6 Bb2 e6 e3")),)
 BY_ID = {lesson.id: lesson for lesson in COURSE}
 
 
