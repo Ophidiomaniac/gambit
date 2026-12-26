@@ -1,0 +1,25 @@
+# Optional override for the shared llama.cpp service.
+services:
+  llm-server:
+    command:
+      - -m
+      - ${GAMBIT_LLM_MODEL_PATH:-/models/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q4_K_M.gguf}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --alias
+      - ${GAMBIT_LLM_MODEL_ALIAS:-mugiwara-9b}
+      - --n-gpu-layers
+      - "99"
+      - --ctx-size
+      - "24576"
+      - --parallel
+      - "4"
+      - --flash-attn
+      - "on"
+      - --batch-size
+      - "2048"
+      - --ubatch-size
+      - "512"
+      - --kv-unified
