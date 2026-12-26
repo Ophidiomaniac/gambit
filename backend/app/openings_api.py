@@ -7,6 +7,7 @@ from app.database import get_db
 from app.models import Activity
 from ml.openings.course import COURSE, BY_ID, advance
 from ml.openings import curriculum
+from ml.openings.extra import GAMBIT_PARENTS
 from ml.curriculum.difficulty import difficulty, easiest_first
 from app.coach_api import call
 
@@ -30,7 +31,7 @@ def catalog(db: Session = Depends(get_db)):
     done = completed(db)
     progress = {e.event_key.removeprefix("course:"): e.details for e in db.scalars(
         select(Activity).where(Activity.kind == "course_progress"))}
-    return easiest_first([{"id": l.id, "title": l.title, "colour": l.colour, "idea": l.idea, "difficulty": difficulty(l.id),
+    return easiest_first([{"id": l.id, "title": l.title, "colour": l.colour, "idea": l.idea, "difficulty": difficulty(l.id), "parent": GAMBIT_PARENTS.get(l.id),
              "lesson_done": (l.id, "lesson") in done, "challenge_done": (l.id, "challenge") in done,
              "started": l.id in progress, "stage": progress.get(l.id, {}).get("stage", 0),
              "completed": [int(k) for k,v in progress.get(l.id, {}).get("stages", {}).items() if v.get("done")]}

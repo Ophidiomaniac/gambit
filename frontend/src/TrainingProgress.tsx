@@ -8,9 +8,9 @@ export function TrainingProgress({progress}:{progress:Progress["training_progres
     ["Pawn structures","structures_lessons"]] as const;
   const rows=[{label:"Game practice",done:progress.game_puzzles.solved,total:progress.game_puzzles.total},
     {label:"General puzzles",done:progress.general_puzzle_bank.solved,total:progress.general_puzzle_bank.total},
-    ...lessons.map(([label,key])=>({label,done:progress[key],total:progress.lesson_totals[key]??0}))];
+    ...lessons.map(([label,key])=>({label,done:progress.lesson_stages[key]?.done??0,total:progress.lesson_stages[key]?.total??0}))];
   return <section className="card training-progress"><h2>Training progress</h2>
-    <p className="hint">Solved positions and completed lessons.</p>
+    <p className="hint">Solved puzzles and completed lesson stages.</p>
     <div className="training-bars">{rows.map(({label,done,total})=><div className="training-bar-row" key={label}>
       <span>{label}</span><div className="report-track" role="progressbar" aria-label={label}
         aria-valuemin={0} aria-valuemax={total||1} aria-valuenow={Math.min(done,total)}>

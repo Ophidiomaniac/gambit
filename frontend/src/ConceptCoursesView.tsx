@@ -30,7 +30,9 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-export function ConceptCoursesView({ category }: { category: ConceptCategory }) {
+export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit }: {
+  category: ConceptCategory; openingGambits?: (Lesson & {parent:string})[]; onOpenGambit?: (id:string) => void
+}) {
   const [catalog, setCatalog] = useState<Lesson[]>([]), [lesson, setLesson] = useState<Lesson | null>(null);
   const [state, setState] = useState<CourseState | null>(null), [info, setInfo] = useState<BoardInfo | null>(null);
   const [selected, setSelected] = useState<string | null>(null), [promotion, setPromotion] = useState<string[]>([]);
@@ -71,11 +73,14 @@ export function ConceptCoursesView({ category }: { category: ConceptCategory }) 
       <p>{path.description}</p></div></div>
     {error && <p className="error" role="alert">{error}</p>}
     {!lesson || !state ? <section className="card concept-catalog"><h2>{path.title} catalogue</h2>
-      <p className="hint">{path.description}</p><div className="opening-grid">{catalog.map(l =>
-        <article className="lesson-item" key={l.id}><h3>{l.title}</h3><p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
-          <div className="course-card-bottom"><span>{l.completed.length} / 9 stages</span>
-            <button className="primary" disabled={busy} onClick={() => void action(l, "open", l.completed.length === 9 ? 0 : undefined)}>
-              {l.completed.length === 9 ? "Revisit" : l.started ? "Resume" : "Start"}</button></div>
+      <p className="hint">{path.description}</p><div className="opening-grid">{[
+        ...catalog.map(l=>({...l, opening:false, parent:""})),
+        ...(category==="gambits"?openingGambits.map(l=>({...l, opening:true})):[])
+      ].sort((a,b)=>a.difficulty.level-b.difficulty.level||a.difficulty.order-b.difficulty.order).map(l =>
+        <article className="lesson-item" key={l.id}><h3>{l.title}</h3>{l.opening&&<span className="pill">{l.parent}</span>}<p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
+          <div className="course-card-bottom"><span>{l.completed.length} / {l.opening?10:9} stages</span>
+            <button className="primary" disabled={busy} onClick={() => l.opening?onOpenGambit?.(l.id):void action(l, "open", l.completed.length === 9 ? 0 : undefined)}>
+              {l.completed.length === (l.opening?10:9) ? "Revisit" : l.started ? "Resume" : "Start"}</button></div>
         </article>)}</div></section> : <>
       <div className="course-title"><h2>{lesson.title}</h2><button onClick={close}>All {path.title.toLowerCase()}</button></div>
       <div className="course-layout"><section className="course-board">

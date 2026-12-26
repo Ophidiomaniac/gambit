@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
 import { Board } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
@@ -6,7 +6,7 @@ import { post, type BoardInfo, type Position } from "./api";
 import { StudyChapters, type StudyPosition } from "./StudyChapters";
 import { CourseStageList } from "./CourseStageList";
 
-type Lesson={difficulty:Difficulty;id:string;title:string;colour:"white"|"black";idea:string;started:boolean;stage:number;completed:number[]};
+type Lesson={difficulty:Difficulty;parent:string|null;id:string;title:string;colour:"white"|"black";idea:string;started:boolean;stage:number;completed:number[]};
 type CourseState={stage:number;stages:string[];completed:number[];unit:number;unit_count:number;done:boolean;attempts:number;correct:number;fen:string;history:{uci:string;san:string}[];coach:string;reading:{title:string;body:string}[];examples:{title:string;fen:string;history:{uci:string;san:string}[];positions:Position[]}[];hint:string|null;pending:boolean;wrong:boolean};
 type HumanLines={elo:number;lines:{opening:string;fen:string;lines:{san:string[];uci:string[]}[]}[]};
 const descriptions=[
@@ -28,7 +28,8 @@ async function request<T>(path:string,body?:unknown):Promise<T>{
   if(!r.ok)throw new Error(typeof data.detail==="string"?data.detail:"Opening request failed");
   return data as T;
 }
-export function OpeningsView(){
+export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;onExit?:()=>void}={}){
+  const attempted=useRef<string|null>(null);
   const [catalog,setCatalog]=useState<Lesson[]>([]),[lesson,setLesson]=useState<Lesson|null>(null);
   const [state,setState]=useState<CourseState|null>(null),[info,setInfo]=useState<BoardInfo|null>(null);
   const [selected,setSelected]=useState<string|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[hint,setHint]=useState(false);
@@ -41,6 +42,11 @@ export function OpeningsView(){
   const fen=preview?.[previewIndex]?.fen??(state?.stage===0?studyPosition?.fen:undefined)??examplePosition?.fen??state?.fen;
   function refresh(){request<Lesson[]>("").then(setCatalog).catch(e=>setError(e.message))}
   useEffect(()=>{refresh()},[]);
+  useEffect(()=>{
+    if(!initialLessonId||lesson||busy||attempted.current===initialLessonId)return;
+    const target=catalog.find(l=>l.id===initialLessonId);
+    if(target){attempted.current=initialLessonId;void action(target,"open")}
+  },[initialLessonId,catalog,lesson,busy]);
   useEffect(()=>{
     setHuman(null);setHumanStatus("");
     if(!lesson)return;
@@ -76,7 +82,7 @@ export function OpeningsView(){
   async function showHuman(f:string,moves:string[]){
     try{const data=await post<{positions:Position[]}>("line",{fen:f,moves});setPreview(data.positions);setPreviewIndex(0)}catch(e){setError((e as Error).message)}
   }
-  function close(){setLesson(null);setState(null);setPreview(null);setError("");refresh()}
+  function close(){if(onExit){onExit();return}setLesson(null);setState(null);setPreview(null);setError("");refresh()}
   return <div className="course-view">
     <div className="heading"><div><div className="eyebrow">TRAINING / OPENINGS</div><h1>Opening courses</h1>
       <p>Learn a repertoire with guided moves, practice, challenges and a final opening game.</p></div></div>
@@ -84,7 +90,7 @@ export function OpeningsView(){
     {!lesson||!state?<div className="course-catalog">
       {(["white","black"] as const).map(colour=><section className="card" key={colour}>
         <h2>Play as {colour}</h2><p className="hint">{colour==="white"?"Openings for the first move.":"Defences for the second move."}</p>
-        <div className="opening-grid">{catalog.filter(l=>l.colour===colour).map(l=><article className="lesson-item" key={l.id}>
+        <div className="opening-grid">{catalog.filter(l=>l.colour===colour&&!l.parent).map(l=><article className="lesson-item" key={l.id}>
           <h3>{l.title}</h3><p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
           <div className="course-card-bottom"><span>{l.completed.length}/10 stages</span>
             <button className="primary" disabled={busy} onClick={()=>void action(l,"open",l.completed.length===10?0:undefined)}>
@@ -93,7 +99,7 @@ export function OpeningsView(){
       </section>)}
     </div>:<>
       <div className="course-title"><div><span className="pill">Playing as {lesson.colour}</span><h2>{lesson.title}</h2></div>
-        <button onClick={close}>All openings</button></div>
+        <button onClick={close}>{onExit?"Back to gambits":"All openings"}</button></div>
       <div className="course-layout">
         <section className="course-board">
           <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>

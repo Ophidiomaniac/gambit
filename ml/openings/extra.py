@@ -116,3 +116,5 @@ TACTICAL_BRANCHES["two-knights"] = (
  ("Lolli Attack", "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 d4 exd4 O-O Be7",
   "White supports the attack by opening the centre. Black should compare this with the immediate sacrifice on f7."),
 )
+
+GAMBIT_PARENTS = {"deutz": "Italian Game", "rousseau": "Italian Game"}

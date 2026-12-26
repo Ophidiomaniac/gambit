@@ -137,12 +137,17 @@ def report(db):
     for category in ("gambits", "traps", "midgame", "calculation", "defense", "structures"):
         other[category + "_lessons"] = sum(event.count for event in learned if event.details.get("category") == category)
     from ml.openings.course import COURSE
+    from ml.openings.extra import GAMBIT_PARENTS
     from ml.endgames.course import COURSES
     from ml.learning.catalog import LESSONS, CATEGORIES
     from app.puzzle_models import Puzzle, PuzzleAttempt
     from sqlalchemy import func
+    from ml.curriculum.stage_progress import stage_progress
+    lesson_stages = stage_progress(db)
     lesson_totals = {"opening_lessons": len(COURSE), "endgame_lessons": len(COURSES)}
     lesson_totals.update({c + "_lessons": sum(l.category == c for l in LESSONS) for c in CATEGORIES})
+    lesson_totals["opening_lessons"] -= len(GAMBIT_PARENTS)
+    lesson_totals["gambits_lessons"] += len(GAMBIT_PARENTS)
     puzzle_total = db.scalar(select(func.count(Puzzle.id)).where(Puzzle.active.is_(True))) or 0
     puzzle_solved = db.scalar(select(func.count(func.distinct(PuzzleAttempt.puzzle_id)))
                              .join(Puzzle, Puzzle.id == PuzzleAttempt.puzzle_id)
@@ -153,7 +158,7 @@ def report(db):
             "recent_games": recent[:20], "practice": {"attempts": len(attempts), "correct": correct},
             "training_progress": {"game_puzzles": {"total": len(available) + archived_solved, "solved": solved_count,
                                                     "remaining": len(available) - len(available & solved)},
-                                  "lesson_totals": lesson_totals,
+                                  "lesson_totals": lesson_totals, "lesson_stages": lesson_stages,
                                   "general_puzzle_bank": {"solved": puzzle_solved, "total": puzzle_total}, **other},
             "rating_note": "Ratings are provisional estimates. "
                            "Gambit combines analyzed move quality and practice, starting from Chess.com or 1200."}

@@ -1,25 +1,35 @@
 import React, { useEffect, useState } from "react";
+import type { Difficulty } from "./DifficultyBadge";
 import { OpeningsView } from "./OpeningsView";
 import { EndgamesView } from "./EndgamesView";
 import { ConceptCoursesView, conceptPaths, type ConceptCategory } from "./ConceptCoursesView";
+
+type Gambit = {id:string;title:string;idea:string;started:boolean;stage:number;completed:number[];difficulty:Difficulty;parent:string};
 
 type Section = "openings" | "endgames" | ConceptCategory;
 
 export function LearningsView(){
   const [section,setSection]=useState<Section|null>(null);
+  const [openingGambits,setOpeningGambits]=useState<Gambit[]>([]);
+  const [selectedGambit,setSelectedGambit]=useState<string|null>(null);
   const [counts,setCounts]=useState<Partial<Record<Section,number>>>({});
   useEffect(()=>{
     Promise.all([fetch("/api/openings"),fetch("/api/training/endgames"),fetch("/api/learning")]).then(async ([a,b,c])=>{
       if(!a.ok||!b.ok||!c.ok)throw new Error();
       const [o,e,l]=await Promise.all([a.json(),b.json(),c.json()]);
-      const next:Partial<Record<Section,number>>={openings:o.length,endgames:e.length};
+      const gambits:Gambit[]=o.filter((x:Gambit)=>x.parent);
+      setOpeningGambits(gambits);
+      const next:Partial<Record<Section,number>>={openings:o.length-gambits.length,endgames:e.length};
       for(const id of Object.keys(conceptPaths) as ConceptCategory[])
-        next[id]=l.filter((x:{category:string})=>x.category===id).length;
+        next[id]=l.filter((x:{category:string})=>x.category===id).length+(id==="gambits"?gambits.length:0);
       setCounts(next);
     }).catch(()=>{});
-  },[]);
+  },[selectedGambit]);
+  if(selectedGambit)return <><button className="back-learnings" onClick={()=>setSelectedGambit(null)}>← Gambits</button>
+    <OpeningsView initialLessonId={selectedGambit} onExit={()=>setSelectedGambit(null)}/></>;
   if(section)return <><button className="back-learnings" onClick={()=>setSection(null)}>← All learnings</button>
-    {section==="openings"?<OpeningsView/>:section==="endgames"?<EndgamesView/>:<ConceptCoursesView category={section}/>}</>;
+    {section==="openings"?<OpeningsView/>:section==="endgames"?<EndgamesView/>:<ConceptCoursesView category={section} openingGambits={openingGambits}
+      onOpenGambit={setSelectedGambit}/>}</>;
   const paths:{id:Section;title:string;description:string}[]=[
     {id:"openings",title:"Openings",description:"Practise White and Black repertoires with guided lines and challenges."},
     {id:"endgames",title:"Endgames",description:"Learn essential king, pawn and piece endings with interactive practice."},

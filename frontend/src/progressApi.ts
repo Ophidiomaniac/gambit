@@ -5,7 +5,7 @@ export type Progress={game_results:{date:string;outcome:string|null;source:strin
   owner_labels:Record<string,number>;player_labels:Record<string,Record<string,number>>;
   recent_games:RecentGame[];practice:{attempts:number;correct:number};rating_note:string;
     training_progress:{game_puzzles:{total:number;solved:number;remaining:number};general_puzzle_bank:{total:number;solved:number};
-      lesson_totals:Record<string,number>;general_puzzles:number;opening_lessons:number;endgame_lessons:number;
+      lesson_totals:Record<string,number>;lesson_stages:Record<string,{done:number;total:number}>;general_puzzles:number;opening_lessons:number;endgame_lessons:number;
       gambits_lessons:number;traps_lessons:number;midgame_lessons:number;calculation_lessons:number;defense_lessons:number;structures_lessons:number}};
 export async function progressRequest():Promise<Progress>{
   const r=await fetch("/api/coach/progress");
