@@ -3,11 +3,14 @@ import { Board } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo } from "./api";
 
-export type ConceptCategory = "gambits" | "traps" | "midgame";
+export type ConceptCategory = "gambits" | "traps" | "midgame" | "calculation" | "defense" | "structures";
 export const conceptPaths = {
   gambits: { title: "Gambits", description: "Study pawn offers, compensation and the plans for both sides." },
   traps: { title: "Traps", description: "Spot tactical patterns, calculate the follow-up and learn how to avoid them." },
   midgame: { title: "Midgame strategies", description: "Build plans around pawn breaks, piece activity, exchanges and king safety." },
+  calculation: { title: "Calculation and visualization", description: "Calculate forcing lines, track exchanges and visualize the resulting position." },
+  defense: { title: "Defensive technique", description: "Recognise threats, trade attackers and keep your king safe." },
+  structures: { title: "Pawn structures", description: "Understand pawn chains, isolated and hanging pawns, and passed-pawn plans." },
 };
 type Lesson = { id: string; title: string; idea: string; started: boolean; stage: number; completed: number[] };
 type CourseState = { stage: number; stages: string[]; completed: number[]; fen: string; last_uci: string | null;

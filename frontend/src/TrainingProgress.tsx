@@ -6,7 +6,9 @@ export function TrainingProgress({progress}:{progress:Progress["training_progres
   const counts=[["General puzzles",progress.general_puzzles],["Opening lessons",progress.opening_lessons],
     ["Opening challenges",progress.opening_challenges],["Endgame lessons",progress.endgame_lessons],
     ["Endgame challenges",progress.endgame_challenges],["Gambit lessons",progress.gambits_lessons],
-    ["Trap lessons",progress.traps_lessons],["Midgame lessons",progress.midgame_lessons]] as const;
+    ["Trap lessons",progress.traps_lessons],["Midgame lessons",progress.midgame_lessons],
+    ["Calculation lessons",progress.calculation_lessons],["Defensive technique lessons",progress.defense_lessons],
+    ["Pawn structure lessons",progress.structures_lessons]] as const;
   return <section className="card training-progress"><h2>Training progress</h2>
     <p className="hint">Unique game positions solved and completed training activities.</p>
     <div className="training-total"><strong>Game practice puzzles</strong><span>{game.solved} / {game.total} solved</span></div>

@@ -71,6 +71,8 @@ def view(lesson, at, state, data, feedback="", wrong=False):
         reading = [{"title": "Key idea", "body": lesson.idea}]
         if lesson.id in GAMBIT_THEORY:
             reading.append({"title": "Why play it", "body": GAMBIT_THEORY[lesson.id]})
+        elif lesson.theory:
+            reading.append({"title": "Why it matters", "body": lesson.theory})
         reading.append({"title": "Watch for", "body": lesson.caution})
     elif at == 1:
         coach, reading = example.explanation, []

@@ -4,7 +4,7 @@ export type Progress={game_results:{date:string;outcome:string|null;source:strin
   retained_labels:Record<string,number>;retained_traits:Record<string,number>;retained_moves:number;
   owner_labels:Record<string,number>;player_labels:Record<string,Record<string,number>>;
   recent_games:RecentGame[];practice:{attempts:number;correct:number};rating_note:string;
-  training_progress:{game_puzzles:{total:number;solved:number;remaining:number};general_puzzles:number;opening_lessons:number;opening_challenges:number;endgame_lessons:number;endgame_challenges:number;gambits_lessons:number;traps_lessons:number;midgame_lessons:number}};
+    training_progress:{game_puzzles:{total:number;solved:number;remaining:number};general_puzzles:number;opening_lessons:number;opening_challenges:number;endgame_lessons:number;endgame_challenges:number;gambits_lessons:number;traps_lessons:number;midgame_lessons:number;calculation_lessons:number;defense_lessons:number;structures_lessons:number}};
 export async function progressRequest():Promise<Progress>{
   const r=await fetch("/api/coach/progress");
   if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));

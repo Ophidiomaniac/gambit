@@ -1,4 +1,5 @@
 import chess
+import pytest
 
 from ml.learning.catalog import LESSONS, GAMBIT_THEORY
 from ml.learning.courses import compiled
@@ -6,17 +7,17 @@ from ml.openings.details import DETAILS, GAMBIT_NOTES
 from ml.openings.curriculum import moves_for
 
 
-def test_all_authored_learning_lines_are_legal():
-    for lesson in LESSONS:
-        for example in lesson.examples:
-            fen, _, moves = compiled(example)
-            board = chess.Board(fen)
-            for san, uci in zip(example.line.split(), moves):
-                board.push_uci(uci)
-                if san.endswith("#"):
-                    assert board.is_checkmate(), (lesson.id, san)
-                elif san.endswith("+"):
-                    assert board.is_check(), (lesson.id, san)
+@pytest.mark.parametrize("lesson", LESSONS, ids=lambda lesson: lesson.id)
+def test_all_authored_learning_lines_are_legal(lesson):
+    for example in lesson.examples:
+        fen, _, moves = compiled(example)
+        board = chess.Board(fen)
+        for san, uci in zip(example.line.split(), moves):
+            board.push_uci(uci)
+            if san.endswith("#"):
+                assert board.is_checkmate(), (lesson.id, san)
+            elif san.endswith("+"):
+                assert board.is_check(), (lesson.id, san)
 
 
 def test_gambit_theory_and_opening_branches():

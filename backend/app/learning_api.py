@@ -9,7 +9,7 @@ from app.database import get_db
 from ml.learning import courses
 
 router = APIRouter(prefix="/api/learning", tags=["learning"])
-Category = Literal["gambits", "traps", "midgame"]
+Category = Literal["gambits", "traps", "midgame", "calculation", "defense", "structures"]
 
 
 class LearningAction(BaseModel):

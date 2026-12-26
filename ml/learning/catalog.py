@@ -18,6 +18,7 @@ class Lesson:
     idea: str
     caution: str
     examples: tuple[Example, Example]
+    theory: str = ""
 
 
 def ex(setup, line, explanation, hint):
@@ -175,5 +176,8 @@ GAMBIT_THEORY = {
     "danish-defence": "Returning material can close down the bishops' attack and let Black develop. Compare activity and king safety before accepting another pawn.",
 }
 
+from ml.learning.strategies import make_lessons
+
+LESSONS += make_lessons(Lesson, ex)
 BY_ID = {lesson.id: lesson for lesson in LESSONS}
-CATEGORIES = ("gambits", "traps", "midgame")
+CATEGORIES = ("gambits", "traps", "midgame", "calculation", "defense", "structures")
