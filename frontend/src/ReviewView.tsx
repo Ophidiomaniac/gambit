@@ -46,7 +46,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     polls.current=0;
     if(lesson?.model!=="board-rules")return;
     const timer=setInterval(()=>{
-      if(++polls.current>=40){clearInterval(timer);return}
+      polls.current++;
       setRefresh(v=>v+1);
     },15000);
     return ()=>clearInterval(timer);
@@ -239,11 +239,11 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       ? <section className="card coach-panel">
           <div className="row"><h2><TeacherIcon/> Coach · {selectedMove.move_number}. {selectedMove.san}</h2></div>
           <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
-          <p className="hint">{steps.some(s=>s.human_rating!==undefined)?`Step ${step+1} of ${steps.length}`:`Step ${step+1} · Engine guidance`} · {lesson.model==="board-rules"?"Board evidence":"Local coach"}</p>
+          <p className="hint">{steps.some(s=>s.human_rating!==undefined)?`Step ${step+1} of ${steps.length}`:`Step ${step+1} · Engine guidance`} · {lesson.model==="board-rules"?"Preparing coach":"Local coach"}</p>
           <h3>{step===0&&["Tricky","Great","Brilliant"].includes(selectedMove.label)?"Why this move stands out":
             step===1&&["Tricky","Great","Brilliant"].includes(selectedMove.label)?"What it creates":
             step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (\d+)/g," · $1 ELO")}</h3>
-          <p className="lesson-content">{activeStep?.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>
+          <p className="lesson-content">{lesson.model==="board-rules"?"Coach explanation is being prepared in the background…":activeStep?.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>
           <div className="coach-navigation"><button disabled={!activeStep?.line_id} onClick={()=>{
             const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
           }}>Show line on board</button>

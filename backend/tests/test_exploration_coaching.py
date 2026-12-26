@@ -162,6 +162,7 @@ def test_review_preparation_reuses_existing_lines(client, monkeypatch):
         response = client.get(f"/api/reviews/{run_id}")
         assert response.status_code == 200
         assert response.json()["coaching"]["1"]["steps"][0]["line_id"] == first_id
+        assert response.json()["coaching"]["1"]["steps"][0]["body"] == ""
     session = app.dependency_overrides[get_db]()
     db = next(session)
     try:

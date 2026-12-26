@@ -232,7 +232,7 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
         result["branches"] = [study.line_data(line) for line in db.scalars(
             select(StudyLine).where(StudyLine.analysis_id == run_id).order_by(StudyLine.id))]
         from ml.coaching.exploration import plain_coach_text
-        result["coaching"] = {str(p.ply): {"steps": [{**step, "body": plain_coach_text(step["body"],
+        result["coaching"] = {str(p.ply): {"steps": [{**step, "body": "" if p.model == "board-rules" else plain_coach_text(step["body"],
             "Compare the moves and their continuations on the board.")} for step in p.steps], "model": p.model}
             for p in db.scalars(select(CoachPosition).where(CoachPosition.analysis_id == run_id))}
         moves = db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id).order_by(AnalyzedMove.ply))

@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import threading
+import time
 
 import chess
 from sqlalchemy import select
@@ -18,7 +19,8 @@ from ml.coaching.service import CoachError
 log = logging.getLogger(__name__)
 worker_lock = threading.Lock()
 workers = set()
-processed = set()
+processed = {}
+attempts = {}
 build_lock = threading.Lock()
 COACHED_LABELS = {"good", "inaccuracy", "mistake", "miss", "blunder", "great", "brilliant", "tricky"}
 
@@ -202,7 +204,7 @@ def refine(analysis_id, finished_at, bind):
                     "compared to the played move, and one idea to recognise next time). No markdown. Refer only to supplied legal lines.")
             prompt = prompts.messages(facts, [], question)
             try:
-                text, model = llm.complete(prompt, reasoning_budget=1024, max_tokens=2048)
+                text, model = llm.complete(prompt, reasoning_budget=1024, max_tokens=2048, visible_limit=4000)
                 start, end = text.find("{"), text.rfind("}")
                 data = json.loads(text[start:end + 1]) if start >= 0 else {}
                 if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 1800 for k in ("wrong", "better")):
@@ -219,24 +221,45 @@ def refine(analysis_id, finished_at, bind):
                     if move.label.lower() in ("brilliant", "great", "tricky"):
                         steps[0]["title"] = f"Why this {move.label.lower()} move stands out"
                         steps[1]["title"] = "What it creates"
-                    steps[0]["body"] = plain_coach_text(data["wrong"], steps[0]["body"])
-                    steps[1]["body"] = plain_coach_text(data["better"], steps[1]["body"])
+                    first = plain_coach_text(data["wrong"], "")
+                    second = plain_coach_text(data["better"], "")
+                    if not first or not second:
+                        continue
+                    steps[0]["body"], steps[1]["body"] = first, second
                     position.steps, position.model = steps, model
                     db.commit()
-            except (llm.CoachUnavailable, ValueError, KeyError, TypeError):
+            except (llm.CoachUnavailable, ValueError, KeyError, TypeError) as exc:
+                log.warning("Coach generation deferred for analysis %s ply %s (%s)",
+                            analysis_id, ply, type(exc).__name__)
                 continue
     except Exception:
         log.exception("Coach explanation worker failed")
     finally:
+        retry = False
         with worker_lock:
             workers.discard((analysis_id, finished_at))
-            processed.add((analysis_id, finished_at))
+            # Retry unfinished positions on later review polls. Completed runs
+            # do not need another worker for this analysis revision.
+            try:
+                with Session(bind) as db:
+                    pending = db.scalar(select(CoachPosition.ply).where(
+                        CoachPosition.analysis_id == analysis_id, CoachPosition.model == "board-rules").limit(1))
+                processed[(analysis_id, finished_at)] = time.monotonic() + 120 if pending is not None else float("inf")
+            except Exception:
+                processed[(analysis_id, finished_at)] = time.monotonic() + 120
+            key = (analysis_id, finished_at)
+            retry = processed[key] != float("inf") and attempts.get(key, 0) < 3
+        if retry:
+            timer = threading.Timer(121, schedule, args=(analysis_id, finished_at, bind))
+            timer.daemon = True
+            timer.start()
 
 
 def schedule(analysis_id, finished_at, bind):
     with worker_lock:
         key = (analysis_id, finished_at)
-        if key in workers or key in processed:
+        if key in workers or time.monotonic() < processed.get(key, 0):
             return
         workers.add(key)
+        attempts[key] = attempts.get(key, 0) + 1
     threading.Thread(target=refine, args=(analysis_id, finished_at, bind), daemon=True).start()
