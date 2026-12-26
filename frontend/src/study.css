@@ -270,3 +270,10 @@
 .study-audit { margin:.65rem 0; color:var(--muted, #a7babd); font-size:.82rem; }
 .study-audit summary { cursor:pointer; font-weight:600; }
 .study-audit ul { max-height:12rem; overflow-y:auto; padding-left:1.2rem; }
+
+.opening-report-group { margin-top: .9rem; }
+.opening-report-group h4 { margin: .35rem 0; }
+.opening-report-table { width:100%; border-collapse:collapse; font-size:var(--type-compact); }
+.opening-report-table th,.opening-report-table td { text-align:right; padding:.35rem .3rem; border-bottom:1px solid var(--border, #34464a); }
+.opening-report-table th:first-child { text-align:left; overflow-wrap:anywhere; }
+.opening-report-table thead { color:var(--muted, #a7babd); }

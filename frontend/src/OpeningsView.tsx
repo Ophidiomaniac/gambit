@@ -1,3 +1,4 @@
+import { useTabState } from "./tabState";
 import React, { useEffect, useState, useRef } from "react";
 import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
 import { Board } from "./Board";
@@ -29,6 +30,7 @@ async function request<T>(path:string,body?:unknown):Promise<T>{
   return data as T;
 }
 export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;onExit?:()=>void}={}){
+  const [rememberedLesson,setRememberedLesson]=useTabState<string|null>("opening-lesson",null,true);
   const attempted=useRef<string|null>(null);
   const [catalog,setCatalog]=useState<Lesson[]>([]),[lesson,setLesson]=useState<Lesson|null>(null);
   const [state,setState]=useState<CourseState|null>(null),[info,setInfo]=useState<BoardInfo|null>(null);
@@ -43,10 +45,12 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
   function refresh(){request<Lesson[]>("").then(setCatalog).catch(e=>setError(e.message))}
   useEffect(()=>{refresh()},[]);
   useEffect(()=>{
-    if(!initialLessonId||lesson||busy||attempted.current===initialLessonId)return;
-    const target=catalog.find(l=>l.id===initialLessonId);
-    if(target){attempted.current=initialLessonId;void action(target,"open")}
-  },[initialLessonId,catalog,lesson,busy]);
+    const targetId=initialLessonId??rememberedLesson;
+    if(!targetId){attempted.current=null;if(lesson){setLesson(null);setState(null)}return}
+    if(lesson?.id===targetId||busy||attempted.current===targetId)return;
+    const target=catalog.find(l=>l.id===targetId);
+    if(target){attempted.current=targetId;void action(target,"open")}
+  },[initialLessonId,rememberedLesson,catalog,lesson,busy]);
   useEffect(()=>{
     setHuman(null);setHumanStatus("");
     if(!lesson)return;
@@ -63,10 +67,10 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
   },[fen]);
   async function action(l:Lesson,act:string,stage?:number,move?:string){
     if(busy)return;
-    setBusy(true);setError("");setHint(false);setPreview(null);setSelected(null);setExampleIndex(0);setExamplePly(null);
+    attempted.current=l.id;setBusy(true);setError("");setHint(false);setPreview(null);setSelected(null);setExampleIndex(0);setExamplePly(null);
     try{
       const s=await request<CourseState>("/"+l.id+"/session",{action:act,stage,move});
-      setLesson(l);setState(s);
+      setLesson(l);setState(s);if(!initialLessonId)setRememberedLesson(l.id);
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   function move(from:string,to:string){
@@ -82,7 +86,7 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
   async function showHuman(f:string,moves:string[]){
     try{const data=await post<{positions:Position[]}>("line",{fen:f,moves});setPreview(data.positions);setPreviewIndex(0)}catch(e){setError((e as Error).message)}
   }
-  function close(){if(onExit){onExit();return}setLesson(null);setState(null);setPreview(null);setError("");refresh()}
+  function close(){setRememberedLesson(null);if(onExit){onExit();return}setLesson(null);setState(null);setPreview(null);setError("");refresh()}
   return <div className="course-view">
     <div className="heading"><div><div className="eyebrow">TRAINING / OPENINGS</div><h1>Opening courses</h1>
       <p>Learn a repertoire with guided moves, practice, challenges and a final opening game.</p></div></div>

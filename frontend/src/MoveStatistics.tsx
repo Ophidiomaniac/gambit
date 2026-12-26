@@ -12,7 +12,7 @@ const groups=[
 export function MoveStatistics({report}:{report:Progress}){
   const total=report.retained_moves;
   return <section className="move-statistics"><div><h2>Move statistics</h2>
-    <p className="hint">Your moves in the 30 retained game reviews. Archived reviews are excluded. Tactical themes may overlap.</p></div>
+    <p className="hint">Your move distribution across {report.analyzed_games} analyzed {report.analyzed_games===1?"game":"games"}.</p></div>
     <div className="move-stats-layout">
       <article className="card move-quality-card"><h3>Move classifications</h3>
         <p className="hint">One class per move, from standout to error.</p>
@@ -26,7 +26,7 @@ export function MoveStatistics({report}:{report:Progress}){
         <p className="hint">Tricky is shown as a purple standout class.</p>
       </article>
       <article className="card move-theme-card"><h3>Tactical and positional themes</h3>
-        <p className="hint">Positive ideas and mistakes are tracked independently of the move class.</p>
+        <p className="hint">Themes can overlap. {report.incomplete_theme_games>0?"Some older archived games have board-only themes.":"They are tracked independently of move class."}</p>
         <div className="theme-groups"><div className="theme-stack">{groups.filter(g=>g.kind!=="strength").map(g=><section className={"theme-group theme-"+g.kind} key={g.name}>
           <h4 className="theme-bracket">{g.name}</h4>
           <table className="theme-stats-table"><colgroup><col/><col style={{width:42}}/><col style={{width:46}}/></colgroup>

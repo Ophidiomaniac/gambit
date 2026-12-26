@@ -35,6 +35,8 @@ def eligible(move):
 
 
 def pool(db, tag=None, excluded=()):
+    previous = {a.details.get("source_key"): set(a.details.get("solved_plies", []))
+                for a in db.scalars(select(Activity).where(Activity.kind == "archived_game"))}
     runs = db.scalars(select(GameAnalysis).where(GameAnalysis.status == "complete"))
     for run in runs:
         game = db.get(Game, run.game_id)
@@ -43,7 +45,7 @@ def pool(db, tag=None, excluded=()):
             continue
         for move in db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run.id,
                                                          AnalyzedMove.colour == colour)):
-            if (run.id, move.ply) in excluded or not eligible(move):
+            if move.ply in previous.get(game.source_key, set()) or (run.id, move.ply) in excluded or not eligible(move):
                 continue
             facts = evidence.position_evidence(move)
             if tag and tag not in facts["tags"]:

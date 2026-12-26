@@ -1,3 +1,4 @@
+import { useTabState } from "./tabState";
 import React, { useEffect, useState } from "react";
 import { libraryRequest } from "./libraryApi";
 import { progressRequest, type Progress } from "./progressApi";
@@ -15,7 +16,7 @@ function kindName(kind:string){
 export function ActivityView({active}:{active:boolean}){
   const [days,setDays]=useState<Days>({}),[error,setError]=useState("");
   const [tip,setTip]=useState<{key:string;left:number;top:number}|null>(null);
-  const [report,setReport]=useState<Progress|null>(null),[duration,setDuration]=useState("30");
+  const [report,setReport]=useState<Progress|null>(null),[duration,setDuration]=useTabState<string>("profile-duration","30");
   useEffect(()=>{
     if(active)progressRequest().then(setReport).catch(e=>setError(e.message));
     if(active)libraryRequest<{days:Days}>("activity").then(r=>setDays(r.days)).catch(e=>setError(e.message));
