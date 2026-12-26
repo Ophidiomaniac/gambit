@@ -52,7 +52,7 @@ export function ConceptCoursesView({ category }: { category: ConceptCategory }) 
     try { setState(await request<CourseState>("/" + l.id + "/session", { action: act, stage, move })); setLesson(l); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  const playable = !!state && (state.stage === 2 || state.stage === 3) && !state.done && !busy;
+  const playable = !!state && (state.stage === 6 || state.stage === 7) && !state.done && !busy;
   function move(from: string, to: string) {
     if (!lesson || !state || !playable) return;
     const options = info?.legal.filter(m => m.uci.slice(0, 2) === from && m.uci.slice(2, 4) === to) ?? [];
@@ -72,22 +72,22 @@ export function ConceptCoursesView({ category }: { category: ConceptCategory }) 
     {!lesson || !state ? <section className="card concept-catalog"><h2>{path.title} catalogue</h2>
       <p className="hint">{path.description}</p><div className="opening-grid">{catalog.map(l =>
         <article className="lesson-item" key={l.id}><h3>{l.title}</h3><p className="hint">{l.idea}</p>
-          <div className="course-card-bottom"><span>{l.completed.length} / 5 stages</span>
-            <button className="primary" disabled={busy} onClick={() => void action(l, "open", l.completed.length === 5 ? 0 : undefined)}>
-              {l.completed.length === 5 ? "Revisit" : l.started ? "Resume" : "Start"}</button></div>
+          <div className="course-card-bottom"><span>{l.completed.length} / 9 stages</span>
+            <button className="primary" disabled={busy} onClick={() => void action(l, "open", l.completed.length === 9 ? 0 : undefined)}>
+              {l.completed.length === 9 ? "Revisit" : l.started ? "Resume" : "Start"}</button></div>
         </article>)}</div></section> : <>
       <div className="course-title"><h2>{lesson.title}</h2><button onClick={close}>All {path.title.toLowerCase()}</button></div>
       <div className="course-layout"><section className="course-board">
         <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>
-          <span>Playing as {state.colour}{state.stage === 1 ? ` · ${state.cursor} / ${state.line_length} plies` : ""}
+          <span>Playing as {state.colour}{state.stage === 5 ? ` · ${state.cursor} / ${state.line_length} plies` : ""}
             {state.unit_count > 1 ? ` · Position ${state.unit + 1} / ${state.unit_count}` : ""}</span></div>
-        <Board fen={state.stage === 0 ? studyPosition?.fen ?? state.fen : state.fen} info={playable ? info : null} flipped={state.colour === "black"}
-          selected={playable ? selected : null} last={state.stage === 0 ? studyPosition?.uci ?? null : state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+        <Board fen={state.stage < 5 ? studyPosition?.fen ?? state.fen : state.fen} info={playable ? info : null} flipped={state.colour === "black"}
+          selected={playable ? selected : null} last={state.stage < 5 ? studyPosition?.uci ?? null : state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
         {!!promotion.length && <div className="actions">{promotion.map(m => <button key={m} onClick={() => void action(lesson, "move", state.stage, m)}>{m[4].toUpperCase()}</button>)}</div>}
         <div className="actions course-controls">
-          {state.stage === 1 && <><button disabled={busy || !state.cursor} onClick={() => void action(lesson, "back", 1)}>← Previous</button>
-            <button disabled={busy || state.cursor >= state.line_length} onClick={() => void action(lesson, "forward", 1)}>Next →</button></>}
-          {(state.stage === 1 || state.stage === 2 || state.stage === 3) &&
+          {state.stage === 5 && <><button disabled={busy || !state.cursor} onClick={() => void action(lesson, "back", 5)}>← Previous</button>
+            <button disabled={busy || state.cursor >= state.line_length} onClick={() => void action(lesson, "forward", 5)}>Next →</button></>}
+          {state.stage >= 5 && state.stage <= 7 &&
             <button disabled={busy} onClick={() => void action(lesson, "reset", state.stage)}>Restart stage</button>}
           {state.hint && <button disabled={busy} onClick={() => setHint(!hint)}>{hint ? "Hide hint" : "Show hint"}</button>}
           {hint && state.hint && <span className="hint">{state.hint}</span>}
@@ -96,13 +96,14 @@ export function ConceptCoursesView({ category }: { category: ConceptCategory }) 
         <CourseStageList kind="concept" stages={state.stages} current={state.stage} completed={state.completed}
           busy={busy} onOpen={i => void action(lesson, "open", i)}/>
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
-          {state.stage === 0 ? <StudyChapters kind="concept" lessonId={lesson.id} onPosition={setStudyPosition}/> : <>
+          {state.stage < 5 ? <StudyChapters kind="concept" lessonId={lesson.id} onPosition={setStudyPosition}
+            stageIndex={state.stage} onStage={i => void action(lesson, "open", i)} onNext={() => void action(lesson, "next", state.stage)}/> : <>
             {state.reading.map(r => <div className="course-reading" key={r.title}><h4>{r.title}</h4><p>{r.body}</p></div>)}
             <p role="status" className={"course-feedback" + (state.wrong ? " wrong" : "")}>{state.coach}</p></>}
-          {state.stage === 3 && !state.done && <p className="hint">Challenge mode has no hints. You can retry freely.</p>}
-          {(state.stage === 0 || state.stage === 4 || state.done) && <button className="primary" disabled={busy}
-            onClick={() => void action(lesson, "next", state.stage)}>{state.stage === 4 ? "Finish lesson" : "Next stage"}</button>}
-          {state.stage === 4 && state.completed.length === 5 && <p className="course-complete">Lesson completed.</p>}
+          {state.stage === 7 && !state.done && <p className="hint">Challenge mode has no hints. You can retry freely.</p>}
+          {state.stage >= 5 && (state.stage === 8 || state.done) && <button className="primary" disabled={busy}
+            onClick={() => void action(lesson, "next", state.stage)}>{state.stage === 8 ? "Finish lesson" : "Next stage"}</button>}
+          {state.stage === 8 && state.completed.length === 9 && <p className="course-complete">Lesson completed.</p>}
         </section>
       </aside></div>
     </>}

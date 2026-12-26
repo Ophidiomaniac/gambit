@@ -29,12 +29,12 @@ def test_extra_middlegame_drills(lesson):
 def test_middlegame_practice_has_multiple_positions(client):
     lesson = "minority-attack"
     path = f"/api/learning/{lesson}/session"
-    response = client.post(path, json={"action": "open", "stage": 2})
+    response = client.post(path, json={"action": "open", "stage": 6})
     response.raise_for_status()
     assert response.json()["unit_count"] == 2
     for example in (CONCEPTS[lesson].examples[0], EXTRA[lesson][0]):
         for move in compiled(example)[2][::2]:
-            response = client.post(path, json={"action": "move", "stage": 2, "move": move})
+            response = client.post(path, json={"action": "move", "stage": 6, "move": move})
             response.raise_for_status()
     assert response.json()["done"]
     assert response.json()["unit"] == 1

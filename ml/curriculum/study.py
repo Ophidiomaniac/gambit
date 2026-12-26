@@ -96,6 +96,8 @@ def chapters(kind, lesson_id):
                     "Which defensive resource should you check first?", caution),
             chapter("4 · Apply the technique", [plan, "Compare the new position with the first one. Identify what changes your move order."], third,
                     "What changes the move order here?", caution),
+            chapter("5 · Transfer to a new position", [recognition, "Set up a fresh position and name the key squares, the defender's resources and the result you expect after the next exchange."], first,
+                    "What should you check before committing to the technique?", caution),
         ]
     if kind == "concept" and lesson_id in CONCEPTS:
         lesson = CONCEPTS[lesson_id]

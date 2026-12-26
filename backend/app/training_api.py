@@ -22,7 +22,7 @@ class PuzzleSelection(BaseModel):
 
 class EndgameAction(BaseModel):
     action: str = Field(pattern=r"^(open|reset|next|move)$")
-    stage: int | None = Field(default=None, ge=0, le=4)
+    stage: int | None = Field(default=None, ge=0, le=8)
     move: str | None = Field(default=None, pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
 
 
@@ -50,7 +50,8 @@ def puzzle_hint(attempt_id: int, db: Session = Depends(get_db)):
 def endgames(db: Session = Depends(get_db)):
     from sqlalchemy import select
     from app.models import Activity
-    rows = {a.event_key.removeprefix("endgame-course:"): a.details for a in
+    from ml.curriculum.progress import upgrade
+    rows = {a.event_key.removeprefix("endgame-course:"): upgrade(a.details, endgame=True) for a in
             db.scalars(select(Activity).where(Activity.kind == "endgame_progress"))}
     return [{"id": c[0], "title": c[1], "idea": c[2], "started": c[0] in rows,
              "stage": rows.get(c[0], {}).get("stage", 0),

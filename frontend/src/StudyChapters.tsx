@@ -14,8 +14,9 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-export function StudyChapters({ kind, lessonId, onPosition }: {
+export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage, onNext }: {
   kind: Kind; lessonId: string; onPosition: (position: StudyPosition | null) => void;
+  stageIndex?: number; onStage?: (index: number) => void; onNext?: () => void;
 }) {
   const [study, setStudy] = useState<Study | null>(null), [index, setIndex] = useState(0);
   const [ply, setPly] = useState(0), [answer, setAnswer] = useState(false);
@@ -29,13 +30,17 @@ export function StudyChapters({ kind, lessonId, onPosition }: {
       if (live) {
         setStudy(s);
         const unread = s.chapters.findIndex((_, i) => !s.read.includes(i));
-        setIndex(unread < 0 ? 0 : unread);
+        setIndex(stageIndex ?? (unread < 0 ? 0 : unread));
       }
     })
       .catch(e => { if (live) setError(e.message); });
     void refresh();
     return () => { live = false; onPosition(null); };
   }, [path, onPosition]);
+  useEffect(() => {
+    if (stageIndex === undefined) return;
+    setIndex(stageIndex); setPly(0); setAnswer(false); setLine(null); setError("");
+  }, [stageIndex]);
   const current = study?.chapters[index];
   const positions = line ?? current?.positions ?? [];
   useEffect(() => {
@@ -50,12 +55,14 @@ export function StudyChapters({ kind, lessonId, onPosition }: {
     return () => { live = false; window.clearInterval(timer); };
   }, [study?.coach_status, path]);
   function select(i: number) {
+    if (onStage) { onStage(i); return; }
     setIndex(i); setPly(0); setAnswer(false); setLine(null); setError("");
   }
   async function next() {
     try {
       const result = await request<{ read: number[] }>(path + "/read", { chapter: index });
       setStudy(s => s ? { ...s, read: result.read } : s);
+      if (onNext) { onNext(); return; }
       if (study && index + 1 < study.chapters.length) select(index + 1);
     } catch (e) { setError((e as Error).message); }
   }
@@ -97,6 +104,7 @@ export function StudyChapters({ kind, lessonId, onPosition }: {
       {answer && <p>{current.answer}</p>}</div>}
     {error && <p className="error" role="alert">{error}</p>}
     <div className="actions study-navigation"><button disabled={!index} onClick={() => select(index - 1)}>Previous chapter</button>
-      <button className="primary" onClick={() => void next()}>{index === study.chapters.length - 1 ? "Mark as read" : "Next chapter"}</button></div>
+      <button className="primary" onClick={() => void next()}>{onNext && index === study.chapters.length - 1 ?
+        "Continue to practice" : index === study.chapters.length - 1 ? "Mark as read" : "Next chapter"}</button></div>
   </div>;
 }

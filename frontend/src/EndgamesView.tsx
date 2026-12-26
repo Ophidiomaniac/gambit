@@ -42,13 +42,13 @@ export function EndgamesView(){
     catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   function move(from:string,to:string){
-    if(!course||!state||state.stage===0||state.done||busy)return;
+    if(!course||!state||state.stage<5||state.done||busy)return;
     const options=info?.legal.filter(m=>m.uci.slice(0,2)===from&&m.uci.slice(2,4)===to)??[];
     if(options.length>1)setPromotion(options.map(m=>m.uci));
     else if(options[0])void action(course,"move",state.stage,options[0].uci);
   }
   function select(sq:string){
-    if(!state||state.stage===0||state.done||busy)return;
+    if(!state||state.stage<5||state.done||busy)return;
     if(selected&&info?.legal.some(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq)){move(selected,sq);return}
     setSelected(info?.legal.some(m=>m.uci.slice(0,2)===sq)&&selected!==sq?sq:null);
   }
@@ -59,28 +59,29 @@ export function EndgamesView(){
       <p className="hint">Study positions with kings, pawns and pieces, then practise the technique.</p>
       {[...groups,{title:"Other endings",description:"Explore additional endgame techniques.",ids:courses.filter(c=>!groups.some(g=>g.ids.includes(c.id))).map(c=>c.id)}].filter(g=>g.ids.length).map(g=><section className="catalog-group" key={g.title}><h3>{g.title}</h3><p className="hint">{g.description}</p>
       <div className="opening-grid">{courses.filter(c=>g.ids.includes(c.id)).map(c=><article className="lesson-item" key={c.id}><h4>{c.title}</h4><p className="hint">{c.idea}</p>
-        <div className="course-card-bottom"><span>{c.completed.length}/5 stages</span>
-          <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===5?0:undefined)}>{c.completed.length===5?"Revisit":c.started?"Resume":"Start"}</button></div></article>)}</div></section>)}
+        <div className="course-card-bottom"><span>{c.completed.length}/9 stages</span>
+          <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===9?0:undefined)}>{c.completed.length===9?"Revisit":c.started?"Resume":"Start"}</button></div></article>)}</div></section>)}
     </section>:<>
       <div className="course-title"><h2>{course.title}</h2><button onClick={()=>{setCourse(null);setState(null);refresh()}}>All endgames</button></div>
       <div className="course-layout"><section className="course-board">
         <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>{state.unit_count>0&&<span>Position {state.unit+1} / {state.unit_count}</span>}</div>
-        <Board fen={state.stage===0?studyPosition?.fen??state.fen:state.fen} info={state.stage===0?null:info} flipped={false} selected={selected} last={state.stage===0?studyPosition?.uci??null:state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+        <Board fen={state.stage<5?studyPosition?.fen??state.fen:state.fen} info={state.stage<5?null:info} flipped={false} selected={selected} last={state.stage<5?studyPosition?.uci??null:state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
         {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void action(course,"move",state.stage,m)}>{m[4].toUpperCase()}</button>)}</div>}
         <div className="actions course-controls"><button disabled={busy} onClick={()=>void action(course,"reset",state.stage)}>Restart stage</button>
-          {[1,2].includes(state.stage)&&!state.done&&state.hint&&<button onClick={()=>setHint(!hint)}>{hint?"Hide hint":"Show hint"}</button>}
+          {[5,6].includes(state.stage)&&!state.done&&state.hint&&<button onClick={()=>setHint(!hint)}>{hint?"Hide hint":"Show hint"}</button>}
           {hint&&<span className="hint">Consider {state.hint}</span>}</div>
       </section><aside className="course-side">
-        <TablebasePanel fen={state.stage===0?studyPosition?.fen??state.fen:state.fen}/>
+        <TablebasePanel fen={state.stage<5?studyPosition?.fen??state.fen:state.fen}/>
         <CourseStageList kind="endgame" stages={state.stages} current={state.stage} completed={state.completed}
           busy={busy} onOpen={i=>void action(course,"open",i)}/>
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
-          {state.stage===0?<StudyChapters kind="endgame" lessonId={course.id} onPosition={setStudyPosition}/>:
+          {state.stage<5?<StudyChapters kind="endgame" lessonId={course.id} onPosition={setStudyPosition}
+            stageIndex={state.stage} onStage={i=>void action(course,"open",i)} onNext={()=>void action(course,"next",state.stage)}/>:
             <p className="course-feedback" role="status">{state.coach}</p>}
-          <p className="hint">{state.stage>=3?"Challenge mode has no hints.":state.stage===0?"Study the plan, then practise it on the board.":"Play the move on the board. The opponent replies automatically."}</p>
+          {state.stage>=5&&<p className="hint">{state.stage>=7?"Challenge mode has no hints.":"Play the move on the board. The opponent replies automatically."}</p>}
           {state.attempts>0&&<p className="hint">Correct moves {state.correct} / {state.attempts}</p>}
-          {(state.stage===0||state.done)&&state.stage<4&&<button className="primary" disabled={busy} onClick={()=>void action(course,"next",state.stage)}>Next stage</button>}
-          {state.done&&state.stage===4&&<p className="course-complete">Mastery completed.</p>}
+          {state.done&&state.stage>=5&&state.stage<8&&<button className="primary" disabled={busy} onClick={()=>void action(course,"next",state.stage)}>Next stage</button>}
+          {state.done&&state.stage===8&&<p className="course-complete">Mastery completed.</p>}
         </section>
       </aside></div>
     </>}

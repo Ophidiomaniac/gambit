@@ -40,24 +40,26 @@ def test_guided_learning_progress_and_challenge(client):
     catalog = client.get("/api/learning", params={"category": lesson.category}).json()
     assert lesson.id in {item["id"] for item in catalog}
     assert act("open")["stage"] == 0
-    guided = act("next", 0)
-    assert guided["stage"] == 1
+    for stage in range(5):
+        state = act("next", stage)
+        assert state["stage"] == stage + 1
+    guided = state
     for _ in range(guided["line_length"]):
-        guided = act("forward", 1)
+        guided = act("forward", 5)
     assert guided["done"]
-    practice = act("next", 1)
-    assert practice["hint"] and practice["stage"] == 2
+    practice = act("next", 5)
+    assert practice["hint"] and practice["stage"] == 6
     for move in compiled(lesson.examples[0])[2][::2]:
-        practice = act("move", 2, move)
+        practice = act("move", 6, move)
     assert practice["done"]
-    challenge = act("next", 2)
-    assert challenge["stage"] == 3 and challenge["hint"] is None
+    challenge = act("next", 6)
+    assert challenge["stage"] == 7 and challenge["hint"] is None
     for move in compiled(lesson.examples[1])[2][::2]:
-        challenge = act("move", 3, move)
+        challenge = act("move", 7, move)
     assert challenge["done"]
-    assert act("next", 3)["stage"] == 4
-    finished = act("next", 4)
-    assert len(finished["completed"]) == 5
-    assert act("open")["stage"] == 4
+    assert act("next", 7)["stage"] == 8
+    finished = act("next", 8)
+    assert len(finished["completed"]) == 9
+    assert act("open")["stage"] == 8
     report = client.get("/api/coach/progress").json()
     assert report["training_progress"]["gambits_lessons"] == 1

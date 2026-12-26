@@ -10,8 +10,12 @@ from ml.coaching.exploration import move_description
 from ml.coaching.service import CoachError
 from ml.learning.catalog import BY_ID, LESSONS, GAMBIT_THEORY
 from ml.learning.drills import EXTRA
+from ml.curriculum.progress import upgrade
 
-STAGES = ("Introduction", "Guided example", "Practice", "Challenge", "Review")
+STAGES = ("Recognise the idea", "Understand the plan", "Test the defence",
+          "Compare positions", "Transfer the idea", "Guided example",
+          "Guided practice", "Independent challenge", "Review")
+READING = range(5)
 _lock = threading.Lock()
 
 
@@ -52,13 +56,13 @@ def fresh():
 
 def exercise(lesson, stage, state):
     unit = state.get("unit", 0)
-    if stage in (2, 3) and unit and lesson.id in EXTRA:
-        return EXTRA[lesson.id][stage - 2]
-    return lesson.examples[1 if stage == 3 else 0]
+    if stage in (6, 7) and unit and lesson.id in EXTRA:
+        return EXTRA[lesson.id][stage - 6]
+    return lesson.examples[1 if stage == 7 else 0]
 
 
 def catalog(db, category=None):
-    progress = {row.event_key.removeprefix("learning:"): row.details for row in
+    progress = {row.event_key.removeprefix("learning:"): upgrade(row.details) for row in
                 db.scalars(select(Activity).where(Activity.kind == "learning_progress"))}
     return [{"id": lesson.id, "category": lesson.category, "title": lesson.title, "idea": lesson.idea,
              "started": lesson.id in progress, "stage": progress.get(lesson.id, {}).get("stage", 0),
@@ -70,31 +74,31 @@ def view(lesson, at, state, data, feedback="", wrong=False):
     example = exercise(lesson, at, state)
     _, _, line = compiled(example)
     path = list(state.get("path", []))
-    if at == 1:
+    if at == 5:
         path = list(line[:state["cursor"]])
     board, last, _ = board_at(example, path)
     root = chess.Board(compiled(example)[0])
-    if at in (0, 4):
-        coach = lesson.idea if at == 0 else "Review the plan: " + lesson.idea
+    if at in READING or at == 8:
+        coach = lesson.idea if at != 8 else "Review the plan: " + lesson.idea
         reading = [{"title": "Key idea", "body": lesson.idea}]
         if lesson.id in GAMBIT_THEORY:
             reading.append({"title": "Why play it", "body": GAMBIT_THEORY[lesson.id]})
         elif lesson.theory:
             reading.append({"title": "Why it matters", "body": lesson.theory})
         reading.append({"title": "Watch for", "body": lesson.caution})
-    elif at == 1:
+    elif at == 5:
         coach, reading = example.explanation, []
     else:
         coach = feedback or state.get("feedback") or (
             example.explanation if state["done"] else
-            "Play the move that fits the plan." if at == 2 else "Apply the idea in this new position without a hint.")
+            "Play the move that fits the plan." if at == 6 else "Apply the idea in this new position without a hint.")
         reading = []
     return {"stage": at, "stages": list(STAGES), "completed": [int(k) for k, v in data["stages"].items() if v.get("done")],
             "fen": board.fen(), "last_uci": last, "colour": "white" if root.turn else "black",
             "done": state["done"], "cursor": state["cursor"], "line_length": len(line),
             "attempts": state["attempts"], "correct": state["correct"], "coach": coach,
-            "unit": state.get("unit", 0), "unit_count": 2 if at in (2, 3) and lesson.id in EXTRA else 1,
-            "reading": reading, "hint": example.hint if at == 2 and not state["done"] else None,
+            "unit": state.get("unit", 0), "unit_count": 2 if at in (6, 7) and lesson.id in EXTRA else 1,
+            "reading": reading, "hint": example.hint if at == 6 and not state["done"] else None,
             "wrong": wrong or state.get("wrong", False)}
 
 
@@ -109,32 +113,32 @@ def session(db, lesson_id, action, stage=None, move=None):
             row = Activity(event_key=key, kind="learning_progress", count=1, details={"stage": 0, "stages": {}})
             db.add(row)
             db.flush()
-        data = {"stage": row.details["stage"], "stages": dict(row.details["stages"])}
+        data = upgrade(row.details)
         at = data["stage"] if stage is None else stage
         if not 0 <= at < len(STAGES):
             raise CoachError(422, "Invalid learning stage")
-        state = dict(data["stages"].get(str(at), fresh()))
+        state = {**fresh(), **data["stages"].get(str(at), {})}
         example = exercise(lesson, at, state)
         _, _, line = compiled(example)
         feedback, wrong = "", False
         if action == "reset":
             state = fresh()
         elif action in ("forward", "back"):
-            if at != 1:
+            if at != 5:
                 raise CoachError(422, "Replay controls are available in the guided example")
             state["cursor"] = max(0, min(len(line), state["cursor"] + (1 if action == "forward" else -1)))
             if state["cursor"] == len(line):
                 state["done"] = True
         elif action == "next":
-            if at in (0, 4):
+            if at in READING or at == 8:
                 state["done"] = True
             if not state["done"]:
                 raise CoachError(422, "Complete this stage first")
             data["stages"][str(at)] = state
             at = min(at + 1, len(STAGES) - 1)
-            state = dict(data["stages"].get(str(at), fresh()))
+            state = {**fresh(), **data["stages"].get(str(at), {})}
         elif action == "move":
-            if at not in (2, 3) or state["done"] or not move:
+            if at not in (6, 7) or state["done"] or not move:
                 raise CoachError(422, "No move is expected")
             board, _, _ = board_at(example, state["path"])
             try:
@@ -148,7 +152,7 @@ def session(db, lesson_id, action, stage=None, move=None):
             if move != line[index]:
                 wrong = True
                 feedback = move_description(board, chosen) + " This differs from the study line. Reconsider the lesson's goal and try again."
-                if at == 2:
+                if at == 6:
                     feedback += " " + example.hint
             else:
                 state["correct"] += 1
@@ -160,7 +164,7 @@ def session(db, lesson_id, action, stage=None, move=None):
                     path.append(line[len(path)])
                 state["path"] = path
                 state["done"] = len(path) == len(line)
-                if state["done"] and at in (2, 3) and lesson_id in EXTRA and not state.get("unit", 0):
+                if state["done"] and at in (6, 7) and lesson_id in EXTRA and not state.get("unit", 0):
                     state["unit"] = 1
                     state["path"] = []
                     state["done"] = False

@@ -14,7 +14,7 @@ Category = Literal["gambits", "traps", "midgame", "calculation", "defense", "str
 
 class LearningAction(BaseModel):
     action: Literal["open", "reset", "next", "move", "forward", "back"]
-    stage: int | None = Field(default=None, ge=0, le=4)
+    stage: int | None = Field(default=None, ge=0, le=8)
     move: str | None = Field(default=None, pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
 
 

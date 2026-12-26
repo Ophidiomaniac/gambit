@@ -5,6 +5,7 @@ import threading
 import chess
 import chess.engine
 from ml.endgames import engine as endgame_engine
+from ml.curriculum.progress import upgrade
 from sqlalchemy import select
 
 from app.models import Activity
@@ -55,7 +56,9 @@ TECHNIQUES = {
     "two-knights-mate": "A lone king can avoid a forced mate against two knights. These positions teach the mating net when the defender is already trapped. An enemy pawn can sometimes change the theory.",
 }
 BY_ID = {c[0]: c for c in COURSES}
-STAGES = ("Introduction", "Guided practice", "Practice", "Challenges", "Mastery")
+STAGES = ("Recognise the ending", "Build the technique", "Check the defence",
+          "Compare positions", "Transfer the technique", "Guided practice",
+          "Practice", "Challenges", "Mastery")
 _lock = threading.Lock()
 
 
@@ -84,12 +87,19 @@ def state_for(course, stage):
     return {"unit": 0, "path": [], "done": False, "attempts": 0, "correct": 0}
 
 
-def positions(course, stage):
-    return [] if stage == 0 else list(course[3][:1] if stage in (1, 2) else course[3][1:2] if stage == 3 else course[3][2:])
+def positions(course, stage, state=None):
+    previous = (state or {}).get("legacy_position")
+    if previous in (2, 3, 4):
+        return [course[3][{2: 0, 3: 1, 4: 2}[previous]]]
+    if stage < 5: return []
+    if stage == 5: return [course[3][0]]
+    if stage == 6: return [course[3][1]]
+    if stage == 7: return [course[3][2]]
+    return [chess.Board(fen).mirror().fen() for fen in course[3][:2]]
 
 
 def board_for(course, stage, state):
-    fens = positions(course, stage)
+    fens = positions(course, stage, state)
     board = chess.Board(fens[min(state["unit"], len(fens)-1)] if fens else course[3][0])
     last = None
     for uci in state["path"]:
@@ -101,12 +111,12 @@ def board_for(course, stage, state):
 def view(course, stage, state, data, feedback=""):
     board, last = board_for(course, stage, state)
     expected = None
-    if stage in (1, 2) and not state["done"] and not board.is_game_over():
+    if stage in (5, 6) and not state["done"] and not board.is_game_over():
         opts = analysis(board.fen())
         if opts: expected = board.san(chess.Move.from_uci(opts[0][0]))
     return {"stage": stage, "stages": list(STAGES), "completed": [int(k) for k,v in data["stages"].items() if v["done"]],
             "fen": board.fen(), "last_uci": last, "done": state["done"], "unit": state["unit"],
-            "unit_count": len(positions(course, stage)), "attempts": state["attempts"], "correct": state["correct"],
+            "unit_count": len(positions(course, stage, state)), "attempts": state["attempts"], "correct": state["correct"],
             "coach": feedback or state.get("feedback") or TECHNIQUES.get(course[0], course[2]),
             "plan": course[2], "hint": expected}
 
@@ -121,21 +131,21 @@ def session(db, course_id, action, stage=None, uci=None):
             row = Activity(event_key=key, kind="endgame_progress", count=1, details={"stage": 0, "stages": {}})
             db.add(row)
             db.flush()
-        data = {"stage": row.details["stage"], "stages": dict(row.details["stages"])}
+        data = upgrade(row.details, endgame=True)
         at = data["stage"] if stage is None else stage
         if not 0 <= at < len(STAGES): raise CoachError(422, "Invalid stage")
-        state = dict(data["stages"].get(str(at), state_for(course, at)))
+        state = {**state_for(course, at), **data["stages"].get(str(at), {})}
         feedback = ""
         if action == "reset":
             state = state_for(course, at)
         elif action == "next":
-            if at == 0: state["done"] = True
+            if at < 5: state["done"] = True
             if not state["done"]: raise CoachError(422, "Complete this stage first")
             data["stages"][str(at)] = state
             at = min(at+1, len(STAGES)-1)
-            state = dict(data["stages"].get(str(at), state_for(course, at)))
+            state = {**state_for(course, at), **data["stages"].get(str(at), {})}
         elif action == "move":
-            if at == 0 or state["done"] or not uci: raise CoachError(422, "No move is expected")
+            if at < 5 or state["done"] or not uci: raise CoachError(422, "No move is expected")
             board, _ = board_for(course, at, state)
             try: move = chess.Move.from_uci(uci)
             except ValueError as exc: raise CoachError(422, "Invalid move") from exc
@@ -149,7 +159,7 @@ def session(db, course_id, action, stage=None, uci=None):
             correct = uci == best or score is not None and best_score is not None and (best_score-score)*sign <= 45
             state["attempts"] += 1
             if not correct:
-                feedback = move_description(board, move) + " Try another move. " + (course[2] if at < 3 else "Look for a more effective continuation.")
+                feedback = move_description(board, move) + " Try another move. " + (course[2] if at < 7 else "Look for a more effective continuation.")
             else:
                 state["correct"] += 1
                 feedback = move_description(board, move) + " " + TECHNIQUES.get(course_id, course[2])
@@ -159,12 +169,12 @@ def session(db, course_id, action, stage=None, uci=None):
                     path.append(opponent)
                     board.push_uci(opponent)
                 state["path"] = path
-                if len(path) >= (3 if at in (3, 4) else 5) or board.is_game_over():
+                if len(path) >= (3 if at in (7, 8) else 5) or board.is_game_over():
                     state["unit"] += 1
-                    if state["unit"] >= len(positions(course, at)):
-                        state["unit"] = len(positions(course, at))-1
+                    if state["unit"] >= len(positions(course, at, state)):
+                        state["unit"] = len(positions(course, at, state))-1
                         state["done"] = True
-                        if at == 3:
+                        if at == 7:
                             complete_event(db, course_id, "challenge")
                     else:
                         state["path"] = []

@@ -157,10 +157,11 @@ def test_endgames_are_valid_and_navigation_is_saved(client, monkeypatch):
     monkeypatch.setattr(course, "analysis", lambda fen: [(next(iter(chess.Board(fen).legal_moves)).uci(), 0)])
     endpoint = "/api/training/endgames/queen-mate"
     assert client.post(endpoint, json={"action": "open"}).json()["stage"] == 0
-    assert client.post(endpoint, json={"action": "next", "stage": 0}).json()["stage"] == 1
-    assert client.post(endpoint, json={"action": "open", "stage": 3}).json()["hint"] is None
-    assert client.post(endpoint, json={"action": "open"}).json()["stage"] == 3
-    assert client.get("/api/training/endgames").json()[0]["completed"] == [0]
+    for stage in range(5):
+        assert client.post(endpoint, json={"action": "next", "stage": stage}).json()["stage"] == stage + 1
+    assert client.post(endpoint, json={"action": "open", "stage": 7}).json()["hint"] is None
+    assert client.post(endpoint, json={"action": "open"}).json()["stage"] == 7
+    assert client.get("/api/training/endgames").json()[0]["completed"] == list(range(5))
 
 
 def test_move_themes_detect_fork_and_castling():
