@@ -38,7 +38,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const current=branch?branch.positions[branch.index]:positions[index],fen=current?.fen;
   const moves=run?.status==="complete"?run.moves:[];
   const selectedMove=coachPly?moves[coachPly-1]:undefined;
-  const continuationMove=selectedMove??(index===0?moves[0]:undefined);
+  // Engine lines belong to the displayed board, while coachPly identifies
+  // the recorded move being explained (the preceding ply).
+  const boardPly=branch?.root??index;
+  const mainLines=moves[boardPly]?.lines??moves[boardPly-1]?.after_lines??[];
+  const branchAnnotation=branch&&branch.index>0&&annotation?.ply===branch.index
+    &&annotation.uci===branch.positions[branch.index]?.uci?annotation:null;
+  const boardLines=branch&&branch.index>0?branchAnnotation?.lines??[]:mainLines;
   const lesson=run?.coaching[String(coachPly)];
   const steps=lesson?.steps??[];
   const activeStep=steps[step];
@@ -219,7 +225,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         const result=await post<{positions:Position[]}>("line",{fen:prefix[prefix.length-1].fen,moves:line.uci.slice(0,upto)});
         setBranch({root:branch.root,positions:[...prefix,...result.positions.slice(1)],index:prefix.length-1+upto,title:"Exploration"});
       }catch(e){setError((e as Error).message)}
-    }else if(continuationMove)void openLine({id:0,root_ply:continuationMove.ply-1,kind:"engine",title:"Engine continuation",moves:line.uci},undefined,upto);
+    }else if(positions[index])void openLine({id:0,root_ply:index,kind:"engine",title:"Engine continuation",moves:line.uci},undefined,upto);
   }
   const counts:{white:Record<string,number>;black:Record<string,number>}={white:{},black:{}};
   moves.forEach(m=>{counts[m.colour][m.label]=(counts[m.colour][m.label]??0)+1});
@@ -257,9 +263,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             working?"Coaching will be available after analysis.":
             moves.length?"Select a game move for coaching, or play a move to explore from here.":"Analyse the game to see move-by-move coaching."}</p>
         </section>;
-  const continuationLines=branch
-    ? branch.index>0?annotation?.lines??[]:moves[branch.root]?.lines??[]
-    : continuationMove?.lines??[];
+  const continuationLines=boardLines;
   return <div className="review-view">
     <div className="heading"><div><div className="eyebrow">LIBRARY / GAME REVIEW</div>
       <h1>{meta?meta.white+" vs "+meta.black:"Game review"}</h1><p>{meta?meta.source+" · "+meta.played_at.slice(0,10):"Loading game…"}</p></div>
@@ -276,7 +280,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         {fen&&<div className="board-with-eval"><div className="eval-column"><div className="eval-score">{score?evaluation(score.cp,score.mate):"—"}</div>
           <div className={"vertical-eval "+(flipped?"flipped":"")}><div className="white-share" style={{height:(score?.white_probability??.5)*100+"%"}}/></div></div>
           <Board fen={fen} info={info} flipped={flipped} selected={selected} last={current?.uci??null} badge={badge}
-            onSelect={select} onMove={move} free={false} arrows={arrows?(branch?(annotation?.lines??[]).map(l=>l.uci[0]):(moves[index]?.lines??[]).map(l=>l.uci[0])).filter(Boolean):[]}/>
+            onSelect={select} onMove={move} free={false} arrows={arrows?boardLines.map(l=>l.uci[0]).filter(Boolean):[]}/>
         </div>}
         {promote.length>0&&<div className="actions">Promote {promote.map(m=><button key={m} onClick={()=>void explore(m)}>{m[4].toUpperCase()}</button>)}</div>}
         <div className="row bottom"><div className="actions nav">
@@ -303,7 +307,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           </div>
         </section>
 
-        <ContinuationLines lines={continuationLines} fen={branch?fen:continuationMove?.fen_before??fen}
+        <ContinuationLines lines={continuationLines} fen={fen}
           onPlay={(line,upto)=>void playContinuation(line,upto)}/>
         {!mobileLayout&&coachPanel}
         {selectedMove&&selectedMove.traits?.length>0&&<section className="card"><h2>Move themes</h2>

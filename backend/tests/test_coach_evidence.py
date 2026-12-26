@@ -105,3 +105,17 @@ def test_personal_context_only_applies_to_owner(client, monkeypatch):
         assert learner.context(db, run, {"colour": "black"})["selected_move_is_owner"] is False
     finally:
         generator.close()
+
+
+def test_coach_separates_played_move_alternatives_from_opponent_replies():
+    board = chess.Board()
+    played = sample(board, "e2e4", "e2e4")
+    played.after_lines = [{"uci": ["c7c5", "g1f3"], "cp": 12}]
+    board.push_uci("e2e4")
+    following = sample(board, "e7e5", "e7e5")
+    facts = evidence.position_evidence(played, following, rich=True)
+    assert facts["lines"][0]["san"][0] == "e4"
+    assert facts["reply"]["san"][0] == "c5"
+    assert facts["game_next_move"]["san"] == "e5"
+    assert facts["game_next_move"]["colour"] == "black"
+    assert evidence.position_evidence(played)["reply"]["san"][0] == "c5"

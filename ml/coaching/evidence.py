@@ -82,8 +82,11 @@ def position_evidence(move, next_move=None, rich=False):
             tags.append("missed_fork_candidate")
     reply = None
     game_next_move = None
-    if next_move and next_move.fen_before == move.fen_after and next_move.lines:
-        pv = variation(move.fen_after, next_move.lines[0].get("uci", []))
+    # Alternatives in lines start before the recorded move. Replies start
+    # after it, even when the recorded game ends at this move.
+    reply_lines = getattr(move, "after_lines", None) or (next_move.lines if next_move and next_move.fen_before == move.fen_after else [])
+    if reply_lines:
+        pv = variation(move.fen_after, reply_lines[0].get("uci", []))
         if pv["uci"]:
             reply = pv
     if next_move and next_move.fen_before == move.fen_after:

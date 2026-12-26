@@ -1,7 +1,7 @@
 import json
 
 from ml.coaching.evidence import coloured_line
-VERSION = "coach-v4"
+VERSION = "coach-v5"
 
 
 def messages(evidence, history, question):
@@ -20,6 +20,9 @@ def messages(evidence, history, question):
         "continuation after the played move, not a move the opponent already played. Never say the opponent played "
         "an engine option unless it is explicitly identified as actually played. State whether a line is actual game "
         "history or a suggested future continuation before describing it. "
+        "The lines field contains alternatives for the recorded mover from BEFORE the move. "
+        "The future_engine_reply field starts AFTER the recorded move and belongs to the other colour. "
+        "Never present a pre-move alternative as the opponent's reply. "
         "In 'Stockfish prefers X compared to Y,' X must be the first move of the engine's top line "
         "and Y the played move. Both moves are played by the same colour from the same position. "
         "The first move in reply is the other side's response. Describe it separately and never use it in that comparison. "
@@ -44,6 +47,12 @@ def messages(evidence, history, question):
         "without Markdown headings or bold markers. Omit unneeded sections."
     )
     compact = dict(evidence)
+    mover = evidence.get("colour")
+    compact["position_roles"] = {
+        "recorded_move_colour": mover,
+        "alternatives_from_before_move_colour": mover,
+        "reply_from_after_move_colour": "black" if mover == "white" else "white" if mover == "black" else None,
+    }
     for key in ("before", "after"):
         score = evidence[key]
         mate = score.get("mate")

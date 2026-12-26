@@ -238,6 +238,6 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
         moves = db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id).order_by(AnalyzedMove.ply))
         from ml.tactics.traits import stored_traits
         result["moves"] = [{**{k: getattr(m, k) for k in ("ply", "fen_before", "fen_after", "san", "uci", "colour",
-            "move_number", "before_score", "after_score", "lines", "label", "cp_loss", "forced")},
+            "move_number", "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")},
             "traits": stored_traits(m.fen_before, m.uci, " ".join((m.after_lines or [{}])[0].get("uci") or []))} for m in moves]
     return result
