@@ -6,6 +6,11 @@ import { post, type BoardInfo } from "./api";
 type Course={id:string;title:string;idea:string;started:boolean;stage:number;completed:number[]};
 type State={stage:number;stages:string[];completed:number[];fen:string;last_uci:string|null;done:boolean;
   unit:number;unit_count:number;attempts:number;correct:number;coach:string;plan:string;hint:string|null};
+const groups=[
+  {title:"Basic mates",description:"Learn to checkmate with a queen or rook and an active king.",ids:["queen-mate","rook-mate"]},
+  {title:"Pawn endings",description:"Use opposition, key squares and accurate tempo counting.",ids:["opposition","pawn-race"]},
+  {title:"Piece endings",description:"Improve piece activity and coordinate with your king.",ids:["rook-activity","minor-ending"]},
+];
 async function api<T>(path:string,body?:unknown):Promise<T>{
   const r=await fetch("/api/training/endgames"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
@@ -45,10 +50,12 @@ export function EndgamesView(){
   return <div><div className="heading"><div><div className="eyebrow">TRAINING / ENDGAMES</div><h1>Endgame courses</h1>
     <p>Study key endgame ideas with guided moves, practice and mastery positions.</p></div></div>
     {error&&<p className="error" role="alert">{error}</p>}
-    {!course||!state?<section className="card"><h2>Endgame catalogue</h2>
-      <div className="opening-grid">{courses.map(c=><article className="lesson-item" key={c.id}><h3>{c.title}</h3><p className="hint">{c.idea}</p>
+    {!course||!state?<section className="card concept-catalog"><h2>Endgame catalogue</h2>
+      <p className="hint">Study positions with kings, pawns and pieces, then practise the technique.</p>
+      {[...groups,{title:"Other endings",description:"Explore additional endgame techniques.",ids:courses.filter(c=>!groups.some(g=>g.ids.includes(c.id))).map(c=>c.id)}].filter(g=>g.ids.length).map(g=><section className="catalog-group" key={g.title}><h3>{g.title}</h3><p className="hint">{g.description}</p>
+      <div className="opening-grid">{courses.filter(c=>g.ids.includes(c.id)).map(c=><article className="lesson-item" key={c.id}><h4>{c.title}</h4><p className="hint">{c.idea}</p>
         <div className="course-card-bottom"><span>{c.completed.length}/5 stages</span>
-          <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===5?0:undefined)}>{c.completed.length===5?"Revisit":c.started?"Resume":"Start"}</button></div></article>)}</div>
+          <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===5?0:undefined)}>{c.completed.length===5?"Revisit":c.started?"Resume":"Start"}</button></div></article>)}</div></section>)}
     </section>:<>
       <div className="course-title"><h2>{course.title}</h2><button onClick={()=>{setCourse(null);setState(null);refresh()}}>All endgames</button></div>
       <div className="course-layout"><section className="course-board">

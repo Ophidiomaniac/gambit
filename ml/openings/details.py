@@ -73,6 +73,19 @@ for _id, _lines in {
     _entry = DETAILS[_id]
     DETAILS[_id] = (*_entry[:4], _entry[4] + _lines)
 
+# Gambit branches within the parent opening courses.
+for _id, _line in {
+    "scotch": "e4 e5 Nf3 Nc6 d4 exd4 Bc4 Nf6 e5 d5 Bb5",
+    "vienna": "e4 e5 Nc3 Nf6 f4 exf4 e5 Ng8 Nf3",
+}.items():
+    _entry = DETAILS[_id]
+    DETAILS[_id] = (*_entry[:3], _entry[3] + (_line,), _entry[4])
+
+GAMBIT_NOTES = {
+    "scotch": "The Scotch Gambit offers the d4 pawn to develop Bc4 quickly. White targets f7 and prepares central play; Black can return material with ...d5 to challenge the bishop.",
+    "vienna": "The Vienna Gambit uses Nc3 and f4 to challenge e5. After ...exf4, e5 can attack the f6 knight. Black can instead counter in the centre with ...d5.",
+}
+
 for _id, _lines in {
     "scotch": ("e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3 Qf6 c3 Nge7",
                "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5 Qe7 Qe2 Nd5"),

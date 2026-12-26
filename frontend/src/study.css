@@ -50,6 +50,8 @@
 .course-catalog{display:grid;gap:20px}.course-catalog .opening-grid{margin-top:16px}
 .course-card-bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;margin-top:auto;padding-top:18px}
 .course-card-bottom span{font-size:12px;color:#9fb7ae}.course-card-bottom button{font-size:13px;padding:7px 15px}
+.concept-catalog>.hint{margin:6px 0 20px}.concept-catalog .opening-grid{margin-top:16px}
+.catalog-group{margin-top:24px}.catalog-group>h3{margin:0 0 4px}.catalog-group>.hint{margin:0}.catalog-group .lesson-item h4{margin:.5rem 0}
 .course-title,.course-board-title{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .course-title{margin:0 0 16px}.course-title h2{margin-top:8px;font-size:22px}
 .course-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:18px;align-items:start}
@@ -70,6 +72,14 @@
 .course-side summary{cursor:pointer;font-size:14px;font-weight:650}.course-side h4{font-size:14px}
 @media(max-width:1000px){.course-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.stage-list{grid-template-columns:1fr}.course-board,.course-side .card{padding:12px}}
+@media(max-width:700px){
+  .course-side .course-coach{order:-1}
+  .course-side .stage-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .course-view .lesson-item,.concept-catalog .lesson-item{min-height:unset}
+  .course-title{align-items:flex-start;flex-wrap:wrap}
+  .course-board .board{width:100%;max-width:100%}
+  .catalog-group{margin-top:18px}
+}
 
 .course-controls .example-active{background:#28483d;border-color:#64bb9e;color:#c8f8e1}
 

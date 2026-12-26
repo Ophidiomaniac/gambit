@@ -322,7 +322,7 @@ def activity(db: Session = Depends(get_db)):
     today_ist = (utcnow() + ist_offset).date()
     since = datetime.combine(today_ist - timedelta(days=89), day_time.min) - ist_offset
     events = db.scalars(select(Activity).where(Activity.occurred_at >= since,
-                                             Activity.kind.not_in(["game_puzzle_solved", "archived_game", "course_progress", "endgame_progress"])).order_by(Activity.occurred_at))
+                                             Activity.kind.not_in(["game_puzzle_solved", "archived_game", "course_progress", "endgame_progress", "learning_progress"])).order_by(Activity.occurred_at))
     days = {}
     for event in events:
         day = (event.occurred_at + ist_offset).date().isoformat()

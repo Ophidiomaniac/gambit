@@ -1,0 +1,62 @@
+import chess
+
+from ml.learning.catalog import LESSONS, GAMBIT_THEORY
+from ml.learning.courses import compiled
+from ml.openings.details import DETAILS, GAMBIT_NOTES
+from ml.openings.curriculum import moves_for
+
+
+def test_all_authored_learning_lines_are_legal():
+    for lesson in LESSONS:
+        for example in lesson.examples:
+            fen, _, moves = compiled(example)
+            board = chess.Board(fen)
+            for san, uci in zip(example.line.split(), moves):
+                board.push_uci(uci)
+                if san.endswith("#"):
+                    assert board.is_checkmate(), (lesson.id, san)
+                elif san.endswith("+"):
+                    assert board.is_check(), (lesson.id, san)
+
+
+def test_gambit_theory_and_opening_branches():
+    assert all(lesson.id in GAMBIT_THEORY for lesson in LESSONS if lesson.category == "gambits")
+    for opening in ("scotch", "vienna"):
+        assert opening in GAMBIT_NOTES
+        for line in DETAILS[opening][3] + DETAILS[opening][4]:
+            assert moves_for(line)
+
+
+def test_guided_learning_progress_and_challenge(client):
+    lesson = LESSONS[0]
+    endpoint = f"/api/learning/{lesson.id}/session"
+
+    def act(action, stage=None, move=None):
+        response = client.post(endpoint, json={"action": action, "stage": stage, "move": move})
+        response.raise_for_status()
+        return response.json()
+
+    catalog = client.get("/api/learning", params={"category": lesson.category}).json()
+    assert lesson.id in {item["id"] for item in catalog}
+    assert act("open")["stage"] == 0
+    guided = act("next", 0)
+    assert guided["stage"] == 1
+    for _ in range(guided["line_length"]):
+        guided = act("forward", 1)
+    assert guided["done"]
+    practice = act("next", 1)
+    assert practice["hint"] and practice["stage"] == 2
+    for move in compiled(lesson.examples[0])[2][::2]:
+        practice = act("move", 2, move)
+    assert practice["done"]
+    challenge = act("next", 2)
+    assert challenge["stage"] == 3 and challenge["hint"] is None
+    for move in compiled(lesson.examples[1])[2][::2]:
+        challenge = act("move", 3, move)
+    assert challenge["done"]
+    assert act("next", 3)["stage"] == 4
+    finished = act("next", 4)
+    assert len(finished["completed"]) == 5
+    assert act("open")["stage"] == 4
+    report = client.get("/api/coach/progress").json()
+    assert report["training_progress"]["gambits_lessons"] == 1

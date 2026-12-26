@@ -127,6 +127,9 @@ def report(db):
                    "opening_challenges": "opening_challenge_completed", "endgame_lessons": "endgame_lesson_completed",
                    "endgame_challenges": "endgame_challenge_completed"}
     other = {key: sum(db.scalars(select(Activity.count).where(Activity.kind == kind))) for key, kind in other_kinds.items()}
+    learned = list(db.scalars(select(Activity).where(Activity.kind == "learning_lesson_completed")))
+    for category in ("gambits", "traps", "midgame"):
+        other[category + "_lessons"] = sum(event.count for event in learned if event.details.get("category") == category)
     return {"game_results": game_results, "phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
             "ratings": ratings, "retained_labels": dict(retained_labels), "retained_traits": dict(retained_traits),
             "retained_moves": sum(retained_labels.values()), "owner_labels": dict(counts), "player_labels": {k: dict(v) for k, v in by_player.items()},

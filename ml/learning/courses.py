@@ -1,0 +1,164 @@
+"""Resumable guided studies for gambits, traps and middlegame strategy."""
+from functools import lru_cache
+import threading
+
+import chess
+from sqlalchemy import select
+
+from app.models import Activity
+from ml.coaching.exploration import move_description
+from ml.coaching.service import CoachError
+from ml.learning.catalog import BY_ID, LESSONS, GAMBIT_THEORY
+
+STAGES = ("Introduction", "Guided example", "Practice", "Challenge", "Review")
+_lock = threading.Lock()
+
+
+@lru_cache(maxsize=128)
+def compiled(example):
+    if example.setup.startswith("fen:"):
+        board = chess.Board(example.setup[4:])
+        last = None
+    else:
+        board, last = chess.Board(), None
+        for san in example.setup.split():
+            move = board.parse_san(san)
+            last = move.uci()
+            board.push(move)
+    if not board.is_valid():
+        raise ValueError("Invalid lesson position")
+    root = board.fen()
+    line = []
+    for san in example.line.split():
+        move = board.parse_san(san)
+        line.append(move.uci())
+        board.push(move)
+    return root, last, tuple(line)
+
+
+def board_at(example, path):
+    fen, last, line = compiled(example)
+    board = chess.Board(fen)
+    for uci in path:
+        board.push_uci(uci)
+        last = uci
+    return board, last, line
+
+
+def fresh():
+    return {"path": [], "cursor": 0, "done": False, "attempts": 0, "correct": 0}
+
+
+def catalog(db, category=None):
+    progress = {row.event_key.removeprefix("learning:"): row.details for row in
+                db.scalars(select(Activity).where(Activity.kind == "learning_progress"))}
+    return [{"id": lesson.id, "category": lesson.category, "title": lesson.title, "idea": lesson.idea,
+             "started": lesson.id in progress, "stage": progress.get(lesson.id, {}).get("stage", 0),
+             "completed": [int(k) for k, v in progress.get(lesson.id, {}).get("stages", {}).items() if v.get("done")]}
+            for lesson in LESSONS if category is None or lesson.category == category]
+
+
+def view(lesson, at, state, data, feedback="", wrong=False):
+    example = lesson.examples[1 if at == 3 else 0]
+    _, _, line = compiled(example)
+    path = list(state.get("path", []))
+    if at == 1:
+        path = list(line[:state["cursor"]])
+    board, last, _ = board_at(example, path)
+    root = chess.Board(compiled(example)[0])
+    if at in (0, 4):
+        coach = lesson.idea if at == 0 else "Review the plan: " + lesson.idea
+        reading = [{"title": "Key idea", "body": lesson.idea}]
+        if lesson.id in GAMBIT_THEORY:
+            reading.append({"title": "Why play it", "body": GAMBIT_THEORY[lesson.id]})
+        reading.append({"title": "Watch for", "body": lesson.caution})
+    elif at == 1:
+        coach, reading = example.explanation, []
+    else:
+        coach = feedback or state.get("feedback") or (
+            example.explanation if state["done"] else
+            "Play the move that fits the plan." if at == 2 else "Apply the idea in this new position without a hint.")
+        reading = []
+    return {"stage": at, "stages": list(STAGES), "completed": [int(k) for k, v in data["stages"].items() if v.get("done")],
+            "fen": board.fen(), "last_uci": last, "colour": "white" if root.turn else "black",
+            "done": state["done"], "cursor": state["cursor"], "line_length": len(line),
+            "attempts": state["attempts"], "correct": state["correct"], "coach": coach,
+            "reading": reading, "hint": example.hint if at == 2 and not state["done"] else None,
+            "wrong": wrong or state.get("wrong", False)}
+
+
+def session(db, lesson_id, action, stage=None, move=None):
+    lesson = BY_ID.get(lesson_id)
+    if not lesson:
+        raise CoachError(404, "Learning lesson not found")
+    with _lock:
+        key = "learning:" + lesson_id
+        row = db.scalar(select(Activity).where(Activity.event_key == key).with_for_update())
+        if not row:
+            row = Activity(event_key=key, kind="learning_progress", count=1, details={"stage": 0, "stages": {}})
+            db.add(row)
+            db.flush()
+        data = {"stage": row.details["stage"], "stages": dict(row.details["stages"])}
+        at = data["stage"] if stage is None else stage
+        if not 0 <= at < len(STAGES):
+            raise CoachError(422, "Invalid learning stage")
+        state = dict(data["stages"].get(str(at), fresh()))
+        example = lesson.examples[1 if at == 3 else 0]
+        _, _, line = compiled(example)
+        feedback, wrong = "", False
+        if action == "reset":
+            state = fresh()
+        elif action in ("forward", "back"):
+            if at != 1:
+                raise CoachError(422, "Replay controls are available in the guided example")
+            state["cursor"] = max(0, min(len(line), state["cursor"] + (1 if action == "forward" else -1)))
+            if state["cursor"] == len(line):
+                state["done"] = True
+        elif action == "next":
+            if at in (0, 4):
+                state["done"] = True
+            if not state["done"]:
+                raise CoachError(422, "Complete this stage first")
+            data["stages"][str(at)] = state
+            at = min(at + 1, len(STAGES) - 1)
+            state = dict(data["stages"].get(str(at), fresh()))
+        elif action == "move":
+            if at not in (2, 3) or state["done"] or not move:
+                raise CoachError(422, "No move is expected")
+            board, _, _ = board_at(example, state["path"])
+            try:
+                chosen = chess.Move.from_uci(move)
+            except ValueError as exc:
+                raise CoachError(422, "Invalid move") from exc
+            if chosen not in board.legal_moves:
+                raise CoachError(422, "Choose a legal move")
+            state["attempts"] += 1
+            index = len(state["path"])
+            if move != line[index]:
+                wrong = True
+                feedback = move_description(board, chosen) + " This differs from the study line. Reconsider the lesson's goal and try again."
+                if at == 2:
+                    feedback += " " + example.hint
+            else:
+                state["correct"] += 1
+                feedback = move_description(board, chosen) + " " + example.explanation
+                path = list(state["path"]) + [move]
+                board.push(chosen)
+                while len(path) < len(line) and board.turn != chess.Board(compiled(example)[0]).turn:
+                    board.push_uci(line[len(path)])
+                    path.append(line[len(path)])
+                state["path"] = path
+                state["done"] = len(path) == len(line)
+            state["feedback"], state["wrong"] = feedback, wrong
+        elif action != "open":
+            raise CoachError(422, "Unknown learning action")
+        data["stages"][str(at)] = state
+        data["stage"] = at
+        if all(data["stages"].get(str(i), {}).get("done") for i in range(len(STAGES))):
+            event_key = "learning-complete:" + lesson_id
+            if not db.scalar(select(Activity.id).where(Activity.event_key == event_key)):
+                db.add(Activity(event_key=event_key, kind="learning_lesson_completed", count=1,
+                                details={"lesson": lesson_id, "category": lesson.category}))
+        row.details = data
+        db.commit()
+        return view(lesson, at, state, data, feedback if action == "move" else "", wrong)

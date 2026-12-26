@@ -1,0 +1,28 @@
+from typing import Literal
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.coach_api import call
+from app.database import get_db
+from ml.learning import courses
+
+router = APIRouter(prefix="/api/learning", tags=["learning"])
+Category = Literal["gambits", "traps", "midgame"]
+
+
+class LearningAction(BaseModel):
+    action: Literal["open", "reset", "next", "move", "forward", "back"]
+    stage: int | None = Field(default=None, ge=0, le=4)
+    move: str | None = Field(default=None, pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
+
+
+@router.get("")
+def catalog(category: Category | None = None, db: Session = Depends(get_db)):
+    return courses.catalog(db, category)
+
+
+@router.post("/{lesson_id}/session")
+def session(lesson_id: str, body: LearningAction, db: Session = Depends(get_db)):
+    return call(courses.session, db, lesson_id, body.action, body.stage, body.move)

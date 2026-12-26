@@ -1,0 +1,105 @@
+import React, { useEffect, useState } from "react";
+import { Board } from "./Board";
+import { TeacherIcon } from "./TeacherIcon";
+import { post, type BoardInfo } from "./api";
+
+export type ConceptCategory = "gambits" | "traps" | "midgame";
+export const conceptPaths = {
+  gambits: { title: "Gambits", description: "Study pawn offers, compensation and the plans for both sides." },
+  traps: { title: "Traps", description: "Spot tactical patterns, calculate the follow-up and learn how to avoid them." },
+  midgame: { title: "Midgame strategies", description: "Build plans around pawn breaks, piece activity, exchanges and king safety." },
+};
+type Lesson = { id: string; title: string; idea: string; started: boolean; stage: number; completed: number[] };
+type CourseState = { stage: number; stages: string[]; completed: number[]; fen: string; last_uci: string | null;
+  colour: "white" | "black"; done: boolean; cursor: number; line_length: number; attempts: number; correct: number;
+  coach: string; reading: { title: string; body: string }[]; hint: string | null; wrong: boolean };
+type Action = "open" | "reset" | "next" | "move" | "forward" | "back";
+
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  const r = await fetch("/api/learning" + path, body === undefined ? undefined :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (r.status === 401) window.dispatchEvent(new Event("gambit-session-expired"));
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Learning request failed");
+  return data as T;
+}
+
+export function ConceptCoursesView({ category }: { category: ConceptCategory }) {
+  const [catalog, setCatalog] = useState<Lesson[]>([]), [lesson, setLesson] = useState<Lesson | null>(null);
+  const [state, setState] = useState<CourseState | null>(null), [info, setInfo] = useState<BoardInfo | null>(null);
+  const [selected, setSelected] = useState<string | null>(null), [promotion, setPromotion] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [hint, setHint] = useState(false);
+  const path = conceptPaths[category];
+  function refresh() { request<Lesson[]>("?category=" + category).then(setCatalog).catch(e => setError(e.message)); }
+  useEffect(() => { refresh(); }, [category]);
+  useEffect(() => {
+    setInfo(null); setSelected(null);
+    if (!state?.fen) return;
+    const c = new AbortController();
+    post<BoardInfo>("position", { fen: state.fen }, c.signal).then(setInfo)
+      .catch(e => { if (e.name !== "AbortError") setError(e.message); });
+    return () => c.abort();
+  }, [state?.fen]);
+  async function action(l: Lesson, act: Action, stage?: number, move?: string) {
+    if (busy) return;
+    setBusy(true); setError(""); setHint(false); setSelected(null); setPromotion([]);
+    try { setState(await request<CourseState>("/" + l.id + "/session", { action: act, stage, move })); setLesson(l); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const playable = !!state && (state.stage === 2 || state.stage === 3) && !state.done && !busy;
+  function move(from: string, to: string) {
+    if (!lesson || !state || !playable) return;
+    const options = info?.legal.filter(m => m.uci.slice(0, 2) === from && m.uci.slice(2, 4) === to) ?? [];
+    if (options.length > 1) setPromotion(options.map(m => m.uci));
+    else if (options[0]) void action(lesson, "move", state.stage, options[0].uci);
+  }
+  function select(sq: string) {
+    if (!playable) return;
+    if (selected && info?.legal.some(m => m.uci.slice(0, 2) === selected && m.uci.slice(2, 4) === sq)) { move(selected, sq); return; }
+    setSelected(info?.legal.some(m => m.uci.slice(0, 2) === sq) && selected !== sq ? sq : null);
+  }
+  function close() { setLesson(null); setState(null); setError(""); refresh(); }
+  return <div className="course-view">
+    <div className="heading"><div><div className="eyebrow">TRAINING / LEARNINGS</div><h1>{path.title}</h1>
+      <p>{path.description}</p></div></div>
+    {error && <p className="error" role="alert">{error}</p>}
+    {!lesson || !state ? <section className="card concept-catalog"><h2>{path.title} catalogue</h2>
+      <p className="hint">{path.description}</p><div className="opening-grid">{catalog.map(l =>
+        <article className="lesson-item" key={l.id}><h3>{l.title}</h3><p className="hint">{l.idea}</p>
+          <div className="course-card-bottom"><span>{l.completed.length} / 5 stages</span>
+            <button className="primary" disabled={busy} onClick={() => void action(l, "open", l.completed.length === 5 ? 0 : undefined)}>
+              {l.completed.length === 5 ? "Revisit" : l.started ? "Resume" : "Start"}</button></div>
+        </article>)}</div></section> : <>
+      <div className="course-title"><h2>{lesson.title}</h2><button onClick={close}>All {path.title.toLowerCase()}</button></div>
+      <div className="course-layout"><section className="course-board">
+        <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>
+          <span>Playing as {state.colour}{state.stage === 1 ? ` · ${state.cursor} / ${state.line_length} plies` : ""}</span></div>
+        <Board fen={state.fen} info={playable ? info : null} flipped={state.colour === "black"}
+          selected={playable ? selected : null} last={state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+        {!!promotion.length && <div className="actions">{promotion.map(m => <button key={m} onClick={() => void action(lesson, "move", state.stage, m)}>{m[4].toUpperCase()}</button>)}</div>}
+        <div className="actions course-controls">
+          {state.stage === 1 && <><button disabled={busy || !state.cursor} onClick={() => void action(lesson, "back", 1)}>← Previous</button>
+            <button disabled={busy || state.cursor >= state.line_length} onClick={() => void action(lesson, "forward", 1)}>Next →</button></>}
+          {(state.stage === 1 || state.stage === 2 || state.stage === 3) &&
+            <button disabled={busy} onClick={() => void action(lesson, "reset", state.stage)}>Restart stage</button>}
+          {state.hint && <button disabled={busy} onClick={() => setHint(!hint)}>{hint ? "Hide hint" : "Show hint"}</button>}
+          {hint && state.hint && <span className="hint">{state.hint}</span>}
+        </div>
+      </section><aside className="course-side">
+        <section className="card course-stages"><h3>Course stages</h3><p className="hint">{state.completed.length} of {state.stages.length} completed · Jump to any stage.</p>
+          <div className="step-progress"><div style={{ width: 100 * state.completed.length / state.stages.length + "%" }}/></div>
+          <div className="stage-list">{state.stages.map((name, i) => <button key={name} className={i === state.stage ? "active" : ""}
+            disabled={busy} onClick={() => void action(lesson, "open", i)}><span>{state.completed.includes(i) ? "✓" : i + 1}</span>{name}</button>)}</div>
+        </section>
+        <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
+          {state.reading.map(r => <div className="course-reading" key={r.title}><h4>{r.title}</h4><p>{r.body}</p></div>)}
+          <p role="status" className={"course-feedback" + (state.wrong ? " wrong" : "")}>{state.coach}</p>
+          {state.stage === 3 && !state.done && <p className="hint">Challenge mode has no hints. You can retry freely.</p>}
+          {(state.stage === 0 || state.stage === 4 || state.done) && <button className="primary" disabled={busy}
+            onClick={() => void action(lesson, "next", state.stage)}>{state.stage === 4 ? "Finish lesson" : "Next stage"}</button>}
+          {state.stage === 4 && state.completed.length === 5 && <p className="course-complete">Lesson completed.</p>}
+        </section>
+      </aside></div>
+    </>}
+  </div>;
+}

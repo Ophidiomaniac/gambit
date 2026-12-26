@@ -1,0 +1,179 @@
+"""Authored, replayable studies for gambits, traps and middlegame plans."""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Example:
+    setup: str
+    line: str
+    explanation: str
+    hint: str
+
+
+@dataclass(frozen=True)
+class Lesson:
+    id: str
+    category: str
+    title: str
+    idea: str
+    caution: str
+    examples: tuple[Example, Example]
+
+
+def ex(setup, line, explanation, hint):
+    return Example(setup, line, explanation, hint)
+
+
+LESSONS = (
+    Lesson("kings-gambit", "gambits", "King's Gambit", "Trade a kingside pawn for rapid development and central play.",
+           "The open king can become a target. Check forcing replies before pushing more pawns.", (
+        ex("e4 e5 f4 exf4", "Nf3 g5 h4", "Nf3 develops and challenges the centre. After ...g5, h4 attacks the pawn chain.", "Develop a piece toward the centre."),
+        ex("e4 e5 f4 Bc5", "Nf3 d6 c3", "Against the declined gambit, Nf3 develops without chasing the pawn. c3 prepares d4.", "Develop before trying to recover the pawn."))),
+    Lesson("queens-gambit", "gambits", "Queen's Gambit", "Offer the c-pawn to challenge Black's centre and build a broad pawn presence.",
+           "The c-pawn is often recoverable. Avoid weakening the centre just to get it back immediately.", (
+        ex("d4 d5 c4 dxc4", "e3 b5 a4", "e3 opens the bishop and prepares to recover c4. If Black holds the pawn with ...b5, a4 challenges the chain.", "Prepare to recover the c-pawn while developing."),
+        ex("d4 d5 c4 e6 Nc3 Nf6", "Bg5 Be7 e3", "Bg5 develops with pressure on the knight and queen diagonal. e3 supports d4 and opens the other bishop.", "Develop a bishop with pressure on the centre."))),
+    Lesson("evans-gambit", "gambits", "Evans Gambit", "Offer the b-pawn to gain time against the bishop and establish a centre.",
+           "The compensation depends on activity. Avoid spending tempi trying to recover every pawn.", (
+        ex("e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4", "c3 Ba5 d4", "c3 attacks the bishop and prepares d4. The central advance opens lines for the pieces.", "Use the c-pawn to gain time against the bishop."),
+        ex("e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6", "a4 a6 a5", "a4 gains space and prepares a5, which attacks the bishop on b6.", "Look for a pawn advance that can attack the bishop."))),
+    Lesson("benko-gambit", "gambits", "Benko Gambit", "Black offers queenside pawns for open files and long-term pressure.",
+           "The compensation is positional and can last many moves. Count the open files before accepting.", (
+        ex("d4 Nf6 c4 c5 d5 b5 cxb5 a6", "bxa6 Bxa6 Nc3", "Accepting opens the a- and b-files for Black's rooks. Nc3 develops while White prepares to meet that pressure.", "Consider accepting on a6 and watch the open files."),
+        ex("d4 Nf6 c4 c5 d5 b5 Nf3", "bxc4 e4 d6", "Black can capture on c4 when White declines. ...d6 supports the centre while Black develops.", "Find the central pawn Black can capture."))),
+    Lesson("scholars-mate", "traps", "Stopping Scholar's Mate", "Recognise the queen-and-bishop attack on f7 and defend with development.",
+           "A direct threat can hide a slow opening. Defend f7 without losing sight of development.", (
+        ex("e4 e5 Qh5 Nc6 Bc4", "g6 Qf3 Nf6", "...g6 attacks the queen, and ...Nf6 blocks the queen's route to f7 while developing.", "Attack the queen and cover f7."),
+        ex("e4 e5 Bc4 Nc6 Qf3", "Nf6 d3 d6", "...Nf6 blocks the queen's attack on f7 and develops a knight. ...d6 supports the centre.", "Develop a knight to interrupt the attack on f7."))),
+    Lesson("legals-mate", "traps", "Légal's Mate", "See why taking an apparently free queen can allow a coordinated mate.",
+           "The trap depends on the king's escape squares. Check the whole forcing line before sacrificing a queen.", (
+        ex("e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6", "Nxe5 Bxd1 Bxf7+ Ke7 Nd5#", "Nxe5 uncovers the bishop's attack on d1. After ...Bxd1, Bxf7+ and Nd5# coordinate the minor pieces.", "Look for a forcing knight move that uncovers the bishop."),
+        ex("e4 e5 Nf3 d6 Bc4 Bg4 Nc3 Bh5", "Nxe5 Bxd1 Bxf7+ Ke7 Nd5#", "The bishop on h5 can take the queen after Nxe5. The checks on f7 and d5 complete the mating pattern.", "Calculate the checks after the queen is taken."))),
+    Lesson("fried-liver", "traps", "Fried Liver Attack", "Understand the attack on f7 and the defensive choices before it lands.",
+           "The knight sacrifice is only sound in specific positions. Examine Black's king moves and alternatives.", (
+        ex("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5", "Nxf7 Kxf7 Qf3+ Ke6 Nc3", "Nxf7 exposes the king. Qf3+ brings the queen into the attack, and Nc3 develops with pressure on d5.", "Look for the knight capture on f7."),
+        ex("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5", "Na5 Bb5+ c6", "...Na5 attacks the bishop instead of allowing the familiar sacrifice. ...c6 blocks the check and challenges the bishop.", "Find a knight move that attacks the bishop."))),
+    Lesson("elephant-trap", "traps", "Elephant Trap", "Recognise the checking intermezzo after a queen capture in the Queen's Gambit.",
+           "A queen capture can be poisoned. Calculate checks before counting the material on the board.", (
+        ex("d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 cxd5 exd5 Nxd5 Nxd5 Bxd8", "Bb4+ Qd2 Bxd2+ Kxd2 Kxd8", "...Bb4+ forces a response before Black recovers the bishop on d8. The intermediate check changes the material count.", "Look for a check before recapturing."),
+        ex("d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 cxd5 exd5", "Nf3 Be7 e3", "Nf3 develops and avoids the tempting knight capture on d5. e3 supports the centre after ...Be7.", "Develop the other knight without taking on d5."))),
+    Lesson("pawn-breaks", "midgame", "Pawn breaks", "Use pawn breaks to change a locked centre and activate pieces.",
+           "A break changes which files and diagonals open. Calculate captures before committing.", (
+        ex("fen:r1bq1rk1/pp2bppp/2n1pn2/2pp4/2P1P3/2NB1N2/PP3PPP/R1BQR1K1 w - - 0 1", "exd5 exd5", "exd5 challenges the centre. After ...exd5, the e-file opens for the rook.", "Consider the e-pawn break."),
+        ex("fen:r2q1rk1/pp2bppp/2n1pn2/2pp4/3P4/2P1PN2/PP3PPP/R1BQ1RK1 w - - 0 1", "dxc5 Bxc5 e4", "dxc5 removes a central pawn. After ...Bxc5, e4 challenges the remaining centre.", "Exchange the d-pawn on c5 before advancing e4."))),
+    Lesson("open-files", "midgame", "Rooks and open files", "Place rooks on open or half-open files and evaluate exchanges there.",
+           "An open file is useful when it offers an entry square or a target.", (
+        ex("fen:r3r1k1/pp3ppp/2p2n2/3p4/3P4/5N2/PP3PPP/R3R1K1 w - - 0 1", "Rac1 Re7 Rc5", "Rac1 uses the half-open c-file to pressure c6. Rc5 can increase that pressure.", "Bring the a-rook to the c-file."),
+        ex("fen:2r1r1k1/pp3ppp/2n5/3p4/3P4/2P2N2/PP3PPP/R3R1K1 w - - 0 1", "Rxe8+ Rxe8 Rac1", "Exchanging on e8 removes an active rook. Rac1 then places the remaining rook on the c-file.", "Check the exchange on the e-file."))),
+    Lesson("outposts", "midgame", "Knight outposts", "Use a supported square to establish a knight that pawns cannot easily chase.",
+           "An outpost matters when the knight has useful targets and can stay supported.", (
+        ex("fen:r5k1/pp3ppp/2p2n2/3p4/3P4/2P2N2/PP3PPP/4R1K1 w - - 0 1", "Ne5 Nd7 f4", "Ne5 occupies a square supported by d4. f4 reinforces the knight after ...Nd7.", "Look for the square supported by the d-pawn."),
+        ex("fen:6k1/pp3ppp/2p2n2/3p4/3P4/2P2N2/PP3PPP/R5K1 b - - 0 1", "Ne4 Ne5 f6", "...Ne4 uses support from d5. ...f6 challenges White's knight on e5.", "Find the black knight's pawn-supported square."))),
+    Lesson("bishop-activity", "midgame", "Good and bad bishops", "Compare a bishop's scope with the pawn structure and find an active diagonal.",
+           "A bishop on the same colour as its pawns can be restricted. Look for a route outside the chain.", (
+        ex("fen:6k1/pp3ppp/2p5/3p4/3P4/2P5/PP3PPP/2B3K1 w - - 0 1", "Bf4 Kf8 Be5", "Bf4 develops outside the pawn chain. Be5 then occupies a central diagonal.", "Find a diagonal outside the pawn chain."),
+        ex("fen:6k1/pp3ppp/2p5/3p4/3P4/4P3/PP3PPP/2B3K1 w - - 0 1", "Bd2 Kf8 Ba5", "Bd2 gives the bishop a route to a5, where it can work outside the e3 pawn's diagonal.", "Find a route from c1 to the queenside."))),
+    Lesson("prophylaxis", "midgame", "Prophylaxis", "Anticipate the opponent's useful threats before choosing your own plan.",
+           "A preventive move costs a tempo. Play it when it addresses a real idea.", (
+        ex("fen:r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P4/2P1PN2/PP1NBPPP/R1BQ1RK1 w - - 0 1", "a3 Re8 b4", "a3 covers b4 and prepares queenside space. After ...Re8, b4 challenges c5.", "Cover b4 before expanding."),
+        ex("fen:r2q1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N1PN2/PP3PPP/R1BQ1RK1 w - - 0 1", "h3 Re8 b3", "h3 controls g4 and gives the king breathing room. b3 then supports c4.", "Prevent the knight from using g4."))),
+    Lesson("exchange-decisions", "midgame", "Favourable exchanges", "Judge trades by the activity and pawn structure that remain.",
+           "Equal material does not imply an equal position. Compare the pieces that will be left.", (
+        ex("fen:r2r2k1/pp3ppp/8/8/8/8/PP3PPP/R2R2K1 w - - 0 1", "Rxd8+ Rxd8 Rd1", "The rook exchange removes the active d8 rook. Rd1 challenges the remaining rook on the open file.", "Calculate the exchange on d8."),
+        ex("fen:4r1k1/pp3ppp/5n2/3p4/3P4/2N2N2/PP3PPP/4R1K1 w - - 0 1", "Rxe8+ Nxe8 Ne5", "Trading rooks leaves the minor pieces. Ne5 uses the d4 pawn's support in the simpler position.", "Consider the rook exchange and the resulting knight square."))),
+    Lesson("king-safety", "midgame", "King safety and attacking lines", "Coordinate pieces around an exposed king while checking defensive resources.",
+           "A pawn push can open your own king too. Look for checks and counterplay first.", (
+        ex("fen:rnb2rk1/pp2qp2/2p1pn1p/4N1p1/2BP3B/2Q3R1/PPP2P1P/2KR4 w - - 0 17", "Bxg5 hxg5 Rxg5+ Kh8 Qh3+", "Bxg5 offers the bishop. If ...hxg5, Rxg5+ opens the g-file and Qh3+ joins the attack.", "Look for a forcing way to open the g-file."),
+        ex("fen:6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1", "Qd8#", "Qd8# uses the back rank while Black's pawns restrict the king's escape.", "Look for a queen check on the back rank."))),
+)
+
+LESSONS += (
+    Lesson("scotch-gambit", "gambits", "Scotch Gambit",
+           "Develop the bishop instead of immediately recovering the d4 pawn.",
+           "Black can return the pawn to challenge the centre. Do not assume the attack is automatic.", (
+        ex("e4 e5 Nf3 Nc6 d4 exd4 Bc4 Nf6", "e5 d5 Bb5", "e5 gains space with tempo on the knight. ...d5 challenges the bishop and centre; Bb5 keeps development going.", "Look for a central pawn advance that attacks the knight."),
+        ex("e4 e5 Nf3 Nc6 d4 exd4 Bc4 Bc5", "c3 dxc3 Nxc3", "c3 challenges the extra pawn. After ...dxc3, Nxc3 develops a knight and restores material.", "Use the c-pawn to challenge the centre."))),
+    Lesson("vienna-gambit", "gambits", "Vienna Gambit",
+           "After Nc3, offer the f-pawn to gain space and threaten a central advance.",
+           "Black can counter in the centre with ...d5. Calculate before advancing the e-pawn.", (
+        ex("e4 e5 Nc3 Nf6 f4 exf4", "e5 Ng8 Nf3", "e5 attacks the knight and gains space. Nf3 develops after the knight retreats.", "Look for the pawn advance that attacks the knight."),
+        ex("e4 e5 Nc3 Nf6 f4 d5", "fxe5 Nxe4 Nf3", "The central exchange opens lines. Nf3 develops while Black's knight on e4 must be watched.", "Consider the capture in the centre."))),
+    Lesson("danish-gambit", "gambits", "Danish Gambit",
+           "Offer central pawns to open diagonals for both bishops.",
+           "The bishops need open diagonals and time. Black can decline or return material to finish development.", (
+        ex("e4 e5 d4 exd4 c3 dxc3", "Nxc3 Nc6 Bc4", "Nxc3 develops while opening the bishop's diagonal. Bc4 points at f7.", "Recover on c3 with a developing piece."),
+        ex("e4 e5 d4 exd4 c3 dxc3 Nxc3 Nc6 Nf3", "Bb4 Bc4 Nf6", "Black develops with pressure on e4. Bc4 adds activity and ...Nf6 challenges the centre.", "Find a developing move that pressures e4."))),
+    Lesson("smith-morra", "gambits", "Smith–Morra Gambit",
+           "Offer the c-pawn against the Sicilian for rapid development and open lines.",
+           "The extra pawn can matter if the initiative fades. Keep development and king safety ahead of speculative attacks.", (
+        ex("e4 c5 d4 cxd4 c3 dxc3", "Nxc3 Nc6 Nf3", "Nxc3 restores a piece to play and clears the queen's diagonal. Nf3 develops toward the centre.", "Recapture on c3 with a knight."),
+        ex("e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6", "Nf3 d6 Bc4", "Nf3 and Bc4 develop quickly, targeting the centre and f7 after ...d6.", "Develop a knight before placing the bishop."))),
+    Lesson("albin-gambit", "gambits", "Albin Countergambit",
+           "Black offers a pawn to establish an advanced d4 pawn and disrupt White's development.",
+           "The advanced pawn can become weak. White can restrain it and develop calmly.", (
+        ex("d4 d5 c4 e5 dxe5", "d4 Nf3 Nc6", "...d4 gains space and cramps development. ...Nc6 supports the advanced pawn.", "Advance the d-pawn to gain space."),
+        ex("d4 d5 c4 e5 dxe5 d4 Nf3 Nc6", "e3 Bb4+ Bd2", "e3 challenges the advanced pawn. ...Bb4+ develops with tempo, and Bd2 blocks the check.", "Challenge the d4 pawn with the e-pawn."))),
+    Lesson("budapest-gambit", "gambits", "Budapest Gambit",
+           "Black offers the e-pawn to attack the e5 pawn with a knight and gain active play.",
+           "White can return the pawn or defend it. Black must develop rather than chase the pawn at any cost.", (
+        ex("d4 Nf6 c4 e5 dxe5", "Ng4 Bf4 Nc6", "...Ng4 attacks e5. ...Nc6 adds pressure while developing a piece.", "Find the knight move that attacks e5."),
+        ex("d4 Nf6 c4 e5 dxe5 Ng4", "Bf4 Nc6 Nf3", "Bf4 defends e5 while developing. Nf3 brings another piece toward the centre.", "Develop a bishop that can defend e5."))),
+    Lesson("blackmar-diemer", "gambits", "Blackmar–Diemer Gambit",
+           "Offer the f-pawn to open the f-file and accelerate kingside development.",
+           "Black can decline the offer. An exposed white king and lost pawn are real costs.", (
+        ex("d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3", "Nxf3 e6 Bd3", "Nxf3 opens the f-file and develops a knight. Bd3 aims toward h7 after ...e6.", "Recapture on f3 with a developing piece."),
+        ex("d4 d5 e4 dxe4 Nc3 Nf6 f3", "Bf5 fxe4 Nxe4", "Black declines the offer with ...Bf5. After fxe4, ...Nxe4 returns the pawn and occupies the centre.", "Develop the bishop before resolving the centre."))),
+    Lesson("danish-defence", "gambits", "Declining the Danish",
+           "Learn how returning a pawn can reduce an opponent's initiative.",
+           "A greedy defence can leave pieces undeveloped. Check whether opening lines helps the attacker.", (
+        ex("e4 e5 d4 exd4 c3 d5", "exd5 Qxd5 cxd4", "exd5 reduces the centre. The queen recaptures and cxd4 restores the pawn on d4.", "Exchange on d5 before taking more material."),
+        ex("e4 e5 d4 exd4 c3 d5 exd5 Qxd5", "Nf3 Nf6 Be2", "Nf3 develops with an attack on the centre. ...Nf6 and Be2 continue development.", "Develop the kingside knight."))),
+    Lesson("fools-mate", "traps", "Fool's Mate",
+           "Recognise the immediate queen check when the diagonal to the king opens.",
+           "The shortest mate depends on extreme pawn moves. Check the king's diagonal before every pawn push.", (
+        ex("f3 e5 g4", "Qh4#", "Qh4# reaches the exposed king along the h4–e1 diagonal.", "Look for a queen check on the exposed diagonal."),
+        ex("f4 e5 g4", "Qh4#", "The f-pawn has moved and the g-pawn no longer covers h4. Qh4# exploits the exposed diagonal.", "Find the queen check on the exposed diagonal."))),
+    Lesson("shilling", "traps", "Blackburne Shilling Trap",
+           "See why grabbing an apparently free pawn can expose the king to queen checks.",
+           "The setup is risky for Black against accurate play. White can decline the bait and develop.", (
+        ex("e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5", "Qg5 Nxf7 Qxg2 Rf1 Qxe4+", "The queen attacks g2 and then checks on e4. The rook move blocks the g-file threat.", "Look for a queen move attacking g2."),
+        ex("e4 e5 Nf3 Nc6 Bc4 Nd4", "O-O Nxf3+ Qxf3", "Castling protects the king. If ...Nxf3+, Qxf3 recaptures without taking the bait on e5.", "Protect the king instead of grabbing the pawn."))),
+    Lesson("fishing-pole", "traps", "Fishing Pole Trap",
+           "Spot the kingside attack that can follow a pawn capture on g4.",
+           "White need not take the bait. Calculate the queen's route to h4 before opening the h-file.", (
+        ex("e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Ng4 h3 h5 hxg4", "hxg4 Ne1 Qh4", "...hxg4 opens the h-file. ...Qh4 brings the queen toward the castled king.", "Open the h-file by recapturing."),
+        ex("e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Ng4", "h3 h5 d3", "h3 questions the knight. d3 supports the centre without opening the h-file.", "Challenge the knight with the h-pawn."))),
+    Lesson("back-rank", "traps", "Back-rank traps",
+           "Check whether a rook or queen can mate a king boxed in by its own pawns.",
+           "A safe escape square can prevent the tactic. Verify whether the checking piece can be captured.", (
+        ex("fen:4r1k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1", "Rxe8#", "Rxe8# removes the defender and checks along the back rank. The pawns block the king's escape.", "Check the capture on e8."),
+        ex("fen:6k1/5ppp/8/8/8/8/4RPPP/6K1 w - - 0 1", "Re8#", "Re8# uses the open e-file to reach the back rank.", "Bring the rook to the eighth rank."))),
+    Lesson("knight-fork", "traps", "Knight fork traps",
+           "Find forcing knight checks that attack another valuable piece.",
+           "A fork only wins material if the knight survives and the opponent has no stronger reply.", (
+        ex("fen:q3k3/8/8/3N4/8/8/8/6K1 w - - 0 1", "Nc7+", "Nc7+ attacks both the king on e8 and queen on a8. After the king responds, check the capture on a8.", "Look for a checking knight move."), 
+        ex("fen:8/4k3/7q/8/3N4/8/8/6K1 w - - 0 1", "Nf5+", "Nf5+ checks the king on e7 and attacks the queen on h6.", "Find a knight check that also attacks h6."))),
+    Lesson("skewer", "traps", "Rook skewers",
+           "Use a check to move a king away from a valuable piece behind it.",
+           "The king may escape with tempo or another piece may block. Check all legal replies.", (
+        ex("fen:4q3/4k3/8/3R4/8/8/8/6K1 w - - 0 1", "Re5+ Kd7 Rxe8", "Re5+ drives the king away from the queen. Rxe8 then wins the queen.", "Check the king along the e-file."),
+        ex("fen:q7/k7/8/1R6/8/8/8/6K1 w - - 0 1", "Ra5+ Kb7 Rxa8", "Ra5+ moves the king off the a-file, allowing Rxa8.", "Use a rook check to reveal the queen behind the king."))),
+)
+
+GAMBIT_THEORY = {
+    "kings-gambit": "The offer draws Black's e-pawn away from the centre, giving White attacking chances and faster development. The price is a less sheltered king.",
+    "queens-gambit": "The c-pawn challenges d5 and helps White build a centre. Black often returns the pawn because holding it can cost development.",
+    "evans-gambit": "The b-pawn gains a tempo against the bishop. White uses that time to play c3 and d4 and open lines for the pieces.",
+    "benko-gambit": "Black trades queenside pawns for open files and lasting pressure. Active rooks and a strong bishop can compensate for the material.",
+    "scotch-gambit": "Bc4 brings a piece into play while the d4 pawn remains available. White aims for rapid development and central pressure.",
+    "vienna-gambit": "Nc3 supports e4 before f4 challenges Black's centre. If Black accepts, e5 can gain a tempo on the knight.",
+    "danish-gambit": "Opening the centre gives the bishops long diagonals and speeds development. White needs activity to justify any material sacrificed.",
+    "smith-morra": "White gets open central files and easy development against the Sicilian. The initiative is strongest before Black consolidates the extra pawn.",
+    "albin-gambit": "Black's advanced d-pawn takes space and can interfere with White's natural development. It can also become a target if unsupported.",
+    "budapest-gambit": "The knight attacks e5 with tempo and gives Black active development. White can return the pawn to reduce Black's initiative.",
+    "blackmar-diemer": "The f-file and active bishops can give White kingside chances. Black can decline and keep a safer position.",
+    "danish-defence": "Returning material can close down the bishops' attack and let Black develop. Compare activity and king safety before accepting another pawn.",
+}
+
+BY_ID = {lesson.id: lesson for lesson in LESSONS}
+CATEGORIES = ("gambits", "traps", "midgame")

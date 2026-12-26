@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.models import Activity
 from ml.openings.course import BY_ID
-from ml.openings.details import DETAILS
+from ml.openings.details import DETAILS, GAMBIT_NOTES
 from ml.coaching.exploration import move_description
 from ml.coaching.human_steps import current_rating
 from ml.coaching.service import CoachError
@@ -135,7 +135,8 @@ def reading(lesson, stage):
       1: [{"title": "Compare the ideas", "body": comparison}],
       7: [{"title": "From opening to middlegame", "body": plan},
           {"title": "What to look for", "body": "Check king safety, loose pieces and pawn breaks before choosing a plan. " + structure}],
-    }.get(stage, [])
+    }.get(stage, []) + ([{"title": "Gambit idea", "body": GAMBIT_NOTES[lesson.id]}]
+                       if stage == 1 and lesson.id in GAMBIT_NOTES else [])
 
 
 COMPARISONS = {
