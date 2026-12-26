@@ -3,6 +3,42 @@
 
 def make_lessons(Lesson, ex):
     return (
+        Lesson("minority-attack", "midgame", "Minority attacks",
+               "Use fewer queenside pawns to create a target in the opponent's pawn majority.",
+               "Prepare the advance with pieces and check whether the opponent can open the centre first.", (
+            ex("d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6", "b4 O-O b5", "The b-pawn advances toward c6. Black can respond in several ways, so assess the resulting files and targets.", "Advance the b-pawn."),
+            ex("d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6 Nf3 O-O b4 a6", "b5 cxb5 Nxb5", "After the exchange, the knight reaches b5. Compare the new targets with the activity Black receives.", "Challenge the queenside pawn chain.")),
+               "A minority attack usually uses a and b pawns against a, b and c pawns. The aim is a durable weakness, often on c6, rather than immediate material. Coordinate rooks and bishops before advancing, and watch central counterplay."),
+        Lesson("opposite-castling", "midgame", "Opposite-side castling",
+               "Compare attacking speed when the kings castle on opposite wings.",
+               "A pawn storm can expose your own king. Calculate forcing replies and central breaks first.", (
+            ex("e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 Qd2 Nbd7 O-O-O Be7", "f3 O-O g4", "f3 supports the centre and g4 prepares kingside space. Black has counterplay on the queenside.", "Support e4 before advancing the g-pawn."),
+            ex("e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 Qd2 Nbd7 O-O-O Be7 f3 O-O", "g4 b5", "Both sides start play toward the opposing king. Compare the threats created by each pawn advance.", "Start the kingside pawn advance.")),
+               "With opposite-side castling, pawns can advance toward the enemy king without immediately uncovering their own. Count tempi to open a file, identify the defender's counterattack, and check whether a central break changes the race."),
+        Lesson("piece-coordination", "midgame", "Piece coordination",
+               "Improve pieces so they support a shared target and cover each other's weaknesses.",
+               "An active-looking piece can still be misplaced if it has no support or useful next move.", (
+            ex("e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5 O-O d6", "Re1 O-O c3", "Re1 supports the centre and c3 prepares d4. The pieces can now cooperate on the central break.", "Bring the rook to the e-file."),
+            ex("e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5", "d4 exd4 Nxd4", "The central advance opens lines for the bishop and queen. The knight recaptures on d4 and occupies the centre.", "Open the centre with the supported pawn.")),
+               "Look for pieces defending one another, sharing targets and controlling complementary squares. Identify the least useful piece and improve it with a concrete purpose. Reassess after exchanges because coordination can change quickly."),
+        Lesson("initiative-tempo", "midgame", "Initiative and tempo",
+               "Use threats and developing moves to make the opponent respond while improving your position.",
+               "A threat gains little if the opponent can answer it with a stronger counterattack.", (
+            ex("e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4", "c3 Ba5 d4", "c3 attacks the bishop and prepares central expansion. Black's retreat gives White time to challenge the centre.", "Attack the bishop with a pawn."),
+            ex("e4 e5 Nf3 Nc6 Nxe5 Nxe5", "d4 Nc6 d5", "d4 attacks the knight and gains central space. The next pawn advance gains time again if the knight retreats to c6.", "Attack the knight with a central pawn.")),
+               "A tempo is a turn used to achieve something useful. The initiative belongs to the side making threats that constrain replies. Check whether each threat improves your position and whether the defender can ignore it or counterattack."),
+        Lesson("positional-sacrifices", "midgame", "Positional sacrifices",
+               "Evaluate a material investment in terms of lasting activity, structure and king safety.",
+               "Compensation can disappear after exchanges. Calculate forcing replies and compare the end position.", (
+            ex("e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3 Nbd7 Qd2 b5 O-O-O Rc8 g4", "Rxc3 bxc3 Bxb3 axb3", "Black exchanges a rook and bishop for both knights. White's queenside pawns are displaced, creating targets near the king. Compare this pressure with the material deficit.", "Consider the rook capture on c3."),
+            ex("e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 d6 f3 Bd7 Qd2 Rc8 O-O-O Ne5 g4", "Rxc3 bxc3", "Black gives up the rook for a knight and damages White's pawn structure. Compare pressure near the king with the material cost; the sacrifice is a candidate to calculate.", "Examine the exchange on c3.")),
+               "A positional sacrifice may buy a blockade, open lines, a strong square or long-term pressure. List the compensation explicitly, calculate the opponent's best way to return material, and test whether the benefits survive a queen trade."),
+        Lesson("favourable-endgames", "midgame", "Transition to favourable endgames",
+               "Compare the resulting endgame before exchanging queens or other pieces.",
+               "A material edge alone does not guarantee an easy ending. Check king activity and passed pawns.", (
+            ex("fen:r2q2k1/5ppp/8/2P5/3Q4/8/5PPP/R5K1 w - - 0 1", "Qxd8+ Rxd8", "The queens leave the board and the c-pawn remains passed. Compare rook activity and king access before advancing it.", "Consider exchanging queens on d8."),
+            ex("fen:3r2k1/5ppp/8/2P5/3Q4/8/5PPP/R2q2K1 w - - 0 1", "Qxd1 Rxd1+", "The queen exchange leaves a rook ending. Check the back rank and the passed c-pawn before choosing a king route.", "Look for a queen exchange on d1.")),
+               "Before simplifying, picture the exact ending after recaptures. Compare king activity, pawn weaknesses, passed pawns and rook placement. Sometimes keeping a piece is essential to stop counterplay or preserve the advantage."),
         Lesson("forcing-moves", "calculation", "Checks, captures and threats",
                "Start a calculation with forcing moves, then examine the opponent's replies.",
                "A check is only useful if its consequences are sound.", (

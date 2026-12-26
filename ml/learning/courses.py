@@ -9,6 +9,7 @@ from app.models import Activity
 from ml.coaching.exploration import move_description
 from ml.coaching.service import CoachError
 from ml.learning.catalog import BY_ID, LESSONS, GAMBIT_THEORY
+from ml.learning.drills import EXTRA
 
 STAGES = ("Introduction", "Guided example", "Practice", "Challenge", "Review")
 _lock = threading.Lock()
@@ -46,7 +47,14 @@ def board_at(example, path):
 
 
 def fresh():
-    return {"path": [], "cursor": 0, "done": False, "attempts": 0, "correct": 0}
+    return {"path": [], "cursor": 0, "done": False, "attempts": 0, "correct": 0, "unit": 0}
+
+
+def exercise(lesson, stage, state):
+    unit = state.get("unit", 0)
+    if stage in (2, 3) and unit and lesson.id in EXTRA:
+        return EXTRA[lesson.id][stage - 2]
+    return lesson.examples[1 if stage == 3 else 0]
 
 
 def catalog(db, category=None):
@@ -59,7 +67,7 @@ def catalog(db, category=None):
 
 
 def view(lesson, at, state, data, feedback="", wrong=False):
-    example = lesson.examples[1 if at == 3 else 0]
+    example = exercise(lesson, at, state)
     _, _, line = compiled(example)
     path = list(state.get("path", []))
     if at == 1:
@@ -85,6 +93,7 @@ def view(lesson, at, state, data, feedback="", wrong=False):
             "fen": board.fen(), "last_uci": last, "colour": "white" if root.turn else "black",
             "done": state["done"], "cursor": state["cursor"], "line_length": len(line),
             "attempts": state["attempts"], "correct": state["correct"], "coach": coach,
+            "unit": state.get("unit", 0), "unit_count": 2 if at in (2, 3) and lesson.id in EXTRA else 1,
             "reading": reading, "hint": example.hint if at == 2 and not state["done"] else None,
             "wrong": wrong or state.get("wrong", False)}
 
@@ -105,7 +114,7 @@ def session(db, lesson_id, action, stage=None, move=None):
         if not 0 <= at < len(STAGES):
             raise CoachError(422, "Invalid learning stage")
         state = dict(data["stages"].get(str(at), fresh()))
-        example = lesson.examples[1 if at == 3 else 0]
+        example = exercise(lesson, at, state)
         _, _, line = compiled(example)
         feedback, wrong = "", False
         if action == "reset":
@@ -151,6 +160,11 @@ def session(db, lesson_id, action, stage=None, move=None):
                     path.append(line[len(path)])
                 state["path"] = path
                 state["done"] = len(path) == len(line)
+                if state["done"] and at in (2, 3) and lesson_id in EXTRA and not state.get("unit", 0):
+                    state["unit"] = 1
+                    state["path"] = []
+                    state["done"] = False
+                    feedback += " Next, apply the idea in a new position."
             state["feedback"], state["wrong"] = feedback, wrong
         elif action != "open":
             raise CoachError(422, "Unknown learning action")

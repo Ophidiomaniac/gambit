@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo, type Position } from "./api";
+import { StudyChapters, type StudyPosition } from "./StudyChapters";
+import { CourseStageList } from "./CourseStageList";
 
 type Lesson={id:string;title:string;colour:"white"|"black";idea:string;started:boolean;stage:number;completed:number[]};
 type CourseState={stage:number;stages:string[];completed:number[];unit:number;unit_count:number;done:boolean;attempts:number;correct:number;fen:string;history:{uci:string;san:string}[];coach:string;reading:{title:string;body:string}[];examples:{title:string;fen:string;history:{uci:string;san:string}[];positions:Position[]}[];hint:string|null;pending:boolean;wrong:boolean};
@@ -32,9 +34,10 @@ export function OpeningsView(){
   const [human,setHuman]=useState<HumanLines|null>(null),[humanStatus,setHumanStatus]=useState("");
   const [preview,setPreview]=useState<Position[]|null>(null),[previewIndex,setPreviewIndex]=useState(0);
   const [exampleIndex,setExampleIndex]=useState(0),[examplePly,setExamplePly]=useState<number|null>(null);
+  const [studyPosition,setStudyPosition]=useState<StudyPosition|null>(null);
   const example=state?.examples[exampleIndex];
   const examplePosition=example?.positions[examplePly??example.positions.length-1];
-  const fen=preview?.[previewIndex]?.fen??examplePosition?.fen??state?.fen;
+  const fen=preview?.[previewIndex]?.fen??(state?.stage===0?studyPosition?.fen:undefined)??examplePosition?.fen??state?.fen;
   function refresh(){request<Lesson[]>("").then(setCatalog).catch(e=>setError(e.message))}
   useEffect(()=>{refresh()},[]);
   useEffect(()=>{
@@ -95,12 +98,12 @@ export function OpeningsView(){
           <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>
             {state.unit_count>0&&<span>Position {state.unit+1} of {state.unit_count}</span>}</div>
           <Board fen={fen!} info={info} flipped={lesson.colour==="black"} selected={selected}
-            last={preview?preview[previewIndex]?.uci??null:examplePosition?examplePosition.uci:state.history.at(-1)?.uci??null}
+            last={preview?preview[previewIndex]?.uci??null:state.stage===0?studyPosition?.uci??null:examplePosition?examplePosition.uci:state.history.at(-1)?.uci??null}
             onSelect={select} onMove={move} arrows={[]} free={false}/>
           {preview?<div className="actions course-controls"><button onClick={()=>setPreviewIndex(Math.max(0,previewIndex-1))}>Previous</button>
             <button onClick={()=>setPreviewIndex(Math.min(preview.length-1,previewIndex+1))}>Next</button><button onClick={()=>setPreview(null)}>Return to course</button></div>:
             <div className="actions course-controls">
-              {example&&<>
+              {example&&state.stage!==0&&<>
                 {state.examples.length>1&&state.examples.map((e,i)=><button key={e.title} className={i===exampleIndex?"example-active":""} onClick={()=>{setExampleIndex(i);setExamplePly(null)}}>{e.title}</button>)}
                 <button disabled={(examplePly??example.positions.length-1)===0} onClick={()=>setExamplePly(Math.max(0,(examplePly??example.positions.length-1)-1))}>Previous</button>
                 <button disabled={(examplePly??example.positions.length-1)>=example.positions.length-1} onClick={()=>setExamplePly(Math.min(example.positions.length-1,(examplePly??example.positions.length-1)+1))}>Next</button>
@@ -112,16 +115,13 @@ export function OpeningsView(){
             </div>}
         </section>
         <aside className="course-side">
-          <section className="card course-stages"><h3>Course stages</h3>
-            <p className="hint">{state.completed.length} of {state.stages.length} completed · Jump to any stage.</p>
-            <div className="step-progress"><div style={{width:(state.completed.length/state.stages.length*100)+"%"}}/></div>
-            <div className="stage-list">{state.stages.map((name,i)=><button key={name} className={i===state.stage?"active":""}
-              disabled={busy} onClick={()=>void action(lesson,"open",i)}><span>{state.completed.includes(i)?"✓":i+1}</span>{name}</button>)}</div>
-          </section>
+          <CourseStageList kind="opening" stages={state.stages} current={state.stage} completed={state.completed}
+            busy={busy} onOpen={i=>void action(lesson,"open",i)}/>
           <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
             <p className="hint">{descriptions[state.stage]}</p>
-            {state.reading.map((r,i)=><div className="course-reading" key={i}><h4>{r.title}</h4><p>{r.body}</p></div>)}
-            <p className={state.wrong?"course-feedback wrong":"course-feedback"} role="status">{state.coach}</p>
+            {state.stage===0?<StudyChapters kind="opening" lessonId={lesson.id} onPosition={setStudyPosition}/>:<>
+              {state.reading.map((r,i)=><div className="course-reading" key={i}><h4>{r.title}</h4><p>{r.body}</p></div>)}
+              <p className={state.wrong?"course-feedback wrong":"course-feedback"} role="status">{state.coach}</p></>}
             {state.stage===9&&state.pending&&<button onClick={()=>void action(lesson,"undo",9)}>Undo and retry</button>}
             {state.stage>=2&&state.stage!==7&&state.attempts>0&&<p className="hint">Correct moves: {state.correct} / {state.attempts}</p>}
             {(state.reading.length>0||state.done)&&state.stage<9&&<button className="primary" disabled={busy} onClick={()=>void action(lesson,"next",state.stage)}>Next stage</button>}

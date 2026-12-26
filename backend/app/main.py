@@ -16,6 +16,7 @@ from app.openings_api import router as openings_router
 from app.bots_api import router as bots_router
 from app.training_api import router as training_router
 from app.learning_api import router as learning_router
+from app.study_courses_api import router as course_study_router
 from app import puzzle_models
 
 @asynccontextmanager
@@ -38,6 +39,7 @@ app.include_router(openings_router)
 app.include_router(bots_router)
 app.include_router(training_router)
 app.include_router(learning_router)
+app.include_router(course_study_router)
 
 
 @app.get("/api/health")

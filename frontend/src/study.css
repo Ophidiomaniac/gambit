@@ -235,3 +235,26 @@
   .filters{grid-template-columns:minmax(0,1fr)}
   .evaluation strong{font-size:var(--type-heading)}
 }
+.study-reader{display:grid;gap:10px;min-width:0}
+.study-reader-head,.study-replay{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.study-reader-head span,.study-replay>span{color:#9cabb0;font-size:var(--type-small)}
+.study-chapter-tabs{display:flex;gap:7px;flex-wrap:wrap}
+.study-chapter-tabs button{width:32px;height:32px;padding:0;border-radius:50%;font-size:var(--type-compact)}
+.study-chapter-tabs button.active{background:#346c59;border-color:#6ed8b5;color:#fff}
+.study-reader h4,.study-reader p{margin:0}
+.study-reader p{font-size:var(--type-compact);line-height:1.6;color:#cbd7d8}
+.study-reader h4{color:#8fe0bd;font-size:var(--type-heading)}
+.study-coach-note,.study-question{border:1px solid #35474b;border-radius:9px;padding:11px;background:#1e2b2e;display:grid;gap:7px}
+.study-coach-note strong,.study-question strong{color:#8fe0bd;font-size:var(--type-compact)}
+.study-reader .actions{justify-content:flex-start;gap:7px;flex-wrap:wrap}
+.study-reader button{font-size:var(--type-small);padding:7px 10px}
+.study-reader .study-chapter-tabs button{padding:0}
+.study-question button{justify-self:start}
+.study-navigation{margin-top:3px}
+.study-chapter-select{display:grid;gap:5px;color:#adbec2;font-size:var(--type-small)}
+.study-chapter-select select{width:100%;min-width:0;padding:8px;font-size:var(--type-compact)}
+.course-stage-groups{display:grid;gap:7px;margin-top:12px}
+.course-stage-group{border:1px solid #35454a;border-radius:9px;overflow:hidden}
+.course-group-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;border:0;border-radius:0;background:#202d31;padding:9px 11px;text-align:left}
+.course-group-toggle small{color:#9cabb0;font-size:var(--type-small)}
+.course-stage-group .stage-list{padding:7px;margin:0}

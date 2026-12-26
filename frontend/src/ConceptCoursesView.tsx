@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo } from "./api";
+import { StudyChapters, type StudyPosition } from "./StudyChapters";
+import { CourseStageList } from "./CourseStageList";
 
 export type ConceptCategory = "gambits" | "traps" | "midgame" | "calculation" | "defense" | "structures";
 export const conceptPaths = {
@@ -15,7 +17,7 @@ export const conceptPaths = {
 type Lesson = { id: string; title: string; idea: string; started: boolean; stage: number; completed: number[] };
 type CourseState = { stage: number; stages: string[]; completed: number[]; fen: string; last_uci: string | null;
   colour: "white" | "black"; done: boolean; cursor: number; line_length: number; attempts: number; correct: number;
-  coach: string; reading: { title: string; body: string }[]; hint: string | null; wrong: boolean };
+  coach: string; reading: { title: string; body: string }[]; hint: string | null; wrong: boolean; unit: number; unit_count: number };
 type Action = "open" | "reset" | "next" | "move" | "forward" | "back";
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
@@ -32,6 +34,7 @@ export function ConceptCoursesView({ category }: { category: ConceptCategory }) 
   const [state, setState] = useState<CourseState | null>(null), [info, setInfo] = useState<BoardInfo | null>(null);
   const [selected, setSelected] = useState<string | null>(null), [promotion, setPromotion] = useState<string[]>([]);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [hint, setHint] = useState(false);
+  const [studyPosition, setStudyPosition] = useState<StudyPosition | null>(null);
   const path = conceptPaths[category];
   function refresh() { request<Lesson[]>("?category=" + category).then(setCatalog).catch(e => setError(e.message)); }
   useEffect(() => { refresh(); }, [category]);
@@ -76,9 +79,10 @@ export function ConceptCoursesView({ category }: { category: ConceptCategory }) 
       <div className="course-title"><h2>{lesson.title}</h2><button onClick={close}>All {path.title.toLowerCase()}</button></div>
       <div className="course-layout"><section className="course-board">
         <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>
-          <span>Playing as {state.colour}{state.stage === 1 ? ` · ${state.cursor} / ${state.line_length} plies` : ""}</span></div>
-        <Board fen={state.fen} info={playable ? info : null} flipped={state.colour === "black"}
-          selected={playable ? selected : null} last={state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+          <span>Playing as {state.colour}{state.stage === 1 ? ` · ${state.cursor} / ${state.line_length} plies` : ""}
+            {state.unit_count > 1 ? ` · Position ${state.unit + 1} / ${state.unit_count}` : ""}</span></div>
+        <Board fen={state.stage === 0 ? studyPosition?.fen ?? state.fen : state.fen} info={playable ? info : null} flipped={state.colour === "black"}
+          selected={playable ? selected : null} last={state.stage === 0 ? studyPosition?.uci ?? null : state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
         {!!promotion.length && <div className="actions">{promotion.map(m => <button key={m} onClick={() => void action(lesson, "move", state.stage, m)}>{m[4].toUpperCase()}</button>)}</div>}
         <div className="actions course-controls">
           {state.stage === 1 && <><button disabled={busy || !state.cursor} onClick={() => void action(lesson, "back", 1)}>← Previous</button>
@@ -89,14 +93,12 @@ export function ConceptCoursesView({ category }: { category: ConceptCategory }) 
           {hint && state.hint && <span className="hint">{state.hint}</span>}
         </div>
       </section><aside className="course-side">
-        <section className="card course-stages"><h3>Course stages</h3><p className="hint">{state.completed.length} of {state.stages.length} completed · Jump to any stage.</p>
-          <div className="step-progress"><div style={{ width: 100 * state.completed.length / state.stages.length + "%" }}/></div>
-          <div className="stage-list">{state.stages.map((name, i) => <button key={name} className={i === state.stage ? "active" : ""}
-            disabled={busy} onClick={() => void action(lesson, "open", i)}><span>{state.completed.includes(i) ? "✓" : i + 1}</span>{name}</button>)}</div>
-        </section>
+        <CourseStageList kind="concept" stages={state.stages} current={state.stage} completed={state.completed}
+          busy={busy} onOpen={i => void action(lesson, "open", i)}/>
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
-          {state.reading.map(r => <div className="course-reading" key={r.title}><h4>{r.title}</h4><p>{r.body}</p></div>)}
-          <p role="status" className={"course-feedback" + (state.wrong ? " wrong" : "")}>{state.coach}</p>
+          {state.stage === 0 ? <StudyChapters kind="concept" lessonId={lesson.id} onPosition={setStudyPosition}/> : <>
+            {state.reading.map(r => <div className="course-reading" key={r.title}><h4>{r.title}</h4><p>{r.body}</p></div>)}
+            <p role="status" className={"course-feedback" + (state.wrong ? " wrong" : "")}>{state.coach}</p></>}
           {state.stage === 3 && !state.done && <p className="hint">Challenge mode has no hints. You can retry freely.</p>}
           {(state.stage === 0 || state.stage === 4 || state.done) && <button className="primary" disabled={busy}
             onClick={() => void action(lesson, "next", state.stage)}>{state.stage === 4 ? "Finish lesson" : "Next stage"}</button>}

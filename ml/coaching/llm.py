@@ -25,7 +25,7 @@ def _visible(text, limit=1100):
     return clipped + "…"
 
 
-def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180):
+def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100):
     base = os.environ.get("LLM_BASE_URL", "http://llm-server:8000").rstrip("/")
     model = os.environ.get("LLM_MODEL", "local-model")
     try:
@@ -37,7 +37,7 @@ def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180):
         content = choice["message"]["content"]
         if not isinstance(content, str) or not content.strip() or choice.get("finish_reason") == "length":
             raise ValueError("Incomplete response")
-        return _visible(content), model
+        return _visible(content, visible_limit), model
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
         raise CoachUnavailable("The local coaching model could not finish its answer. Try again later.") from exc
 
