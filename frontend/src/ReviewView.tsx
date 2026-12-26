@@ -325,7 +325,9 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             {run.branches.map(b=><button className="branch-link" key={b.id} onClick={()=>void openLine(b)}>Ply {b.root_ply} · {b.title}</button>)}</details>}
         </section>
         <section className="card"><div className="row"><h2>{moves.length?"Reanalyse game":"Analyse game"}</h2><span className="pill">Stockfish</span></div>
-          <p className="hint">Run Stockfish on the game. Reanalysis updates the saved result and keeps your explorations.</p>
+          <p className="hint">Stockfish checks critical positions more deeply within the selected preset. Reanalysis updates the saved result and keeps your explorations.</p>
+          {run && run.settings.adaptive !== null && typeof run.settings.adaptive === "object" &&
+            <p className="hint">Adaptive rechecks completed · {String((run.settings.adaptive as {refined_positions?:number}).refined_positions ?? 0)} positions</p>}
           <div className="controls"><label>Preset<select value={mode} onChange={e=>setMode(e.target.value)}>
             <option value="quick">Quick</option><option value="standard">Standard</option><option value="deep">Deep</option></select></label>
             <button className="primary" disabled={!!working} onClick={()=>void startReview()}>{working?"Analysing…":moves.length?"Reanalyse":"Analyse game"}</button></div>

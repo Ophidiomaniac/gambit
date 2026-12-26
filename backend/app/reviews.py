@@ -15,7 +15,7 @@ from app.classification import CLASSIFIER_VERSION, classify, score_data
 from app.database import get_db
 from app.models import Activity, AnalyzedMove, Game, GameAnalysis, utcnow
 from app.study_models import CoachPosition, StudyLine
-from ml.coaching import ratings, study
+from ml.coaching import ratings, study, adaptive
 
 router = APIRouter(prefix="/api/reviews", tags=["reviews"])
 review_lock = threading.Lock()
@@ -74,6 +74,10 @@ def run_review(run_id, db_engine):
             game = db.get(Game, run.game_id)
             board, moves = parse_game(game.pgn)
             settings = dict(run.settings)
+            settings["mode"] = run.mode
+            baseline = adaptive.baseline(settings)
+            remaining = adaptive.POLICIES[run.mode]["game_extra_seconds"]
+            refinements = 0
             run.status = "running"
             run.total = len(moves)
             db.commit()
@@ -81,23 +85,34 @@ def run_review(run_id, db_engine):
             with chess.engine.SimpleEngine.popen_uci(os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=15) as engine:
                 engine.configure(syzygy.engine_options(engine, {"Threads": 1, "Hash": 64}, board))
                 run.engine = engine.id.get("name", "Stockfish")[:128]
-                before, lines = evaluate(engine, board, settings, run_id)
+                before, lines = evaluate(engine, board, baseline, run_id)
                 for ply, move in enumerate(moves, 1):
                     if move not in board.legal_moves or before is None:
                         raise ValueError("Illegal game continuation")
                     fen, san, colour, number = board.fen(), board.san(move), board.turn, board.fullmove_number
                     label_lines = lines
-                    board.push(move)
-                    after, next_lines = evaluate(engine, board, settings, run_id)
+                    after_board = board.copy(stack=True)
+                    after_board.push(move)
+                    after, next_lines = evaluate(engine, after_board, baseline, run_id)
                     if after is None:
                         raise ValueError("Engine returned no evaluation")
+                    baseline_after, baseline_next_lines = after, next_lines
+                    refined, cost = adaptive.refine(engine, evaluate, board, move, before, after, lines,
+                                                    settings, run_id, remaining)
+                    remaining -= cost
+                    if refined:
+                        before, lines, after, next_lines = refined
+                        label_lines = lines
+                        refinements += 1
+                    board.push(move)
                     # Classification uses the position before the played move.
                     before_board = chess.Board(fen)
                     label, loss, forced = classify(before_board, move, before, after, label_lines)
                     rows.append(AnalyzedMove(analysis_id=run_id, ply=ply, fen_before=fen, fen_after=board.fen(),
                         san=san, uci=move.uci(), colour="white" if colour else "black", move_number=number,
                         before_score=before, after_score=after, lines=label_lines, after_lines=next_lines, label=label, cp_loss=loss, forced=forced))
-                    before, lines = after, next_lines
+                    # Keep the next move's comparison on the baseline search.
+                    before, lines = baseline_after, baseline_next_lines
                     if ply % 5 == 0:
                         run.completed = ply
                         db.commit()
@@ -108,7 +123,9 @@ def run_review(run_id, db_engine):
             run.completed = len(moves)
             run.status = "complete"
             run.finished_at = utcnow()
-            run.settings = {**run.settings, "study_built": False}
+            run.settings = {**run.settings, "study_built": False,
+                            "adaptive": {"refined_positions": refinements,
+                                         "extra_budget_used": round(adaptive.POLICIES[run.mode]["game_extra_seconds"] - remaining, 2)}}
             db.add(Activity(event_key="review:" + str(run_id) + ":" + run.finished_at.strftime("%Y%m%d%H%M%S%f"), kind="game_review", count=1,
                             details={"game_id": run.game_id, "analysis_id": run_id}))
             db.commit()
