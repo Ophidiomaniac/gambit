@@ -29,7 +29,11 @@ def line_key(root, moves, kind):
 
 def add_line(db, analysis_id, root, moves, kind, title):
     key = line_key(root, moves, kind)
-    existing = db.scalar(select(StudyLine).where(StudyLine.analysis_id == analysis_id, StudyLine.line_key == key))
+    # Serialize writers for this analysis. Locking reads also see the latest
+    # committed row under MySQL's repeatable-read isolation.
+    db.execute(select(GameAnalysis.id).where(GameAnalysis.id == analysis_id).with_for_update())
+    existing = db.scalar(select(StudyLine).where(StudyLine.analysis_id == analysis_id,
+                         StudyLine.line_key == key).with_for_update())
     if existing:
         return existing
     row = StudyLine(analysis_id=analysis_id, root_ply=root, line_key=key, kind=kind,
@@ -129,6 +133,8 @@ def fallback_steps(move, reply, best, actual_next=None):
                         else:
                             best_text += f" The engine's strongest continuation after {move.san} is {reply_san}, followed by {follow_san}."
     if move.label.lower() in ("brilliant", "great", "tricky"):
+        from ml.coaching.exploration import move_description
+        played_text = move_description(played, played_move) + " " + played_text
         return [{"title": f"Why this {move.label.lower()} move stands out", "body": played_text, "line_id": None},
                 {"title": "What it creates", "body": best_text, "line_id": None}]
     return [{"title": "What went wrong" if move.label.lower() == "blunder" else "What could be better", "body": played_text, "line_id": None},
@@ -144,7 +150,8 @@ def build_positions(db, analysis_id):
         for move in moves:
             if move.forced or move.label.lower() not in COACHED_LABELS:
                 continue
-            if db.get(CoachPosition, (analysis_id, move.ply)):
+            if db.scalar(select(CoachPosition).where(CoachPosition.analysis_id == analysis_id,
+                         CoachPosition.ply == move.ply).with_for_update()):
                 continue
             following = by_ply.get(move.ply + 1)
             raw_reply = (move.after_lines or (following.lines if following else []))
@@ -163,7 +170,7 @@ def build_positions(db, analysis_id):
                                        f"{move.move_number}. {best['san'][0]} · engine line")
                 steps[1]["line_id"] = alternative.id
             db.add(CoachPosition(analysis_id=analysis_id, ply=move.ply, steps=steps, model="board-rules"))
-        db.commit()
+        db.flush()
 
 
 def refine(analysis_id, finished_at, bind):
@@ -209,6 +216,9 @@ def refine(analysis_id, finished_at, bind):
                         continue
                     steps = [dict(s) for s in position.steps]
                     from ml.coaching.exploration import plain_coach_text
+                    if move.label.lower() in ("brilliant", "great", "tricky"):
+                        steps[0]["title"] = f"Why this {move.label.lower()} move stands out"
+                        steps[1]["title"] = "What it creates"
                     steps[0]["body"] = plain_coach_text(data["wrong"], steps[0]["body"])
                     steps[1]["body"] = plain_coach_text(data["better"], steps[1]["body"])
                     position.steps, position.model = steps, model

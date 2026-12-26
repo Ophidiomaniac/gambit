@@ -100,3 +100,17 @@ def test_tricky_fork_heuristic():
     assert move in board.legal_moves
     assert tactical_threat(board, move) == "fork"
     assert tricky(board, move, [{"uci": ["a1b1"]}])
+
+
+def test_defended_pawn_fork_is_not_a_brilliant_sacrifice():
+    from app.classification import genuine_offer, tactical_offer
+    board = chess.Board("r1bqkbnr/pppp1pp1/7p/1B1N4/3pP3/8/PPPP1PPP/R1BQK2R b KQkq - 1 6")
+    move = chess.Move.from_uci("c7c6")
+    before = score_data(chess.engine.PovScore(chess.engine.Cp(-275), chess.WHITE))
+    after = score_data(chess.engine.PovScore(chess.engine.Cp(-288), chess.WHITE))
+    second = score_data(chess.engine.PovScore(chess.engine.Cp(-144), chess.WHITE))
+    lines = [{**before, "uci": ["c7c6", "e1g1", "c6d5", "e4d5"]},
+             {**second, "uci": ["g7g5"]}]
+    assert not genuine_offer(board, move)
+    assert not tactical_offer(board, move, lines[0])
+    assert classify(board, move, before, after, lines)[0] == "Great"

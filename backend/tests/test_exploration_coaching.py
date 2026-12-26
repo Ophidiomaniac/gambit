@@ -123,3 +123,48 @@ def test_exploration_comment_and_saved_annotation(client, monkeypatch):
     assert saved.status_code == 200
     assert saved.json()["annotations"][0]["body"] == "The pawn controls the centre."
     assert client.post(base + "/explore", json={"root_ply": 0, "moves": ["e2e5"]}).status_code == 422
+
+
+def test_review_preparation_reuses_existing_lines(client, monkeypatch):
+    from app.database import get_db
+    from app.main import app
+    from app.models import AnalyzedMove, GameAnalysis
+    from app.study_models import StudyLine
+    from ml.coaching import study
+    from sqlalchemy import func, select
+
+    monkeypatch.setattr(study, "schedule", lambda *args: None)
+    game = client.post("/api/library/games/import-pgn", json={
+        "pgn": '[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 *', "colour": "white"
+    }).json()
+    session = app.dependency_overrides[get_db]()
+    db = next(session)
+    try:
+        run = GameAnalysis(game_id=game["id"], version=1, status="complete", mode="quick",
+                           settings={"rating_recorded": True}, total=1, completed=1)
+        db.add(run)
+        db.flush()
+        board = chess.Board()
+        before = board.fen()
+        board.push_uci("e2e4")
+        db.add(AnalyzedMove(analysis_id=run.id, ply=1, fen_before=before, fen_after=board.fen(),
+                            san="e4", uci="e2e4", colour="white", move_number=1, before_score={},
+                            after_score={}, lines=[{"uci": ["d2d4"]}], after_lines=[],
+                            label="Mistake", cp_loss=100, forced=False))
+        db.commit()
+        run_id = run.id
+        first = study.add_line(db, run_id, 0, ["e2e4"], "coach_played", "Existing")
+        db.commit()
+        first_id = first.id
+    finally:
+        session.close()
+    for _ in range(2):
+        response = client.get(f"/api/reviews/{run_id}")
+        assert response.status_code == 200
+        assert response.json()["coaching"]["1"]["steps"][0]["line_id"] == first_id
+    session = app.dependency_overrides[get_db]()
+    db = next(session)
+    try:
+        assert db.scalar(select(func.count()).select_from(StudyLine).where(StudyLine.analysis_id == run_id)) == 2
+    finally:
+        session.close()

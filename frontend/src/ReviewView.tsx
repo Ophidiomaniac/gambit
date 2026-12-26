@@ -240,7 +240,9 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <div className="row"><h2><TeacherIcon/> Coach · {selectedMove.move_number}. {selectedMove.san}</h2></div>
           <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
           <p className="hint">{steps.some(s=>s.human_rating!==undefined)?`Step ${step+1} of ${steps.length}`:`Step ${step+1} · Engine guidance`} · {lesson.model==="board-rules"?"Board evidence":"Local coach"}</p>
-          <h3>{step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (d+)/g," · $1 ELO")}</h3>
+          <h3>{step===0&&["Tricky","Great","Brilliant"].includes(selectedMove.label)?"Why this move stands out":
+            step===1&&["Tricky","Great","Brilliant"].includes(selectedMove.label)?"What it creates":
+            step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (\d+)/g," · $1 ELO")}</h3>
           <p className="lesson-content">{activeStep?.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>
           <div className="coach-navigation"><button disabled={!activeStep?.line_id} onClick={()=>{
             const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);

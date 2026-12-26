@@ -1,7 +1,7 @@
 import math
 import chess
 
-CLASSIFIER_VERSION = "gambit-v2"
+CLASSIFIER_VERSION = "gambit-v3"
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 BOOK_LINES = [
     "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7",
@@ -79,10 +79,36 @@ def sacrifice(board, move, line):
         return False
 
 
+def genuine_offer(board, move):
+    """Check whether accepting the offered piece costs material even after recapture.
+
+    A pawn fork defended by another pawn is not a sacrifice merely because
+    the opponent could capture the pawn.
+    """
+    mover = board.turn
+    initial = material(board, mover)
+    cursor = board.copy(stack=False)
+    cursor.push(move)
+    captures = [m for m in cursor.legal_moves
+                if cursor.is_capture(m) and m.to_square == move.to_square]
+    for capture in captures:
+        reply = cursor.copy(stack=False)
+        reply.push(capture)
+        best_material = material(reply, mover)
+        for recapture in list(reply.legal_moves):
+            if reply.is_capture(recapture) and recapture.to_square == capture.to_square:
+                reply.push(recapture)
+                best_material = max(best_material, material(reply, mover))
+                reply.pop()
+        if best_material <= initial - 1:
+            return True
+    return False
+
+
 def tactical_offer(board, move, line):
     """A hanging piece is declined because the best continuation wins more."""
     pv = line.get("uci", [])
-    if len(pv) < 3 or pv[0] != move.uci():
+    if len(pv) < 3 or pv[0] != move.uci() or not genuine_offer(board, move):
         return False
     cursor = board.copy(stack=False)
     mover = board.turn
@@ -155,7 +181,9 @@ def classify(board, move, before, after, lines):
         label = "Book"
     elif best and p_before >= .4 and (sacrifice(board, move, lines[0]) or tactical_offer(board, move, lines[0])):
         label = "Brilliant"
-    elif best and not forced and len(lines) > 1 and p_before - perspective(lines[1], colour) >= .16:
+    elif (best and not forced and len(lines) > 1
+          and p_before - perspective(lines[1], colour) >= .10
+          and (before["numeric"] - lines[1]["numeric"]) * (1 if colour else -1) >= 100):
         label = "Great"
     elif best or forced:
         label = "Best"

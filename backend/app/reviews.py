@@ -157,8 +157,13 @@ def clear_generated(db, run_id):
 
 def prepare_study(db, run):
     if run.status == "complete" and not run.settings.get("study_built"):
-        study.build_positions(db, run.id)
-        run.settings = {**run.settings, "study_built": True}
+        # Polling requests can arrive together. Re-read the locked row before
+        # building, and commit the generated lines and flag in one transaction.
+        run = db.scalar(select(GameAnalysis).where(GameAnalysis.id == run.id)
+                        .with_for_update().execution_options(populate_existing=True))
+        if run.status == "complete" and not run.settings.get("study_built"):
+            study.build_positions(db, run.id)
+            run.settings = {**run.settings, "study_built": True}
         db.commit()
     if run.status == "complete":
         if not run.settings.get("rating_recorded"):
