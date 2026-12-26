@@ -11,9 +11,8 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
   const [accounts,setAccounts]=useState<Account[]>([]),[username,setUsername]=useState("");
   const [job,setJob]=useState<Job|null>(null),[working,setWorking]=useState(false),[error,setError]=useState("");
   const [games,setGames]=useState<LibraryGame[]>([]),[total,setTotal]=useState(0),[offset,setOffset]=useState(0);
-  const [account,setAccount]=useState(""),[colour,setColour]=useState(""),[outcome,setOutcome]=useState("");
-  const [search,setSearch]=useState(""),[after,setAfter]=useState(""),[before,setBefore]=useState("");
-  const [min,setMin]=useState(""),[max,setMax]=useState(""),[revision,setRevision]=useState(0);
+  const [colour,setColour]=useState(""),[outcome,setOutcome]=useState("");
+  const [search,setSearch]=useState(""),[revision,setRevision]=useState(0);
   const [loading,setLoading]=useState(false);
   const [source,setSource]=useState(""),[pgn,setPgn]=useState(""),[pgnColour,setPgnColour]=useState("white");
   const listTop=useRef<HTMLDivElement>(null);
@@ -22,7 +21,7 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
   },[revision]);
   useEffect(()=>{
     const q=new URLSearchParams({offset:String(offset),limit:String(pageSize)});
-    for(const [k,v] of Object.entries({account_id:account,colour,outcome,search,after,before,min_rating:min,max_rating:max,source}))if(v)q.set(k,v);
+    for(const [k,v] of Object.entries({colour,outcome,search,source}))if(v)q.set(k,v);
     let live=true;
     setLoading(true);
     const timer=setTimeout(()=>{
@@ -31,7 +30,7 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
       }).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setLoading(false)});
     },220);
     return ()=>{live=false;clearTimeout(timer)};
-  },[account,colour,outcome,search,after,before,min,max,source,offset,revision,active]);
+  },[colour,outcome,search,source,offset,revision,active]);
   useEffect(()=>{
     if(!job||!["pending","running"].includes(job.status))return;
     const timer=setTimeout(()=>{
@@ -66,6 +65,11 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
     }catch(e){setError((e as Error).message)}
   }
   function filter(set:(v:string)=>void,value:string){set(value);setOffset(0)}
+  function ratingChange(game:LibraryGame){
+    const n=game.rating_delta;
+    return <span className={n==null?"rating-change unknown":n>0?"rating-change gain":n<0?"rating-change loss":"rating-change"}
+      title={game.rating_delta_source??"Rating change unavailable"}>{n==null?"—":n>0?"+"+n:n<0?"−"+Math.abs(n):"0"}</span>;
+  }
   function changePage(direction:number,fromBottom:boolean){
     setLoading(true);
     setOffset(offset+direction*pageSize);
@@ -123,24 +127,22 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
         <label>Search<input placeholder="Player or opening" value={search} onChange={e=>filter(setSearch,e.target.value)}/></label>
         <label>Source<select value={source} onChange={e=>filter(setSource,e.target.value)}><option value="">All</option>
           <option value="chesscom">Chess.com</option><option value="pgn">PGN</option><option value="bot">Gambit bots</option></select></label>
-        <label>Account<select value={account} onChange={e=>filter(setAccount,e.target.value)}><option value="">All</option>
-          {accounts.map(a=><option key={a.id} value={a.id}>{a.username}</option>)}</select></label>
         <label>Colour<select value={colour} onChange={e=>filter(setColour,e.target.value)}><option value="">Both</option><option value="white">White</option><option value="black">Black</option></select></label>
         <label>Result<select value={outcome} onChange={e=>filter(setOutcome,e.target.value)}><option value="">All</option><option value="win">Win</option><option value="loss">Loss</option><option value="draw">Draw</option></select></label>
-        <label>From<input type="date" value={after} onChange={e=>filter(setAfter,e.target.value)}/></label>
-        <label>To<input type="date" value={before} onChange={e=>filter(setBefore,e.target.value)}/></label>
-        <label>Min rating<input type="number" min="0" value={min} onChange={e=>filter(setMin,e.target.value)}/></label>
-        <label>Max rating<input type="number" min="0" value={max} onChange={e=>filter(setMax,e.target.value)}/></label>
       </div>
+      <p className="hint library-sort-note">Newest games first. Rating change uses the recorded change or the previous imported Rapid rating when available.</p>
       <div className="library-list-start" ref={listTop} tabIndex={-1}>{pagination(false)}</div>
       <div aria-busy={loading}>
         {!!entries.length&&<div className="library-table-wrap"><table className="library-table"><thead><tr>
-          <th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Result</th><th scope="col">Opening</th><th scope="col">Review</th>
+          <th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Colour</th><th scope="col">Result</th>
+          <th scope="col" title="Full moves, including a final unpaired move">Moves</th><th scope="col">Rating Δ</th><th scope="col">Opening</th><th scope="col">Review</th>
         </tr></thead><tbody>
           {entries.map(({game,key,opponent,rating,date,sourceName})=><tr key={key}>
             <td><time dateTime={date}>{date}</time></td>
             <td>{opponent} <small className="muted">({rating})</small></td>
-            <td><span className={"result "+game.outcome}>{resultNames[game.outcome]??"—"}</span><br/><small className="muted">{game.colour}</small></td>
+            <td className="game-colour">{game.colour??"—"}</td>
+            <td><span className={"result "+game.outcome}>{resultNames[game.outcome]??"—"}</span></td>
+            <td>{game.full_moves??"—"}</td><td>{ratingChange(game)}</td>
             <td>{game.opening??"—"}<br/><small className="muted">{sourceName}</small></td>
             <td>{gameAction(game)}</td>
           </tr>)}
@@ -155,8 +157,13 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
               <span className={"result "+game.outcome}>{resultNames[game.outcome]??"—"}</span>
             </div>
             {game.opening&&<p className="mobile-game-opening" title={game.opening}>{game.opening}</p>}
+            <div className="mobile-game-stats">
+              <span><small>Colour</small><b className="game-colour">{game.colour??"—"}</b></span>
+              <span><small>Moves</small><b>{game.full_moves??"—"}</b></span>
+              <span><small>Rating Δ</small><b>{ratingChange(game)}</b></span>
+            </div>
             <div className="mobile-game-footer">
-              <div className="mobile-game-meta"><span>{sourceName} · {game.colour}</span><time dateTime={date}>{date}</time></div>
+              <div className="mobile-game-meta"><span>{sourceName}</span><time dateTime={date}>{date}</time></div>
               {gameAction(game)}
             </div>
           </li>)}

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db, engine
 from app.models import AccountGame, Activity, ChessAccount, Game, GameAnalysis, ImportJob, utcnow
+from app.library_metrics import game_metrics, gambit_changes, rapid_changes
 
 router = APIRouter(prefix="/api/library", tags=["library"])
 import_lock = threading.Lock()
@@ -227,12 +228,15 @@ def games(account_id: int | None = None, colour: str | None = None, outcome: str
     rows = db.execute(query.order_by(Game.played_at.desc(), Game.id.desc()).offset(offset).limit(limit)).all()
     statuses = dict(db.execute(select(GameAnalysis.game_id, GameAnalysis.status).where(
         GameAnalysis.game_id.in_([g.id for g, _, _ in rows]))).all())
+    rapid = rapid_changes(db) if any(g.source == "chesscom" for g, _, _ in rows) else {}
+    gambit = gambit_changes(db) if any(g.source == "bot" for g, _, _ in rows) else {}
     return {"total": total, "games": [
         {"id": g.id, "analysis_status": statuses.get(g.id), "account_id": a.id if a else None, "username": a.username if a else None,
          "source": g.source, "played_at": g.played_at,
          "white": g.white, "black": g.black, "white_rating": g.white_rating, "black_rating": g.black_rating,
          "colour": link.colour if link else g.owner_colour, "outcome": link.outcome if link else g.owner_outcome,
-         "opening": g.opening, "rated": g.rated, "time_control": g.time_control, "url": g.url}
+         "opening": g.opening, "rated": g.rated, "time_control": g.time_control, "url": g.url,
+         **game_metrics(g, link, rapid, gambit)}
         for g, link, a in rows
     ]}
 

@@ -27,8 +27,18 @@
 .library-view .library-game-action.is-review:hover:not(:disabled) { background: #305747; }
 .library-view .library-game-action.is-analyze:hover:not(:disabled) { background: #304b69; }
 .library-view .library-game-action.is-analyzing { color: #a7b9bc; background: #263338; border-color: #425358; }
+.library-sort-note { margin: 4px 0 10px; }
+.library-table .game-colour, .mobile-game-stats .game-colour { text-transform: capitalize; }
+.rating-change { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rating-change.gain { color: #8fe0bd; }
+.rating-change.loss { color: #f1a39e; }
+.rating-change.unknown { color: #9cabb0; }
+.mobile-game-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 9px 0 3px; }
+.mobile-game-stats > span { display: grid; gap: 2px; font-size: var(--type-compact); }
+.mobile-game-stats small { font-size: var(--type-small); color: #9cabb0; }
+.mobile-game-stats b { font-weight: 600; }
 
-@media (max-width: 600px) {
+@media (max-width: 850px) {
   .library-view .library-table-wrap { display: none; }
   .library-list-start { scroll-margin-top: calc(100px + env(safe-area-inset-top)); }
   .library-pagination button {
