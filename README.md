@@ -23,6 +23,7 @@ Copy `.env.example` to `.env` in the project directory. Keep `.env` private and 
 | `GAMBIT_LLM_BASE_URL` | Server base URL reachable from the backend, without `/v1` |
 | `GAMBIT_LLM_MODEL` | Model identifier accepted by that server |
 | `GAMBIT_ASSETS_DIR` | Host directory outside the repository for downloaded assets |
+| `GAMBIT_SYZYGY_PATH` | Optional container path for verified Syzygy tables, default `/assets/Tablebases/Syzygy` |
 | `GAMBIT_SESSION_SECRET` | Long random secret for signed sessions |
 
 Use a URL-safe database password. Generate a session secret with `python3 -c 'import secrets; print(secrets.token_hex(32))'`. Keep it stable to retain browser sessions.
@@ -101,6 +102,29 @@ On iPhone, open that LAN address in Chrome, tap **Share**, then **Add to Home Sc
 - Personal game practice, opening and endgame courses, and rated general puzzles
 - Resumable bot games with Maia or strength-limited Stockfish
 - Profile activity, rating estimates and game results
+
+## Syzygy endgame tablebases
+
+Syzygy supplies precomputed win/draw/loss and distance-to-zeroing information
+for supported endgames. Gambit supports the complete 3–5 piece set. The pieces
+include both kings. The set uses about 1 GB of external storage.
+
+Install or verify the tables from the backend container
+
+```bash
+docker compose exec -T backend python -m ml.endgames.download
+```
+
+When using a WSL path such as `/mnt/d/...` for the assets mount, run Compose
+from that WSL distribution. Running the Windows Docker CLI with a Linux
+mount path can bind an empty directory in the Docker VM instead.
+
+The downloader verifies each file against a pinned checksum manifest and writes
+to the configured assets mount. It can be rerun to verify existing files and
+replace incomplete downloads. Stockfish uses the tables after installation.
+Board analysis, game review and endgame courses show a tablebase result when
+the position is supported. The 50-move counter can affect the result, and
+castling-rights positions are excluded.
 
 General puzzles use a locally generated, Stockfish-checked bank stored in MySQL. After migrations, generate the initial bank once with the following command. Generation can take several minutes.
 

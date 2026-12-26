@@ -19,6 +19,8 @@
   games, rated general puzzles, hints, retries, calibration and theme statistics.
 * **Profile** — rating history, game results, retained move statistics, training
   progress and an activity calendar. Mobile layout and LAN web-app access exist.
+* **Syzygy** — verified 3–5 piece tables, local probing and Stockfish integration.
+  Supported endgames show the tablebase result and candidate moves.
 
 ## Lesson pacing
 
@@ -35,24 +37,17 @@ challenge positions.
 
 ## Remaining priorities
 
-1. **Spaced repetition** — schedule due game puzzles, general puzzles and
-   lesson positions across sessions. Keep solved status separate from review
-   due dates, and allow learners to revisit a topic.
-2. **Adaptive training plans** — turn recurring weaknesses and due work into
-   a manageable weekly plan with milestones and progress reports.
-3. **Endgame tablebases** — add optional Syzygy probing for supported positions,
-   with files stored outside the repository in the configured assets directory.
-   Current endgame practice uses Stockfish.
-4. **Analysis and rating calibration** — benchmark brilliant/tricky labels,
+1. **Analysis and rating calibration** — benchmark brilliant/tricky labels,
    tactical tags, Maia predictions and the Gambit estimate against a reviewed
    sample. Add adaptive analysis depth for critical positions.
-5. **Course quality** — expand original explanations and examples where learners
+2. **Course quality** — expand original explanations and examples where learners
    struggle, review coach supplements for correctness, and add more varied
    mastery positions. Legal replay checks do not prove a line is strategically
    sound.
-6. **Operations** — document and test database backup/restore, recovery after
+3. **Operations** — document and test database backup/restore, recovery after
    interrupted jobs, and deployment on another device. Continue mobile and
    accessibility checks.
 
-The next suggested milestone is spaced repetition followed by the weekly plan.
+Spaced repetition and weekly training plans are outside the current scope.
+Lessons remain available for revisiting at any time.
 Keep downloaded models, datasets and tablebases outside the repository.

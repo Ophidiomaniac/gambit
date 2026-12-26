@@ -4,6 +4,7 @@ import json
 import time
 import os
 import threading
+from ml.endgames import syzygy
 
 import chess
 import chess.engine
@@ -110,6 +111,11 @@ def position(request: PositionRequest):
     }
 
 
+@router.post("/tablebase")
+def tablebase(request: PositionRequest):
+    return syzygy.probe(board_from_fen(request.fen))
+
+
 @router.post("/line")
 def line(request: LineRequest):
     board = board_from_fen(request.fen)
@@ -132,7 +138,7 @@ def analyse(request: AnalysisRequest):
         if short_engine is None:
             path = os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish")
             short_engine = chess.engine.SimpleEngine.popen_uci(path, timeout=15)
-            short_engine.configure({"Threads": 1, "Hash": 64})
+        short_engine.configure(syzygy.engine_options(short_engine, {"Threads": 1, "Hash": 64}, board))
         results = short_engine.analyse(board, chess.engine.Limit(time=request.seconds), multipv=request.multipv)
         name = short_engine.id.get("name", "Stockfish")
         lines = []
@@ -178,7 +184,7 @@ def analyse_stream(request: StreamRequest):
         try:
             path = os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish")
             transport, engine = await chess.engine.popen_uci(path)
-            await engine.configure({"Threads": 1, "Hash": 64})
+            await engine.configure(syzygy.engine_options(engine, {"Threads": 1, "Hash": 64}, board))
             count = min(3, board.legal_moves.count())
             stream = await engine.analysis(board, chess.engine.Limit(depth=request.max_depth, time=30), multipv=count)
             by_depth = {}

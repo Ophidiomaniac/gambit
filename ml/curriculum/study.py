@@ -3,6 +3,7 @@ from functools import lru_cache
 import os
 import chess
 import chess.engine
+from ml.endgames import engine as endgame_engine
 
 from ml.curriculum.notes import OPENINGS, ENDGAMES, MIDDLEGAMES, CONCEPT_NOTES
 from ml.learning.catalog import BY_ID as CONCEPTS, GAMBIT_THEORY
@@ -20,9 +21,7 @@ def endgame_replay(fen):
     board = chess.Board(fen)
     positions = [{"fen": board.fen(), "san": None, "uci": None}]
     try:
-        with chess.engine.SimpleEngine.popen_uci(
-                os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=15) as engine:
-            engine.configure({"Threads": 1, "Hash": 32})
+        with endgame_engine.session() as engine:
             pv = engine.analyse(board, chess.engine.Limit(depth=12))["pv"][:6]
         for move in pv:
             if move not in board.legal_moves:

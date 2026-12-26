@@ -4,6 +4,7 @@ import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo } from "./api";
 import { StudyChapters, type StudyPosition } from "./StudyChapters";
 import { CourseStageList } from "./CourseStageList";
+import { TablebasePanel } from "./TablebasePanel";
 
 type Course={id:string;title:string;idea:string;started:boolean;stage:number;completed:number[]};
 type State={stage:number;stages:string[];completed:number[];fen:string;last_uci:string|null;done:boolean;
@@ -70,6 +71,7 @@ export function EndgamesView(){
           {[1,2].includes(state.stage)&&!state.done&&state.hint&&<button onClick={()=>setHint(!hint)}>{hint?"Hide hint":"Show hint"}</button>}
           {hint&&<span className="hint">Consider {state.hint}</span>}</div>
       </section><aside className="course-side">
+        <TablebasePanel fen={state.stage===0?studyPosition?.fen??state.fen:state.fen}/>
         <CourseStageList kind="endgame" stages={state.stages} current={state.stage} completed={state.completed}
           busy={busy} onOpen={i=>void action(course,"open",i)}/>
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>

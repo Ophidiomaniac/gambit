@@ -9,6 +9,7 @@ import { moveRows, moveSound, sound, unlockAudio } from "./study";
 import { LineChart } from "./LineChart";
 import { TeacherIcon } from "./TeacherIcon";
 import { ContinuationLines, type Annotation, type Continuation } from "./ContinuationLines";
+import { TablebasePanel } from "./TablebasePanel";
 
 type Metadata={white:string;black:string;source:string;played_at:string;pgn:string;colour:string|null};
 type Branch={root:number;positions:Position[];index:number;id?:number;title:string;guided?:boolean};
@@ -284,6 +285,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         {moves.length>0&&<section className="card graph-card"><h2>Evaluation graph</h2><div className="eval-legend"><span><i className="white-key"/> White advantage</span><span><i className="black-key"/> Black advantage</span></div><EvalGraph moves={moves} index={index} go={mainGo}/></section>}
       </section>
       <aside className="panels">
+        {fen&&<TablebasePanel fen={fen}/>}
         <section className="card"><div className="row"><h2>Move history</h2>
           {branch&&<button onClick={returnGame}>Return to game</button>}</div>
           <p className="hint">Select a move to jump to that position in the game.</p>

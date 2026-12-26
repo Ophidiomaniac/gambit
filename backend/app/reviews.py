@@ -4,6 +4,7 @@ import threading
 
 import chess
 import chess.engine
+from ml.endgames import syzygy
 import chess.pgn
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -47,6 +48,8 @@ def evaluate(engine, board, settings, run_id):
         else:
             score = chess.engine.MateGiven if outcome.winner == chess.WHITE else chess.engine.Mate(0)
         return score_data(chess.engine.PovScore(score, chess.WHITE)), []
+    if len(board.piece_map()) <= 7:
+        engine.configure(syzygy.engine_options(engine, {"Threads": 1, "Hash": 64}, board))
     count = min(settings["multipv"], board.legal_moves.count())
     infos = engine.analyse(board, chess.engine.Limit(time=settings["seconds"], depth=settings["depth"]),
                            multipv=count, game=run_id)
@@ -76,7 +79,7 @@ def run_review(run_id, db_engine):
             db.commit()
             rows = []
             with chess.engine.SimpleEngine.popen_uci(os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=15) as engine:
-                engine.configure({"Threads": 1, "Hash": 64})
+                engine.configure(syzygy.engine_options(engine, {"Threads": 1, "Hash": 64}, board))
                 run.engine = engine.id.get("name", "Stockfish")[:128]
                 before, lines = evaluate(engine, board, settings, run_id)
                 for ply, move in enumerate(moves, 1):

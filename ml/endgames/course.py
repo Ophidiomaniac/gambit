@@ -4,6 +4,7 @@ import os
 import threading
 import chess
 import chess.engine
+from ml.endgames import engine as endgame_engine
 from sqlalchemy import select
 
 from app.models import Activity
@@ -61,8 +62,7 @@ _lock = threading.Lock()
 @lru_cache(maxsize=512)
 def analysis(fen):
     try:
-        with chess.engine.SimpleEngine.popen_uci(os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=15) as sf:
-            sf.configure({"Threads": 1, "Hash": 32})
+        with endgame_engine.session() as sf:
             infos = sf.analyse(chess.Board(fen), chess.engine.Limit(depth=15), multipv=3)
         return [(i["pv"][0].uci(), i["score"].white().score(mate_score=10000)) for i in infos if i.get("pv")]
     except (OSError, TimeoutError, chess.engine.EngineError, KeyError) as exc:
@@ -72,8 +72,7 @@ def analysis(fen):
 @lru_cache(maxsize=512)
 def reply(fen, uci):
     try:
-        with chess.engine.SimpleEngine.popen_uci(os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=15) as sf:
-            sf.configure({"Threads": 1, "Hash": 32})
+        with endgame_engine.session() as sf:
             info = sf.analyse(chess.Board(fen), chess.engine.Limit(depth=15), root_moves=[chess.Move.from_uci(uci)])
         pv = info.get("pv", [])
         return (info["score"].white().score(mate_score=10000), pv[1].uci() if len(pv) > 1 else None)

@@ -258,3 +258,6 @@
 .course-group-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;border:0;border-radius:0;background:#202d31;padding:9px 11px;text-align:left}
 .course-group-toggle small{color:#9cabb0;font-size:var(--type-small)}
 .course-stage-group .stage-list{padding:7px;margin:0}
+.tablebase-panel strong{color:#8fe0bd}
+.tablebase-moves{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tablebase-moves button,.tablebase-moves span{font-size:var(--type-compact);padding:5px 9px;border-radius:7px;background:#26383b}

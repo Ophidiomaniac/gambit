@@ -16,6 +16,7 @@ import { GeneralPuzzles } from "./GeneralPuzzles";
 import { recordAnalysis } from "./libraryApi";
 import { MoveTable } from "./MoveTable";
 import { streamAnalysis } from "./engine";
+import { TablebasePanel } from "./TablebasePanel";
 import { editFen, pgnFrom, unlockAudio, sound, moveSound } from "./study";
 import "./style.css";
 import "./coach.css";
@@ -232,6 +233,7 @@ function App(){
           <p className="art-credit">Chess artwork by Nendra Wahyu on <a href="https://www.vecteezy.com/" target="_blank" rel="noreferrer">Vecteezy</a></p>
         </section>
         <aside className="panels">
+          {draft===null&&<TablebasePanel fen={fen} onMove={uci=>void play([uci])}/>}
           <section className="card engine-card">
             <div className="row"><h2>Engine analysis</h2><span className="pill">{busy?"Analysing…":"Stockfish"}</span></div>
             <div className="engine-status">{best?"Depth "+best.depth:"Waiting for a valid position"}{busy&&best?" · Searching deeper…":""}</div>

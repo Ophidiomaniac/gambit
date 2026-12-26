@@ -25,6 +25,10 @@ async def lifespan(app):
     close_short_engine()
     from ml.human.maia import close
     close()
+    from ml.endgames.syzygy import close as close_syzygy
+    close_syzygy()
+    from ml.endgames.engine import close as close_endgame_engine
+    close_endgame_engine()
 
 
 app = FastAPI(title="Gambit", lifespan=lifespan)

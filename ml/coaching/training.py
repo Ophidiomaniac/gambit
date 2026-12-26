@@ -5,6 +5,7 @@ import os
 
 import chess
 import chess.engine
+from ml.endgames import syzygy
 from sqlalchemy import select
 
 from app.models import Activity, AnalyzedMove, Game, GameAnalysis
@@ -80,7 +81,7 @@ def examine_choice(board, chosen):
     try:
         with chess.engine.SimpleEngine.popen_uci(os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"),
                                                 timeout=10) as engine:
-            engine.configure({"Threads": 1, "Hash": 32})
+            engine.configure(syzygy.engine_options(engine, {"Threads": 1, "Hash": 32}, after))
             info = engine.analyse(after, chess.engine.Limit(time=.35, depth=15))
         score = info["score"].white()
         pv = [m.uci() for m in info.get("pv", [])[:6]]

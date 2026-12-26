@@ -8,6 +8,13 @@ from app import models
 from app.main import app
 
 
+@pytest.fixture(scope="session", autouse=True)
+def close_endgame_engine_after_tests():
+    yield
+    from ml.endgames.engine import close
+    close()
+
+
 @pytest.fixture(autouse=True)
 def isolated_database(monkeypatch):
     monkeypatch.setenv("GAMBIT_SESSION_SECRET", "test-session-secret")
