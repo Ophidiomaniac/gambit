@@ -2,7 +2,7 @@
 
 The shared Compose service is configured in the environment directory containing its `.env` and `compose.yaml`. Set `ML_ENV_DIR` to that directory. Configure `LLM_CONTEXT_SIZE`, `LLM_PARALLEL_SLOTS`, `LLM_FLASH_ATTENTION`, `LLM_BATCH_SIZE` and `LLM_UBATCH_SIZE` there. Keep the model path and alias aligned with the client.
 
-The current experimental configuration uses 65536 context tokens, 12 slots, Flash Attention, unified KV storage and batch sizes 4096 / 1024. See [benchmark results](benchmarks/results.md) for the incomplete 12-slot run and the fully measured 8-slot fallback. Larger contexts and more slots consume GPU memory and do not necessarily improve single-request latency.
+The selected configuration uses 65536 context tokens, 12 slots, Flash Attention, unified KV storage and batch sizes 4096 / 1024. See the [full tuning results](benchmarks/tuning-results.md) for six tested configurations, latency and GPU memory. Larger contexts and more slots do not necessarily improve single-request latency.
 
 Restart only the LLM service after changing its configuration. This interrupts active requests.
 
