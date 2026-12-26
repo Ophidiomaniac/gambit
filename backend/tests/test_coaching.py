@@ -48,7 +48,7 @@ def test_coaching_steps_and_saved_branches(client):
     assert client.get(f"/api/reviews/{run}").json()["branches"][-1]["id"] == saved.json()["id"]
 
 
-def test_reanalysis_preserves_user_branches(client):
+def test_reanalysis_preserves_user_branches(client, review_coach_model):
     run = seed(client)
     generator = app.dependency_overrides[get_db]()
     db = next(generator)
@@ -74,7 +74,7 @@ def test_refined_steps_are_cached_without_chat(client, monkeypatch):
         bind = db.get_bind()
     finally:
         gen.close()
-    def complete(_, *, reasoning_budget, max_tokens):
+    def complete(_, *, reasoning_budget, max_tokens, **kwargs):
         assert (reasoning_budget, max_tokens) == (1024, 2048)
         return '{"wrong":"The reply creates a threat.","better":"The alternative improves the position."}', "test-model"
 
@@ -86,7 +86,7 @@ def test_refined_steps_are_cached_without_chat(client, monkeypatch):
     assert client.post(f"/api/coach/reviews/{run}/moves/1/messages", json={"question": "Why?"}).status_code == 404
 
 
-def test_game_rating_is_not_counted_twice_on_reanalysis(client):
+def test_game_rating_is_not_counted_twice_on_reanalysis(client, review_coach_model):
     from sqlalchemy import select
     from app.study_models import RatingEvent
     run = seed(client)
@@ -105,3 +105,22 @@ def test_game_rating_is_not_counted_twice_on_reanalysis(client):
         assert len(events) == 1 and events[0].details["game_id"] == game_id
     finally:
         gen.close()
+
+
+def test_coaching_must_finish_before_review_is_published(client, monkeypatch, review_coach_model):
+    from ml.coaching import llm
+    run = seed(client)
+    # A failed model call leaves engine data intact and offers a coaching-only retry.
+    def unavailable(*args, **kwargs):
+        raise llm.CoachUnavailable("offline")
+    monkeypatch.setattr(llm, "complete", unavailable)
+    assert client.post(f"/api/reviews/{run}/coach/prepare", json={}).status_code == 202
+    failed = client.get(f"/api/reviews/{run}").json()
+    assert failed["status"] == "coach_failed"
+    assert failed["moves"] == [] and "Retry coaching" in failed["error"]
+    monkeypatch.setattr(llm, "complete", lambda *args, **kwargs: (
+        '{"wrong":"The move weakens the centre.","better":"The alternative develops a piece."}', "test-model"))
+    assert client.post(f"/api/reviews/{run}/coach/prepare", json={}).status_code == 202
+    ready = client.get(f"/api/reviews/{run}").json()
+    assert ready["status"] == "complete" and len(ready["moves"]) == 2
+    assert all(c["model"] == "test-model" for c in ready["coaching"].values())

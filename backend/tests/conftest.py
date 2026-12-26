@@ -36,3 +36,10 @@ def client():
     with TestClient(app) as client:
         client.post("/api/auth/signup", json={"username": "owner", "password": "test-password-123"}).raise_for_status()
         yield client
+
+
+@pytest.fixture
+def review_coach_model(monkeypatch):
+    from ml.coaching import llm
+    monkeypatch.setattr(llm, "complete", lambda *args, **kwargs: (
+        '{"wrong":"The move changes the central control.","better":"The alternative develops a piece."}', "test-model"))

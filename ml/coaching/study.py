@@ -22,7 +22,7 @@ workers = set()
 processed = {}
 attempts = {}
 build_lock = threading.Lock()
-COACHED_LABELS = {"good", "inaccuracy", "mistake", "miss", "blunder", "great", "brilliant", "tricky"}
+COACHED_LABELS = {"book", "best", "excellent", "good", "inaccuracy", "mistake", "miss", "blunder", "great", "brilliant", "tricky"}
 
 
 def line_key(root, moves, kind):
@@ -150,7 +150,7 @@ def build_positions(db, analysis_id):
                                 .order_by(AnalyzedMove.ply)))
         by_ply = {m.ply: m for m in moves}
         for move in moves:
-            if move.forced or move.label.lower() not in COACHED_LABELS:
+            if move.label.lower() not in COACHED_LABELS:
                 continue
             if db.scalar(select(CoachPosition).where(CoachPosition.analysis_id == analysis_id,
                          CoachPosition.ply == move.ply).with_for_update()):
@@ -175,7 +175,7 @@ def build_positions(db, analysis_id):
         db.flush()
 
 
-def refine(analysis_id, finished_at, bind):
+def refine(analysis_id, finished_at, bind, strict=False):
     """Enrich cached explanations sequentially. Verified lines remain engine-owned."""
     try:
         with Session(bind) as db:
@@ -184,7 +184,9 @@ def refine(analysis_id, finished_at, bind):
         for ply in plies:
             with Session(bind) as db:
                 run = db.get(GameAnalysis, analysis_id)
-                if not run or run.status != "complete" or run.finished_at != finished_at:
+                if not run or run.finished_at != finished_at or not (
+                    run.status == "complete" or (strict and run.status == "running" and run.settings.get("phase") == "coaching")
+                ):
                     return
                 move = db.get(AnalyzedMove, (analysis_id, ply))
                 following = db.get(AnalyzedMove, (analysis_id, ply + 1))
@@ -198,6 +200,11 @@ def refine(analysis_id, finished_at, bind):
                     "or threatens and why the opponent's strongest response matters. Do not invent a sacrifice, "
                     "combination, or threat. If the evidence does not establish why it stands out, say what the "
                     "supplied lines do show. No markdown. Refer only to supplied legal lines.")
+            elif move.forced or move.label.lower() in ("book", "best", "excellent"):
+                question = ("Return a JSON object with exactly two string fields. wrong should explain why the played "
+                    "move works in this position, including whether it is forced or standard opening play. better should "
+                    "explain the resulting idea and what to watch for in the verified continuation. "
+                    "Do not invent a mistake or a sacrifice. No markdown. Refer only to supplied legal lines.")
             else:
                 question = ("Return a JSON object with exactly two string fields: wrong (why the played move is worse "
                     "and how the opponent can respond) and better (what the top move achieves, why it matters "
@@ -211,7 +218,9 @@ def refine(analysis_id, finished_at, bind):
                     continue
                 with Session(bind) as db:
                     run = db.scalar(select(GameAnalysis).where(GameAnalysis.id == analysis_id).with_for_update())
-                    if not run or run.status != "complete" or run.finished_at != finished_at:
+                    if not run or run.finished_at != finished_at or not (
+                        run.status == "complete" or (strict and run.status == "running" and run.settings.get("phase") == "coaching")
+                    ):
                         return
                     position = db.get(CoachPosition, (analysis_id, ply))
                     if not position:
@@ -220,6 +229,9 @@ def refine(analysis_id, finished_at, bind):
                     from ml.coaching.exploration import plain_coach_text
                     if move.label.lower() in ("brilliant", "great", "tricky"):
                         steps[0]["title"] = f"Why this {move.label.lower()} move stands out"
+                        steps[1]["title"] = "What it creates"
+                    elif move.forced or move.label.lower() in ("book", "best", "excellent"):
+                        steps[0]["title"] = "Why this move works"
                         steps[1]["title"] = "What it creates"
                     first = plain_coach_text(data["wrong"], "")
                     second = plain_coach_text(data["better"], "")
@@ -235,25 +247,25 @@ def refine(analysis_id, finished_at, bind):
     except Exception:
         log.exception("Coach explanation worker failed")
     finally:
-        retry = False
-        with worker_lock:
-            workers.discard((analysis_id, finished_at))
-            # Retry unfinished positions on later review polls. Completed runs
-            # do not need another worker for this analysis revision.
-            try:
-                with Session(bind) as db:
-                    pending = db.scalar(select(CoachPosition.ply).where(
-                        CoachPosition.analysis_id == analysis_id, CoachPosition.model == "board-rules").limit(1))
-                processed[(analysis_id, finished_at)] = time.monotonic() + 120 if pending is not None else float("inf")
-            except Exception:
-                processed[(analysis_id, finished_at)] = time.monotonic() + 120
-            key = (analysis_id, finished_at)
-            retry = processed[key] != float("inf") and attempts.get(key, 0) < 3
-        if retry:
-            timer = threading.Timer(121, schedule, args=(analysis_id, finished_at, bind))
-            timer.daemon = True
-            timer.start()
-
+        if not strict:
+            retry = False
+            with worker_lock:
+                workers.discard((analysis_id, finished_at))
+                # Retry unfinished positions on later review polls. Completed runs
+                # do not need another worker for this analysis revision.
+                try:
+                    with Session(bind) as db:
+                        pending = db.scalar(select(CoachPosition.ply).where(
+                            CoachPosition.analysis_id == analysis_id, CoachPosition.model == "board-rules").limit(1))
+                    processed[(analysis_id, finished_at)] = time.monotonic() + 120 if pending is not None else float("inf")
+                except Exception:
+                    processed[(analysis_id, finished_at)] = time.monotonic() + 120
+                key = (analysis_id, finished_at)
+                retry = processed[key] != float("inf") and attempts.get(key, 0) < 3
+            if retry:
+                timer = threading.Timer(121, schedule, args=(analysis_id, finished_at, bind))
+                timer.daemon = True
+                timer.start()
 
 def schedule(analysis_id, finished_at, bind):
     with worker_lock:

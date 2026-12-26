@@ -121,17 +121,13 @@ def run_review(run_id, db_engine):
             db.execute(delete(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id))
             db.add_all(rows)
             run.completed = len(moves)
-            run.status = "complete"
+            run.status = "running"
             run.finished_at = utcnow()
-            run.settings = {**run.settings, "study_built": False,
+            run.settings = {**run.settings, "study_built": False, "phase": "coaching", "record_review": True,
                             "adaptive": {"refined_positions": refinements,
                                          "extra_budget_used": round(adaptive.POLICIES[run.mode]["game_extra_seconds"] - remaining, 2)}}
-            db.add(Activity(event_key="review:" + str(run_id) + ":" + run.finished_at.strftime("%Y%m%d%H%M%S%f"), kind="game_review", count=1,
-                            details={"game_id": run.game_id, "analysis_id": run_id}))
             db.commit()
-            prepare_study(db, run)
-            from ml.coaching import retention
-            retention.enforce(db)
+            finish_coaching(run_id, db_engine, record_review=True)
     except Exception as exc:
         with Session(db_engine) as db:
             run = db.get(GameAnalysis, run_id)
@@ -143,6 +139,86 @@ def run_review(run_id, db_engine):
                 db.commit()
     finally:
         review_lock.release()
+
+
+def finish_coaching(run_id, bind, record_review=False):
+    """Complete coaching before publishing a review. Saved engine work survives a retry."""
+    try:
+        with Session(bind) as db:
+            run = db.get(GameAnalysis, run_id)
+            if not run:
+                return
+            study.build_positions(db, run_id)
+            run.settings = {**run.settings, "study_built": True, "phase": "coaching"}
+            db.commit()
+            finished_at = run.finished_at
+        for _ in range(2):
+            study.refine(run_id, finished_at, bind, strict=True)
+            with Session(bind) as db:
+                pending = db.scalar(select(func.count()).select_from(CoachPosition).where(
+                    CoachPosition.analysis_id == run_id, CoachPosition.model == "board-rules"))
+            if not pending:
+                break
+        with Session(bind) as db:
+            run = db.get(GameAnalysis, run_id)
+            if pending:
+                run.status = "coach_failed"
+                run.error = f"Coach could not finish {pending} explanations. Retry coaching to keep the saved engine analysis."
+            else:
+                run.status, run.error = "complete", None
+                run.settings = {**run.settings, "phase": "complete"}
+                if record_review or run.settings.get("record_review"):
+                    key = "review:" + str(run_id) + ":" + run.finished_at.strftime("%Y%m%d%H%M%S%f")
+                    if not db.scalar(select(Activity.id).where(Activity.event_key == key)):
+                        db.add(Activity(event_key=key, kind="game_review", count=1,
+                                        details={"game_id": run.game_id, "analysis_id": run_id}))
+            db.commit()
+            if not pending:
+                prepare_study(db, run)
+                from ml.coaching import retention
+                retention.enforce(db)
+    except Exception as exc:
+        with Session(bind) as db:
+            run = db.get(GameAnalysis, run_id)
+            if run:
+                run.status, run.error = "coach_failed", "Coach preparation failed. Retry coaching to keep the saved engine analysis."
+                db.commit()
+
+
+def retry_coaching_task(run_id, bind):
+    try:
+        finish_coaching(run_id, bind)
+    finally:
+        review_lock.release()
+
+
+@router.post("/{run_id}/coach/prepare", status_code=202)
+def prepare_coaching(run_id: int, tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    run = db.get(GameAnalysis, run_id)
+    if not run:
+        raise HTTPException(404, "Review not found")
+    if run.status not in ("complete", "coach_failed"):
+        raise HTTPException(409, "Review is already running")
+    if not review_lock.acquire(blocking=False):
+        raise HTTPException(409, "Another game review is running")
+    try:
+        if not db.scalar(select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == run_id).limit(1)):
+            raise HTTPException(409, "No saved engine analysis")
+        # Older reviews may contain rule-based or verified-line placeholders.
+        from sqlalchemy import update
+        db.execute(update(CoachPosition).where(CoachPosition.analysis_id == run_id,
+                   CoachPosition.model == "verified-line").values(model="board-rules"))
+        run.status, run.error = "running", None
+        run.finished_at = run.finished_at or utcnow()
+        run.settings = {**run.settings, "phase": "coaching"}
+        db.commit()
+        result = run_data(run)
+        tasks.add_task(retry_coaching_task, run_id, db.get_bind())
+        return result
+    except Exception:
+        review_lock.release()
+        raise
+
 
 def run_data(run):
     return {k: getattr(run, k) for k in ("id", "game_id", "version", "status", "mode", "engine",
@@ -170,7 +246,7 @@ def prepare_study(db, run):
             ratings.game_event(db, run)
             run.settings = {**run.settings, "rating_recorded": True}
             db.commit()
-        study.schedule(run.id, run.finished_at, db.get_bind())
+
 
 
 @router.get("/games/{game_id}")
@@ -182,7 +258,9 @@ def list_reviews(game_id: int, db: Session = Depends(get_db)):
         return []
     if run.status in ("pending", "running") and not review_lock.locked():
         has_previous = db.scalar(select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == run.id).limit(1))
-        run.status, run.error = ("complete" if has_previous else "failed"), "Review interrupted by restart"
+        run.status, run.error = (("coach_failed", "Coach preparation was interrupted. Retry coaching.")
+                                if run.settings.get("phase") == "coaching"
+                                else (("complete" if has_previous else "failed"), "Review interrupted by restart"))
         db.commit()
     return [run_data(run)]
 
@@ -221,7 +299,9 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Review not found")
     if run.status in ("pending", "running") and not review_lock.locked():
         has_previous = db.scalar(select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == run.id).limit(1))
-        run.status, run.error = ("complete" if has_previous else "failed"), "Review interrupted by restart"
+        run.status, run.error = (("coach_failed", "Coach preparation was interrupted. Retry coaching.")
+                                if run.settings.get("phase") == "coaching"
+                                else (("complete" if has_previous else "failed"), "Review interrupted by restart"))
         db.commit()
     result = run_data(run)
     result["moves"] = []

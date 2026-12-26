@@ -47,7 +47,7 @@ def test_coach_line_capture_facts_block_false_material_claims():
     assert facts["checks"] == [{"colour": "white", "move": "Rxg5+"}]
 
 
-def test_reanalysis_overwrites_single_review(client):
+def test_reanalysis_overwrites_single_review(client, review_coach_model):
     pgn = '[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 *'
     game = client.post("/api/library/games/import-pgn", json={"pgn": pgn, "colour": "white"}).json()
     url = "/api/reviews/games/" + str(game["id"])

@@ -33,7 +33,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[promote,setPromote]=useState<string[]>([]);
   const [annotation,setAnnotation]=useState<Annotation|null>(null),[annotationError,setAnnotationError]=useState(""),[humanError,setHumanError]=useState(""),[humanLoading,setHumanLoading]=useState(false);
   const annotations=useRef(new Map<string,Promise<Annotation>>()),activeAnnotation=useRef("");
-  const returnIndex=useRef(0),requestId=useRef(0),previous=useRef(""),muteRef=useRef(false),polls=useRef(0);
+  const returnIndex=useRef(0),requestId=useRef(0),previous=useRef(""),muteRef=useRef(false);
   muteRef.current=muted;
   const current=branch?branch.positions[branch.index]:positions[index],fen=current?.fen;
   const moves=run?.status==="complete"?run.moves:[];
@@ -48,15 +48,6 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const lesson=run?.coaching[String(coachPly)];
   const steps=lesson?.steps??[];
   const activeStep=steps[step];
-  useEffect(()=>{
-    polls.current=0;
-    if(lesson?.model!=="board-rules")return;
-    const timer=setInterval(()=>{
-      polls.current++;
-      setRefresh(v=>v+1);
-    },15000);
-    return ()=>clearInterval(timer);
-  },[runId,coachPly,lesson?.model]);
   const currentMain=branch?undefined:index?moves[index-1]:undefined;
   const badge=currentMain&&current?.uci?{square:current.uci.slice(2,4),label:currentMain.label}:null;
 
@@ -81,7 +72,19 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     let live=true,timer:ReturnType<typeof setTimeout>;
     async function poll(){
       try{
-        const r=await reviewRequest<ReviewDetail>(String(runId));
+        let r=await reviewRequest<ReviewDetail>(String(runId));
+        if(!live)return;
+        // Older saved reviews may still have placeholder coaching. Prepare
+        // those from their saved engine analysis before displaying the review.
+        if(r.status==="complete"&&Object.values(r.coaching).some(c=>c.model==="board-rules"||c.model==="verified-line")){
+          try{
+            const preparing=await reviewRequest<ReviewRun>(runId+"/coach/prepare",{});
+            r={...r,...preparing,moves:[],branches:[],coaching:{}};
+          }catch{
+            if(live)timer=setTimeout(()=>void poll(),15000);
+            return;
+          }
+        }
         if(!live)return;
         setRun(r);
         if(["pending","running"].includes(r.status))timer=setTimeout(()=>void poll(),1000);
@@ -195,6 +198,15 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       setBranch(old=>old&&old.root===branch.root&&old.index===branch.index&&old.positions===branch.positions?{...old,id:line.id,title:line.title}:old);
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
+  async function retryCoach(){
+    if(!runId)return;
+    setError("");
+    try{
+      const next=await reviewRequest<ReviewRun>(runId+"/coach/prepare",{});
+      setRun(old=>old?{...old,...next,moves:[],branches:[],coaching:{}}:old);
+      setRefresh(v=>v+1);
+    }catch(e){setError((e as Error).message)}
+  }
   async function startReview(){
     setError("");
     try{
@@ -247,9 +259,10 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
           <p className="hint">{steps.some(s=>s.human_rating!==undefined)?`Step ${step+1} of ${steps.length}`:`Step ${step+1} · Engine guidance`} · {lesson.model==="board-rules"?"Preparing coach":"Local coach"}</p>
           <h3>{step===0&&["Tricky","Great","Brilliant"].includes(selectedMove.label)?"Why this move stands out":
-            step===1&&["Tricky","Great","Brilliant"].includes(selectedMove.label)?"What it creates":
+            step===1&&["Tricky","Great","Brilliant","Book","Best","Excellent"].includes(selectedMove.label)?"What it creates":
+            step===0&&["Book","Best","Excellent"].includes(selectedMove.label)?"Why this move works":
             step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (\d+)/g," · $1 ELO")}</h3>
-          <p className="lesson-content">{lesson.model==="board-rules"?"Coach explanation is being prepared in the background…":activeStep?.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>
+          <p className="lesson-content">{activeStep?.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>
           <div className="coach-navigation"><button disabled={!activeStep?.line_id} onClick={()=>{
             const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
           }}>Show line on board</button>
@@ -339,7 +352,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <div className="controls"><label>Preset<select value={mode} onChange={e=>setMode(e.target.value)}>
             <option value="quick">Quick</option><option value="standard">Standard</option><option value="deep">Deep</option></select></label>
             <button className="primary" disabled={!!working} onClick={()=>void startReview()}>{working?"Analysing…":moves.length?"Reanalyse":"Analyse game"}</button></div>
-          {working&&<p className="hint">{run?.completed??0} / {run?.total??0} plies</p>}
+          {working&&<p className="hint">{run?.settings.phase==="coaching"?"Preparing saved coach explanations…":`${run?.completed??0} / ${run?.total??0} plies`}</p>}
+          {run?.status==="coach_failed"&&<button className="primary" onClick={()=>void retryCoach()}>Retry coaching</button>}
         </section>
       </aside>
     </div>
