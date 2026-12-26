@@ -20,6 +20,7 @@ import { editFen, pgnFrom, unlockAudio, sound, moveSound } from "./study";
 import "./style.css";
 import "./coach.css";
 import "./study.css";
+import "./typography.css";
 
 const start:Position={fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",ply:0,san:null,uci:null};
 const empty="8/8/8/8/8/8/8/8 w - - 0 1";

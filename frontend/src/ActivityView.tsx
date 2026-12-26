@@ -35,8 +35,8 @@ export function ActivityView({active}:{active:boolean}){
     <p>Your Gambit activity, grouped by Indian Standard Time (IST).</p></div></div>
     {error&&<p className="error">{error}</p>}
     {report&&<><div className="profile-ratings"><ProgressCharts report={report} duration={duration} setDuration={setDuration}/></div>
-      <div className="profile-grid"><ResultsTable results={report.game_results??[]} duration={duration}/><TrainingProgress progress={report.training_progress}/></div>
       <MoveStatistics report={report}/>
+      <div className="profile-grid"><ResultsTable results={report.game_results??[]} duration={duration}/><TrainingProgress progress={report.training_progress}/></div>
       <div className="profile-grid"><StudyReports report={report}/>{Calendar()}</div></>}
     {!report&&Calendar()}
     {tip&&<div className="activity-tooltip" role="tooltip" style={{left:tip.left,top:tip.top,transform:tip.top>120?"translateY(-100%)":undefined}}>
@@ -78,8 +78,7 @@ function ResultsTable({results,duration}:{results:Progress["game_results"];durat
   }
   const platforms:Row[]=[{name:"Chess.com",games:selected.filter(g=>g.source==="chesscom")},
     {name:"Gambit",games:selected.filter(g=>g.source==="bot")},
-    {name:"Other",games:selected.filter(g=>g.source!=="chesscom"&&g.source!=="bot")},
-    {name:"Total",games:selected}];
+    {name:"Total",games:selected.filter(g=>g.source==="chesscom"||g.source==="bot")}];
   const ranges:Row[]=[];
   let low=0;
   for(const high of [600,1000,1200,1500,1800,2000,2100,2300,2600]){
