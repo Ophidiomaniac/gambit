@@ -26,8 +26,11 @@ def report(db):
         if event.kind in ratings:
             ratings[event.kind].append({"date": event.created_at.isoformat(), "rating": event.rating})
     archives = [a.details for a in db.scalars(select(Activity).where(Activity.kind == "archived_game"))]
+    game_keys = set(db.scalars(select(Game.source_key)))
+    reviewed_keys = set(db.scalars(select(Game.source_key).join(GameAnalysis, GameAnalysis.game_id == Game.id)
+                                  .where(GameAnalysis.status == "complete")))
     for a in archives:
-        if a.get("chesscom_rating"):
+        if a.get("source_key") not in game_keys and a.get("chesscom_rating"):
             ratings["chesscom"].append({"date": a["played_at"], "rating": a["chesscom_rating"]})
     ratings["chesscom"].sort(key=lambda p: p["date"])
     if not ratings["gambit"] and ratings["chesscom"]:
@@ -89,6 +92,8 @@ def report(db):
                        "rating_estimated": bool(estimate and not own_rating),
                        "opponent_rating": opponent_rating or 0, "finished_at": run.finished_at})
     for a in archives:
+        if a.get("source_key") in reviewed_keys:
+            continue
         for name, values in a.get("phases", {}).items():
             bucket = phases.setdefault(name, {"moves": 0, "errors": 0})
             bucket["moves"] += values["moves"]
@@ -116,7 +121,8 @@ def report(db):
             opponent = game.black_rating if colour == "white" else game.white_rating
             game_results.append({"date": game.played_at.isoformat(), "outcome": outcome, "source": game.source,
                                  "opponent_rating": opponent})
-    game_results.extend({"date": a["played_at"], "outcome": a.get("outcome"), "source": a.get("source", "pgn"), "opponent_rating": a.get("opponent_rating")} for a in archives if a.get("colour"))
+    game_results.extend({"date": a["played_at"], "outcome": a.get("outcome"), "source": a.get("source", "pgn"), "opponent_rating": a.get("opponent_rating")} for a in archives
+                        if a.get("colour") and a.get("source_key") not in game_keys)
     practice_events = list(db.scalars(select(Activity).where(Activity.kind.in_(training.PRACTICE_EVENT_KINDS))))
     attempts = [event for event in practice_events if event.kind == "coach_practice"]
     correct = sum(bool(a.details.get("correct")) for a in attempts)

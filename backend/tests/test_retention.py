@@ -38,7 +38,7 @@ def test_batch_retention_preserves_results_and_solved_puzzles(client):
         db.commit()
         retention.enforce(db)
         assert db.scalar(select(func.count()).select_from(GameAnalysis)) == 20
-        assert db.scalar(select(func.count()).select_from(Game)) == 20
+        assert db.scalar(select(func.count()).select_from(Game)) == 30
         assert db.scalar(select(func.count()).select_from(Activity).where(Activity.kind == "archived_game")) == 10
         report = progress.report(db)
         assert len(report["game_results"]) == 30
@@ -46,5 +46,26 @@ def test_batch_retention_preserves_results_and_solved_puzzles(client):
         assert report["training_progress"]["game_puzzles"] == {"total": 30, "solved": 10, "remaining": 20}
         assert sum(p["moves"] for p in report["phases"].values()) == 30
         assert retention.archived(db, hashlib.sha256(b"0").hexdigest())
+        old_game = db.scalar(select(Game).where(Game.source_key == hashlib.sha256(b"0").hexdigest()))
+        assert old_game.pgn == "1. e4 *"
+        library = client.get("/api/library/games", params={"limit": 100}).json()["games"]
+        assert next(g for g in library if g["id"] == old_game.id)["analysis_status"] is None
+        # Reanalysing a retained game replaces its summary in reports.
+        rerun = GameAnalysis(game_id=old_game.id, version=1, status="complete", mode="quick",
+                             settings={}, finished_at=datetime(2026, 1, 1))
+        db.add(rerun)
+        db.flush()
+        board = chess.Board()
+        before = board.fen()
+        board.push_uci("e2e4")
+        db.add(AnalyzedMove(analysis_id=rerun.id, ply=1, fen_before=before, fen_after=board.fen(),
+                            san="e4", uci="e2e4", colour="white", move_number=1,
+                            before_score={}, after_score={}, label="Blunder", cp_loss=200, forced=False,
+                            lines=[{"uci": ["d2d4"], "san": ["d4"], "cp": 0}]))
+        db.commit()
+        report = progress.report(db)
+        assert len(report["game_results"]) == 30
+        assert report["openings"]["Test"]["wins"] == 30
+        assert sum(p["moves"] for p in report["phases"].values()) == 30
     finally:
         gen.close()

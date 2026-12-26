@@ -14,8 +14,10 @@ def chess_rating(db):
                       .where(Game.source == "chesscom").order_by(Game.played_at.desc())).all()
     from app.models import Activity
     candidates = [(g.played_at.isoformat(), g.white_rating if l.colour == "white" else g.black_rating) for g, l in rows]
+    game_keys = set(db.scalars(select(Game.source_key)))
     candidates.extend((a.details["played_at"], a.details.get("chesscom_rating")) for a in
-                      db.scalars(select(Activity).where(Activity.kind == "archived_game")))
+                      db.scalars(select(Activity).where(Activity.kind == "archived_game"))
+                      if a.details.get("source_key") not in game_keys)
     return next((rating for _, rating in sorted(candidates, key=lambda p: p[0], reverse=True) if rating), None)
 
 

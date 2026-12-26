@@ -79,9 +79,6 @@ def save_game(db, raw, account):
     data = normalize_game(raw, account.username)
     if not data:
         return False
-    from ml.coaching.retention import archived
-    if archived(db, data["source_key"]):
-        return False
     colour, outcome = data.pop("colour"), data.pop("outcome")
     game = db.scalar(select(Game).where(Game.source_key == data["source_key"]))
     created = game is None
@@ -254,9 +251,6 @@ def import_pgn(body: PgnImport, db: Session = Depends(get_db)):
     if not game.board().is_valid() or game.board().chess960:
         raise HTTPException(422, "Unsupported starting position")
     key = hashlib.sha256(("pgn:" + body.pgn.strip()).encode()).hexdigest()
-    from ml.coaching.retention import archived
-    if archived(db, key):
-        raise HTTPException(409, "This game was archived to preserve the 30-review limit")
     existing = db.scalar(select(Game).where(Game.source_key == key))
     if existing:
         return {"id": existing.id, "created": False}

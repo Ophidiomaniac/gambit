@@ -83,7 +83,9 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
   }
   function gameAction(game:LibraryGame){
     const analyzing=game.analysis_status==="pending"||game.analysis_status==="running";
-    return <button className="library-game-action" disabled={analyzing} onClick={()=>void openOrAnalyze(game)}>
+    const reviewed=game.analysis_status==="complete";
+    return <button className={"library-game-action "+(analyzing?"is-analyzing":reviewed?"is-review":"is-analyze")}
+      disabled={analyzing} onClick={()=>void openOrAnalyze(game)}>
       {analyzing?"Analyzing…":game.analysis_status==="complete"?"Review":"Analyze"}
     </button>
   }

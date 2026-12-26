@@ -17,6 +17,17 @@
 .library-pagination button:last-child { justify-self: end; }
 .library-pagination span { font-variant-numeric: tabular-nums; }
 
+.library-view .library-game-action {
+  font-weight: 650;
+  border: 1px solid;
+  padding: 6px 12px;
+}
+.library-view .library-game-action.is-review { color: #a8efd2; background: #234439; border-color: #438369; }
+.library-view .library-game-action.is-analyze { color: #c0d8ff; background: #253b55; border-color: #476b96; }
+.library-view .library-game-action.is-review:hover:not(:disabled) { background: #305747; }
+.library-view .library-game-action.is-analyze:hover:not(:disabled) { background: #304b69; }
+.library-view .library-game-action.is-analyzing { color: #a7b9bc; background: #263338; border-color: #425358; }
+
 @media (max-width: 600px) {
   .library-view .library-table-wrap { display: none; }
   .library-list-start { scroll-margin-top: calc(100px + env(safe-area-inset-top)); }
