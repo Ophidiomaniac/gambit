@@ -12,6 +12,32 @@ def test_classification_uses_mover_perspective():
     assert classify(board, chess.Move.from_uci("e2e4"), before, after, lines)[0] == "Book"
 
 
+def test_hanging_bishop_that_wins_the_queen_is_brilliant():
+    # Rajcapone game, White's 17.Bxg5. The bishop can be taken, but the best
+    # continuation declines it and wins Black's queen with Bxe7+.
+    board = chess.Board("rnb2rk1/pp2qp2/2p1pn1p/4N1p1/2BP3B/2Q3R1/PPP2P1P/2KR4 w - - 0 17")
+    before = score_data(chess.engine.PovScore(chess.engine.Cp(851), chess.WHITE))
+    after = score_data(chess.engine.PovScore(chess.engine.Cp(1161), chess.WHITE))
+    lines = [{**before, "uci": ["h4g5", "f6e4", "g5e7"]}]
+    assert classify(board, chess.Move.from_uci("h4g5"), before, after, lines)[0] == "Brilliant"
+
+
+def test_positive_coach_fallback_separates_actual_and_suggested_replies():
+    from types import SimpleNamespace
+    from ml.coaching.study import fallback_steps
+    after = chess.Board()
+    after.push_uci("e2e4")
+    move = SimpleNamespace(fen_before=chess.STARTING_FEN, fen_after=after.fen(),
+                           uci="e2e4", san="e4", label="Great", move_number=1)
+    actual = chess.Move.from_uci("e7e5")
+    following = SimpleNamespace(fen_before=move.fen_after, uci=actual.uci(), colour="black", move_number=1)
+    steps = fallback_steps(move, {"san": ["c5"], "uci": ["c7c5"]},
+                           {"san": ["e4", "e5", "Nf3"], "uci": ["e2e4", "e7e5", "g1f3"]}, following)
+    assert "actually replied e5" in steps[0]["body"]
+    assert "suggested future continuation starts c5" in steps[0]["body"]
+    assert steps[0]["title"].startswith("Why this great")
+
+
 def test_reanalysis_overwrites_single_review(client):
     pgn = '[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 *'
     game = client.post("/api/library/games/import-pgn", json={"pgn": pgn, "colour": "white"}).json()

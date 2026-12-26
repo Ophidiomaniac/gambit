@@ -1,7 +1,7 @@
 import json
 
 from ml.coaching.evidence import coloured_line
-VERSION = "coach-v2"
+VERSION = "coach-v3"
 
 
 def messages(evidence, history, question):
@@ -14,6 +14,12 @@ def messages(evidence, history, question):
         "Lead with what the move accomplishes and why that matters in this position. "
         "A ranking or description of where a piece moved is insufficient. Give a concrete cue the player can reuse. "
         "Name White or Black for each side. Use 'you' only for learner_colour when it is known. "
+        "Track time and game history explicitly. The played move has already happened. A game_next_move marked "
+        "actually_played_later is the move that was played next in the recorded game. Engine alternatives are "
+        "hypothetical choices from the position before the played move. A future_engine_reply is a hypothetical "
+        "continuation after the played move, not a move the opponent already played. Never say the opponent played "
+        "an engine option unless it is explicitly identified as actually played. State whether a line is actual game "
+        "history or a suggested future continuation before describing it. "
         "In 'Stockfish prefers X compared to Y,' X must be the first move of the engine's top line "
         "and Y the played move. Both moves are played by the same colour from the same position. "
         "The first move in reply is the other side's response. Describe it separately and never use it in that comparison. "
@@ -45,8 +51,13 @@ def messages(evidence, history, question):
     compact["lines"] = [{"moves": coloured_line(evidence["fen"], line["uci"], limit=6),
                          "cp": line.get("cp"), "mate": line.get("mate")}
                         for line in evidence["lines"][:2]]
-    if compact["reply"]:
-        compact["reply"] = coloured_line(evidence["after_fen"], compact["reply"]["uci"])
+    compact["future_engine_reply"] = None
+    if evidence.get("reply"):
+        compact["future_engine_reply"] = {
+            "status": "hypothetical_future_option_after_played_move",
+            "moves": coloured_line(evidence["after_fen"], evidence["reply"]["uci"]),
+        }
+    compact.pop("reply", None)
     context = json.dumps(compact, separators=(",", ":"))
     result = [{"role": "system", "content": system}]
     result.extend({"role": item.role, "content": item.content[:1400]} for item in history[-4:])

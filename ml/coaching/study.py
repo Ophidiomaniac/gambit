@@ -20,7 +20,7 @@ worker_lock = threading.Lock()
 workers = set()
 processed = set()
 build_lock = threading.Lock()
-ERRORS = {"good", "inaccuracy", "mistake", "miss", "blunder"}
+COACHED_LABELS = {"good", "inaccuracy", "mistake", "miss", "blunder", "great", "brilliant", "tricky"}
 
 
 def line_key(root, moves, kind):
@@ -80,13 +80,18 @@ def save_line(db, analysis_id, root, moves, title, annotations=None):
     return line_data(row)
 
 
-def fallback_steps(move, reply, best):
+def fallback_steps(move, reply, best, actual_next=None):
     played = chess.Board(move.fen_before)
     played_move = chess.Move.from_uci(move.uci)
     facts = describe_move(played, played_move)
     played_text = f"The played move {move.san} moved the {facts['piece']} from {facts['from']} to {facts['to']}."
+    if actual_next and actual_next.fen_before == move.fen_after:
+        actual_board = chess.Board(move.fen_after)
+        actual = chess.Move.from_uci(actual_next.uci)
+        if actual in actual_board.legal_moves:
+            played_text += f" In the recorded game, {actual_next.colour} actually replied {actual_board.san(actual)}."
     if reply:
-        played_text += f" The engine continuation starts {reply['san'][0]}."
+        played_text += f" One suggested future continuation starts {reply['san'][0]}."
         first = chess.Board(move.fen_after)
         response = chess.Move.from_uci(reply["uci"][0])
         rf = describe_move(first, response)
@@ -104,6 +109,28 @@ def fallback_steps(move, reply, best):
         best_move = chess.Move.from_uci(best["uci"][0])
         comparison = f"Stockfish prefers {best['san'][0]} compared to {move.san}. " if best_move != played_move else ""
         best_text = comparison + move_description(played, best_move)
+        if move.label.lower() in ("brilliant", "great", "tricky") and best_move == played_move:
+            line_board = played.copy(stack=False)
+            line_board.push(played_move)
+            pv = best.get("uci", [])
+            if len(pv) >= 3:
+                reply_move = chess.Move.from_uci(pv[1])
+                follow_move = chess.Move.from_uci(pv[2])
+                if reply_move in line_board.legal_moves:
+                    reply_san = line_board.san(reply_move)
+                    captures_offer = line_board.is_capture(reply_move) and reply_move.to_square == played_move.to_square
+                    line_board.push(reply_move)
+                    if follow_move in line_board.legal_moves:
+                        follow_san = line_board.san(follow_move)
+                        if captures_offer:
+                            best_text += f" If {reply_san} accepts the offered piece, the engine line answers with {follow_san}."
+                            if line_board.gives_check(follow_move):
+                                best_text += " That reply comes with check."
+                        else:
+                            best_text += f" The engine's strongest continuation after {move.san} is {reply_san}, followed by {follow_san}."
+    if move.label.lower() in ("brilliant", "great", "tricky"):
+        return [{"title": f"Why this {move.label.lower()} move stands out", "body": played_text, "line_id": None},
+                {"title": "What it creates", "body": best_text, "line_id": None}]
     return [{"title": "What went wrong" if move.label.lower() == "blunder" else "What could be better", "body": played_text, "line_id": None},
             {"title": "What to play instead", "body": best_text, "line_id": None}]
 
@@ -115,7 +142,7 @@ def build_positions(db, analysis_id):
                                 .order_by(AnalyzedMove.ply)))
         by_ply = {m.ply: m for m in moves}
         for move in moves:
-            if move.forced or move.label.lower() not in ERRORS:
+            if move.forced or move.label.lower() not in COACHED_LABELS:
                 continue
             if db.get(CoachPosition, (analysis_id, move.ply)):
                 continue
@@ -127,7 +154,7 @@ def build_positions(db, analysis_id):
             best = evidence.variation(move.fen_before, move.lines[0].get("uci", [])) if move.lines else None
             if best and not best["uci"]:
                 best = None
-            steps = fallback_steps(move, reply, best)
+            steps = fallback_steps(move, reply, best, following)
             punishment = add_line(db, analysis_id, move.ply - 1, [move.uci] + (reply["uci"] if reply else []),
                                   "coach_played", f"{move.move_number}. {move.san} · played line")
             steps[0]["line_id"] = punishment.id
@@ -155,10 +182,18 @@ def refine(analysis_id, finished_at, bind):
                 facts = evidence.position_evidence(move, following, rich=True)
                 game = db.get(Game, run.game_id)
                 facts["learner_colour"] = owner_colour(db, game) if game else None
-            prompt = prompts.messages(facts, [], "Return a JSON object with exactly two string fields: "
-                "wrong (why the played move is worse and how the opponent can respond) and "
-                "better (what the top move achieves, why it matters compared to the played move, and one idea "
-                "to recognise next time). No markdown. Refer only to supplied legal lines.")
+            if move.label.lower() in ("brilliant", "great", "tricky"):
+                question = (f"This move was classified {move.label}. Return a JSON object with exactly two string fields. "
+                    "wrong should explain what makes the played move strong, surprising, or difficult to meet, with "
+                    "the concrete chess idea behind the classification. better should explain what the move creates "
+                    "or threatens and why the opponent's strongest response matters. Do not invent a sacrifice, "
+                    "combination, or threat. If the evidence does not establish why it stands out, say what the "
+                    "supplied lines do show. No markdown. Refer only to supplied legal lines.")
+            else:
+                question = ("Return a JSON object with exactly two string fields: wrong (why the played move is worse "
+                    "and how the opponent can respond) and better (what the top move achieves, why it matters "
+                    "compared to the played move, and one idea to recognise next time). No markdown. Refer only to supplied legal lines.")
+            prompt = prompts.messages(facts, [], question)
             try:
                 text, model = llm.complete(prompt, reasoning_budget=1024, max_tokens=2048)
                 start, end = text.find("{"), text.rfind("}")

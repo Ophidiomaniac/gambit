@@ -71,7 +71,43 @@ def sacrifice(board, move, line):
             if m not in cursor.legal_moves:
                 return False
             cursor.push(m)
-        return material(cursor, colour) <= initial - 2
+        # A sound exchange sacrifice may concede only a single net pawn after
+        # the tactical sequence. Requiring two full points misses positions
+        # where a minor piece is traded for two pawns and the attack continues.
+        return material(cursor, colour) <= initial - 1
+    except ValueError:
+        return False
+
+
+def tactical_offer(board, move, line):
+    """A hanging piece is declined because the best continuation wins more."""
+    pv = line.get("uci", [])
+    if len(pv) < 3 or pv[0] != move.uci():
+        return False
+    cursor = board.copy(stack=False)
+    mover = board.turn
+    cursor.push(move)
+    offered = cursor.piece_at(move.to_square)
+    if not offered or not any(cursor.is_capture(candidate) and candidate.to_square == move.to_square
+                              for candidate in cursor.legal_moves):
+        return False
+    try:
+        response = chess.Move.from_uci(pv[1])
+        if response not in cursor.legal_moves or (cursor.is_capture(response) and response.to_square == move.to_square):
+            return False
+        cursor.push(response)
+        continuation = chess.Move.from_uci(pv[2])
+        if continuation not in cursor.legal_moves:
+            return False
+        if cursor.gives_check(continuation):
+            after = cursor.copy(stack=False)
+            after.push(continuation)
+            if after.is_checkmate():
+                return True
+        if not cursor.is_capture(continuation):
+            return False
+        captured = cursor.piece_at(continuation.to_square)
+        return bool(captured and captured.color != mover and VALUES[captured.piece_type] > VALUES[offered.piece_type])
     except ValueError:
         return False
 
@@ -117,7 +153,7 @@ def classify(board, move, before, after, lines):
     forced = board.legal_moves.count() == 1
     if (board.fen(), move.uci()) in BOOK and loss <= .04:
         label = "Book"
-    elif best and p_before >= .4 and sacrifice(board, move, lines[0]):
+    elif best and p_before >= .4 and (sacrifice(board, move, lines[0]) or tactical_offer(board, move, lines[0])):
         label = "Brilliant"
     elif best and not forced and len(lines) > 1 and p_before - perspective(lines[1], colour) >= .16:
         label = "Great"
