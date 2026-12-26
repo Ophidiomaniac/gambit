@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
+import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
 import { Board } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo, type Position } from "./api";
 import { StudyChapters, type StudyPosition } from "./StudyChapters";
 import { CourseStageList } from "./CourseStageList";
 
-type Lesson={id:string;title:string;colour:"white"|"black";idea:string;started:boolean;stage:number;completed:number[]};
+type Lesson={difficulty:Difficulty;id:string;title:string;colour:"white"|"black";idea:string;started:boolean;stage:number;completed:number[]};
 type CourseState={stage:number;stages:string[];completed:number[];unit:number;unit_count:number;done:boolean;attempts:number;correct:number;fen:string;history:{uci:string;san:string}[];coach:string;reading:{title:string;body:string}[];examples:{title:string;fen:string;history:{uci:string;san:string}[];positions:Position[]}[];hint:string|null;pending:boolean;wrong:boolean};
 type HumanLines={elo:number;lines:{opening:string;fen:string;lines:{san:string[];uci:string[]}[]}[]};
 const descriptions=[
@@ -84,7 +85,7 @@ export function OpeningsView(){
       {(["white","black"] as const).map(colour=><section className="card" key={colour}>
         <h2>Play as {colour}</h2><p className="hint">{colour==="white"?"Openings for the first move.":"Defences for the second move."}</p>
         <div className="opening-grid">{catalog.filter(l=>l.colour===colour).map(l=><article className="lesson-item" key={l.id}>
-          <h3>{l.title}</h3><p className="hint">{l.idea}</p>
+          <h3>{l.title}</h3><p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
           <div className="course-card-bottom"><span>{l.completed.length}/10 stages</span>
             <button className="primary" disabled={busy} onClick={()=>void action(l,"open",l.completed.length===10?0:undefined)}>
               {l.completed.length===10?"Revisit":l.started?"Resume":"Start"}</button></div>

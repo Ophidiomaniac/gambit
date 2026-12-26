@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
 import { Board } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo } from "./api";
@@ -6,7 +7,7 @@ import { StudyChapters, type StudyPosition } from "./StudyChapters";
 import { CourseStageList } from "./CourseStageList";
 import { TablebasePanel } from "./TablebasePanel";
 
-type Course={id:string;title:string;idea:string;started:boolean;stage:number;completed:number[]};
+type Course={difficulty:Difficulty;id:string;title:string;idea:string;started:boolean;stage:number;completed:number[]};
 type State={stage:number;stages:string[];completed:number[];fen:string;last_uci:string|null;done:boolean;
   unit:number;unit_count:number;attempts:number;correct:number;coach:string;plan:string;hint:string|null};
 const groups=[
@@ -57,10 +58,12 @@ export function EndgamesView(){
     {error&&<p className="error" role="alert">{error}</p>}
     {!course||!state?<section className="card concept-catalog"><h2>Endgame catalogue</h2>
       <p className="hint">Study positions with kings, pawns and pieces, then practise the technique.</p>
-      {[...groups,{title:"Other endings",description:"Explore additional endgame techniques.",ids:courses.filter(c=>!groups.some(g=>g.ids.includes(c.id))).map(c=>c.id)}].filter(g=>g.ids.length).map(g=><section className="catalog-group" key={g.title}><h3>{g.title}</h3><p className="hint">{g.description}</p>
-      <div className="opening-grid">{courses.filter(c=>g.ids.includes(c.id)).map(c=><article className="lesson-item" key={c.id}><h4>{c.title}</h4><p className="hint">{c.idea}</p>
+      <div className="opening-grid">{courses.map(c=><article className="lesson-item" key={c.id}>
+        <span className="eyebrow">{groups.find(g=>g.ids.includes(c.id))?.title??"Endgame"}</span>
+        <h4>{c.title}</h4><p className="hint">{c.idea}</p><DifficultyBadge difficulty={c.difficulty}/>
         <div className="course-card-bottom"><span>{c.completed.length}/9 stages</span>
-          <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===9?0:undefined)}>{c.completed.length===9?"Revisit":c.started?"Resume":"Start"}</button></div></article>)}</div></section>)}
+          <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===9?0:undefined)}>{c.completed.length===9?"Revisit":c.started?"Resume":"Start"}</button></div>
+      </article>)}</div>
     </section>:<>
       <div className="course-title"><h2>{course.title}</h2><button onClick={()=>{setCourse(null);setState(null);refresh()}}>All endgames</button></div>
       <div className="course-layout"><section className="course-board">

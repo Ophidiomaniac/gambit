@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
 import { Board } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo } from "./api";
@@ -14,7 +15,7 @@ export const conceptPaths = {
   defense: { title: "Defensive technique", description: "Recognise threats, trade attackers and keep your king safe." },
   structures: { title: "Pawn structures", description: "Understand pawn chains, isolated and hanging pawns, and passed-pawn plans." },
 };
-type Lesson = { id: string; title: string; idea: string; started: boolean; stage: number; completed: number[] };
+type Lesson = { difficulty: Difficulty; id: string; title: string; idea: string; started: boolean; stage: number; completed: number[] };
 type CourseState = { stage: number; stages: string[]; completed: number[]; fen: string; last_uci: string | null;
   colour: "white" | "black"; done: boolean; cursor: number; line_length: number; attempts: number; correct: number;
   coach: string; reading: { title: string; body: string }[]; hint: string | null; wrong: boolean; unit: number; unit_count: number };
@@ -71,7 +72,7 @@ export function ConceptCoursesView({ category }: { category: ConceptCategory }) 
     {error && <p className="error" role="alert">{error}</p>}
     {!lesson || !state ? <section className="card concept-catalog"><h2>{path.title} catalogue</h2>
       <p className="hint">{path.description}</p><div className="opening-grid">{catalog.map(l =>
-        <article className="lesson-item" key={l.id}><h3>{l.title}</h3><p className="hint">{l.idea}</p>
+        <article className="lesson-item" key={l.id}><h3>{l.title}</h3><p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
           <div className="course-card-bottom"><span>{l.completed.length} / 9 stages</span>
             <button className="primary" disabled={busy} onClick={() => void action(l, "open", l.completed.length === 9 ? 0 : undefined)}>
               {l.completed.length === 9 ? "Revisit" : l.started ? "Resume" : "Start"}</button></div>

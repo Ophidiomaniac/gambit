@@ -11,6 +11,7 @@ from ml.coaching.service import CoachError
 from ml.learning.catalog import BY_ID, LESSONS, GAMBIT_THEORY
 from ml.learning.drills import EXTRA
 from ml.curriculum.progress import upgrade
+from ml.curriculum.difficulty import difficulty, easiest_first
 
 STAGES = ("Recognise the idea", "Understand the plan", "Test the defence",
           "Compare positions", "Transfer the idea", "Guided example",
@@ -64,10 +65,10 @@ def exercise(lesson, stage, state):
 def catalog(db, category=None):
     progress = {row.event_key.removeprefix("learning:"): upgrade(row.details) for row in
                 db.scalars(select(Activity).where(Activity.kind == "learning_progress"))}
-    return [{"id": lesson.id, "category": lesson.category, "title": lesson.title, "idea": lesson.idea,
+    return easiest_first([{"id": lesson.id, "category": lesson.category, "title": lesson.title, "idea": lesson.idea, "difficulty": difficulty(lesson.id),
              "started": lesson.id in progress, "stage": progress.get(lesson.id, {}).get("stage", 0),
              "completed": [int(k) for k, v in progress.get(lesson.id, {}).get("stages", {}).items() if v.get("done")]}
-            for lesson in LESSONS if category is None or lesson.category == category]
+            for lesson in LESSONS if category is None or lesson.category == category])
 
 
 def view(lesson, at, state, data, feedback="", wrong=False):
