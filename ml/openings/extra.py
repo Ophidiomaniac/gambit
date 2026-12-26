@@ -104,3 +104,15 @@ TACTICAL_BRANCHES["bishops"] = (
  ("Blackburne Shilling trap", "e4 e5 Bc4 Nc6 Nf3 Nd4 Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nf3#",
   "The knight on d4 and queen on g2 coordinate against the king. White can avoid the trap by declining the e5 pawn."),
 )
+
+# Gambit transpositions and the alternative central attack.
+TACTICAL_BRANCHES["bishops"] += (
+ ("Urusov Gambit", "e4 e5 Bc4 Nf6 d4 exd4 Nf3 Nxe4 Qxd4",
+  "White offers central pawns to accelerate development. Check the exposed king and the concrete threats before accepting."),
+ ("Evans Gambit transposition", "e4 e5 Bc4 Bc5 Nf3 Nc6 b4 Bxb4 c3 Ba5",
+  "The b-pawn buys time to build a centre with c3 and d4. Black may return the pawn to complete development."),
+)
+TACTICAL_BRANCHES["two-knights"] = (
+ ("Lolli Attack", "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 d4 exd4 O-O Be7",
+  "White supports the attack by opening the centre. Black should compare this with the immediate sacrifice on f7."),
+)
