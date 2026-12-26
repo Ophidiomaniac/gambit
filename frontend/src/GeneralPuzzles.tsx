@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
+import { ThemePicker } from "./ThemePicker";
 import { post, type BoardInfo, type Position } from "./api";
 
 type Stats={sources:Record<string,number>;rating:number;calibration_done:number;calibration_total:number;attempts:number;solved:number;
@@ -126,10 +127,9 @@ export function GeneralPuzzles(){
     </section></aside></div>}
     {stats&&<section className="card puzzle-themes"><h2>Performance by theme</h2>
       <p className="hint">Each puzzle has one core theme. Accuracy counts solves without mistakes or hints. Retried solves still count as solved.</p>
-      <div className="theme-picker"><label htmlFor="theme-choice">Practice a theme</label>
-        <select id="theme-choice" value={themeChoice} onChange={e=>setThemeChoice(e.target.value)}>
-          <option value="">Mixed themes</option>{stats.available_themes.map(t=><option key={t} value={t}>{t}</option>)}
-        </select><button className="primary" disabled={busy} onClick={()=>void next(themeChoice)}>Play selected</button>
+      <div className="theme-picker">
+        <ThemePicker themes={stats.available_themes} value={themeChoice} onChange={setThemeChoice} disabled={busy}/>
+        <button className="primary theme-play-button" disabled={busy} onClick={()=>void next(themeChoice)}>Play</button>
         {theme&&<span className="hint">Current filter · {theme}</span>}</div>
       {Object.keys(stats.themes).length?<table className="move-stats-table theme-performance"><thead><tr><th>Theme</th><th>Solved</th><th>Attempts</th><th>Accuracy</th><th>Practice</th></tr></thead>
         <tbody>{Object.entries(stats.themes).sort((a,b)=>b[1].attempts-a[1].attempts).map(([t,v])=><tr key={t}><th>{t}</th>

@@ -98,8 +98,23 @@
 .puzzle-progress i{width:12px;height:12px;border:1.5px solid #72858a;border-radius:50%;background:transparent;transition:background .18s ease,box-shadow .18s ease,border-color .18s ease}
 .puzzle-progress i.complete{background:#70d9b0;border-color:#70d9b0}.puzzle-progress i.current{box-shadow:0 0 0 4px #70d9b033,0 0 12px #70d9b0aa}
 .puzzle-summary p{flex:1 1 180px;margin:0}.puzzle-themes{margin-top:18px}
-.theme-picker{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:14px 0}
-.theme-picker select{max-width:100%;background:#233137;color:inherit;border:1px solid #42545b;border-radius:8px;padding:8px}
+.theme-picker{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.theme-picker>.hint{margin:0 0 6px;font-size:11px}
+.theme-select{position:relative;display:grid;gap:4px;width:164px;max-width:100%}
+.theme-select-label{font-size:11px;color:#a8bcb4}
+.theme-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;padding:6px 9px;font-size:13px;line-height:1.3}
+.theme-select-trigger span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.theme-select-trigger span:last-child{color:#9db7ad;font-size:15px;line-height:1}
+.theme-picker .theme-play-button{padding:6px 12px;font-size:13px;line-height:1.3}
+.theme-select-popover{position:absolute;top:calc(100% + 5px);left:0;z-index:5;width:210px;max-width:calc(100vw - 48px);
+  padding:6px;background:#202c30;border:1px solid #42545b;border-radius:9px;box-shadow:0 8px 22px #0006}
+.theme-select-popover input{width:100%;padding:6px 8px;font:inherit;font-size:13px;color:#e9eef1;background:#172125;border:1px solid #42545b;border-radius:6px}
+.theme-select-options{position:relative;max-height:176px;overflow-y:auto;overscroll-behavior:contain;margin-top:5px;scrollbar-width:thin}
+.theme-select-options button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;border-radius:5px;
+  padding:6px 8px;text-align:left;font-size:13px;background:transparent}
+.theme-select-options button.highlighted{background:#30453e}
+.theme-select-options button[aria-selected=true]{color:#8fe2c4}
+.theme-select-options p{font-size:12px;color:#a8bcb4;margin:6px}
 .theme-performance button{font-size:12px;padding:5px 10px}
 @media(max-width:600px){
   .theme-performance,.theme-performance tbody{display:block;width:100%}
