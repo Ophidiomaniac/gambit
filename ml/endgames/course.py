@@ -55,10 +55,23 @@ TECHNIQUES = {
     "bishop-knight-mate": "The bishop controls only one colour. Use the king and knight to steer the defender toward a matching corner, checking for stalemate.",
     "two-knights-mate": "A lone king can avoid a forced mate against two knights. These positions teach the mating net when the defender is already trapped. An enemy pawn can sometimes change the theory.",
 }
+from ml.endgames.extended import COURSES as EXTRA_COURSES, BLACK_STUDIES
+COURSES += EXTRA_COURSES
 BY_ID = {c[0]: c for c in COURSES}
 STAGES = ("Recognise the ending", "Build the technique", "Check the defence",
           "Compare positions", "Transfer the technique", "Guided practice",
           "Practice", "Challenges", "Mastery")
+TECHNIQUES.update({
+ "lucena": "Use a rook check or a cut-off to bring your king toward the pawn. A rook placed on the fourth rank can shield the king from side checks.",
+ "philidor": "Keep the rook on the sixth rank while the attacking king is in front of its pawn. When the pawn advances, switch to checks from behind if available.",
+ "rook-passer": "Compare checks with placing the rook behind the passed pawn. Keep the rook active and calculate whether the king can support promotion.",
+ "opposite-bishops": "Block the pawn on a square the enemy bishop cannot attack. Look for a second weakness or an outside passed pawn before advancing.",
+ "wrong-bishop": "Keep the king in the promotion corner if possible. The attacking bishop cannot drive your king off a corner of the opposite colour.",
+ "queen-pawn": "Bring the king closer while checking for promotion and stalemate. A rook pawn or bishop pawn can create a stalemate trap near the corner.",
+ "triangulation": "Look for a king route that returns to the same position in three moves while the opposing king cannot match it. Check all pawn moves before relying on the tempo.",
+ "connected-passers": "Keep the pawns supporting one another and bring the king forward. Calculate captures and promotion races before pushing either pawn.",
+ "rook-versus-pawn": "Keep the rook active against the pawn. Check the promotion square and whether a side check can stop the pawn without losing the rook.",
+})
 _lock = threading.Lock()
 
 

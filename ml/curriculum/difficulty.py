@@ -34,6 +34,23 @@ kings|Opposite-side attacks and central breaks require precise timing.
 )
 
 ENDGAME_LEVELS = (
+ (2, """
+wrong-bishop|Recognise the promotion corner and bishop colour.
+ """),
+ (3, """
+connected-passers|Calculate the order of adjacent pawn advances.
+rook-passer|Balance rook activity with the speed of the pawn.
+ """),
+ (4, """
+philidor|Maintain the defensive barrier and switch to checks at the right moment.
+queen-pawn|Calculate promotion threats and avoid stalemate.
+rook-versus-pawn|Find accurate checks against an advanced pawn.
+lucena|Coordinate the rook and king to build a bridge.
+opposite-bishops|Assess blockades and create a second weakness.
+ """),
+ (5, """
+triangulation|Calculate spare tempi and king routes precisely.
+ """),
  (1, """
 queen-mate|A basic mating pattern with a simple stalemate check.
 ladder-mate|Two rooks can alternate checks to restrict the king.

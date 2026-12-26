@@ -51,10 +51,11 @@ def endgames(db: Session = Depends(get_db)):
     from sqlalchemy import select
     from app.models import Activity
     from ml.curriculum.progress import upgrade
+    from ml.endgames.extended import BLACK_STUDIES
     from ml.curriculum.difficulty import difficulty, easiest_first
     rows = {a.event_key.removeprefix("endgame-course:"): upgrade(a.details, endgame=True) for a in
             db.scalars(select(Activity).where(Activity.kind == "endgame_progress"))}
-    return easiest_first([{"id": c[0], "title": c[1], "idea": c[2], "difficulty": difficulty(c[0]), "started": c[0] in rows,
+    return easiest_first([{"id": c[0], "title": c[1], "idea": c[2], "difficulty": difficulty(c[0]), "colour": "black" if c[0] in BLACK_STUDIES else "white", "started": c[0] in rows,
              "stage": rows.get(c[0], {}).get("stage", 0),
              "completed": [int(k) for k,v in rows.get(c[0], {}).get("stages", {}).items() if v["done"]]}
             for c in course.COURSES])

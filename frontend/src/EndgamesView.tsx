@@ -7,14 +7,14 @@ import { StudyChapters, type StudyPosition } from "./StudyChapters";
 import { CourseStageList } from "./CourseStageList";
 import { TablebasePanel } from "./TablebasePanel";
 
-type Course={difficulty:Difficulty;id:string;title:string;idea:string;started:boolean;stage:number;completed:number[]};
+type Course={difficulty:Difficulty;colour:"white"|"black";id:string;title:string;idea:string;started:boolean;stage:number;completed:number[]};
 type State={stage:number;stages:string[];completed:number[];fen:string;last_uci:string|null;done:boolean;
   unit:number;unit_count:number;attempts:number;correct:number;coach:string;plan:string;hint:string|null};
 const groups=[
   {title:"Mating techniques",description:"Coordinate your king and pieces to confine the defender and recognise mating patterns.",
     ids:["queen-mate","rook-mate","ladder-mate","bishop-pair-mate","bishop-knight-mate","two-knights-mate"]},
-  {title:"Pawn endings",description:"Use opposition, key squares and accurate tempo counting.",ids:["opposition","pawn-race"]},
-  {title:"Piece endings",description:"Improve piece activity and coordinate with your king.",ids:["rook-activity","minor-ending"]},
+  {title:"Pawn endings",description:"Use opposition, key squares and accurate tempo counting.",ids:["opposition","pawn-race","triangulation","connected-passers"]},
+  {title:"Piece endings",description:"Improve piece activity and coordinate with your king.",ids:["rook-activity","minor-ending","lucena","philidor","rook-passer","opposite-bishops","wrong-bishop","queen-pawn","rook-versus-pawn"]},
 ];
 async function api<T>(path:string,body?:unknown):Promise<T>{
   const r=await fetch("/api/training/endgames"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -68,7 +68,7 @@ export function EndgamesView(){
       <div className="course-title"><h2>{course.title}</h2><button onClick={()=>{setCourse(null);setState(null);refresh()}}>All endgames</button></div>
       <div className="course-layout"><section className="course-board">
         <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>{state.unit_count>0&&<span>Position {state.unit+1} / {state.unit_count}</span>}</div>
-        <Board fen={state.stage<5?studyPosition?.fen??state.fen:state.fen} info={state.stage<5?null:info} flipped={false} selected={selected} last={state.stage<5?studyPosition?.uci??null:state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+        <Board fen={state.stage<5?studyPosition?.fen??state.fen:state.fen} info={state.stage<5?null:info} flipped={state.stage<5?course.colour==="black":state.fen.split(" ")[1]==="b"} selected={selected} last={state.stage<5?studyPosition?.uci??null:state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
         {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void action(course,"move",state.stage,m)}>{m[4].toUpperCase()}</button>)}</div>}
         <div className="actions course-controls"><button disabled={busy} onClick={()=>void action(course,"reset",state.stage)}>Restart stage</button>
           {[5,6].includes(state.stage)&&!state.done&&state.hint&&<button onClick={()=>setHint(!hint)}>{hint?"Hide hint":"Show hint"}</button>}
