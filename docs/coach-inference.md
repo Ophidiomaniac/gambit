@@ -81,7 +81,7 @@ control, attack and protection targets, and geometric tactical candidates.
 Lost/gained/retained targets describe the moved piece only. Castling moves
 two pieces and promotion changes the pawn's type.
 
-`alternatives before` contains engine choices for the original mover.
+`current move's alternatives` contains engine choices for the original mover.
 `main opponent line` and any `opponent lines after` start after the recorded
 move. No legal-move inventory is sent. Lines are suggestions, not game history.
 Cite the exact group name in the inference's evidence list.

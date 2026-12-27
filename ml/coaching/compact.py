@@ -74,10 +74,12 @@ def review_evidence(data):
         result["check on opponent"] = True
     if chess.Board(after).is_checkmate():
         result["checkmate"] = True
-    def compact_line(line):
+    def compact_line(line, start):
+        from ml.coaching import board_tactics
         events = line.get("events") or []
         if not events:
             return line.get("moves", [])
+        position = chess.Board(start)
         moves = []
         for event in events:
             piece = event.get("piece") or {}
@@ -90,20 +92,35 @@ def review_evidence(data):
             for key in ("check", "castling"):
                 if event.get(key):
                     item[key] = True
+            try:
+                move = position.parse_san(event["san"])
+            except ValueError:
+                break
+            old_rays = {repr(m) for m in board_tactics.ray_motifs(position)}
+            position.push(move)
+            attacks = board_tactics.influence(position, move.to_square)["attacks"]
+            if attacks:
+                item["attacks"] = [label(p) for p in attacks]
+            motifs = list(event.get("motif_candidates") or [])
+            motifs.extend(m for m in board_tactics.ray_motifs(position)
+                          if repr(m) not in old_rays and m not in motifs)
+            if motifs:
+                item["tactical candidates"] = [motif(m) for m in motifs]
             moves.append(item)
         return moves
 
     # Only engine-selected lines are included. Avoid repeating the main reply.
-    for name, key in (("alternatives before", "alternatives_from_before"),
+    for name, key in (("current move's alternatives", "alternatives_from_before"),
                       ("opponent lines after", "opponent_options_from_after")):
-        lines = [compact_line(line) for line in data.get(key, [])[:3] if line.get("moves")]
+        start = before if name == "current move's alternatives" else after
+        lines = [compact_line(line, start) for line in data.get(key, [])[:3] if line.get("moves")]
         if name == "opponent lines after" and lines:
             result["main opponent line"] = lines.pop(0)
         if lines:
             result[name] = lines
     reply = data.get("hypothetical_reply_from_after")
     if reply and "main opponent line" not in result:
-        result["main opponent line"] = compact_line(reply)
+        result["main opponent line"] = compact_line(reply, after)
     return result
 
 

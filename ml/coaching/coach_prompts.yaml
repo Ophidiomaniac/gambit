@@ -86,10 +86,18 @@ review_evidence_guide: |
     attacks the more valuable front piece to expose the one behind. An absolute
     pin exposes the king if broken. Check legality and the supplied lines
     before claiming a material win.
-  - Alternatives before start from the original position for the mover.
+  - Current move's alternatives start from the original position for the mover.
     Opponent lines after start after the played move for the opponent.
     Lines are ordered by engine preference and each move identifies its side.
     These are possible continuations, never recorded future moves.
+  - Each line move may include attacks and tactical candidates calculated on
+    the resulting board. Attacks name enemy pieces targeted by the moved
+    piece. Candidates describe forks, pins or skewers, including newly opened
+    lines from other pieces. Use the named attacker and targets to explain
+    the opponent's ideas. A geometric candidate is not a forced win.
+    Check later moves in that same line for captures, escapes and replies.
+    When a future threat is only possible, say "can threaten" or "may".
+    Never claim a capture or forced sequence absent supporting evidence.
   - Only engine-selected replies are supplied. Absence of a reply does not
     mean there are no legal replies. Explain the most important supported
     threat or benefit, including the continuation when available.
@@ -103,8 +111,8 @@ examples:
       with Nxd8." Evidence: main opponent line.
     - Move effects: "The bishop pins the c6 knight to the king on e8."
       Evidence: move effects. Check the attacker and target squares first.
-    - Alternatives before: "White could play e4 to challenge the centre."
-      Evidence: alternatives before, when supported by the board.
+    - Current move's alternatives: "White could play e4 to challenge the centre."
+      Evidence: current move's alternatives, when supported by the board.
     - Move effects: "The rook no longer protects e4." Evidence: move effects.
       Check other defenders before claiming the pawn is hanging.
     - Opponent lines after: "Black can capture on e4 with Nxe4, but White can

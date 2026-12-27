@@ -196,3 +196,16 @@ def test_compact_exploration_uses_same_board_and_line_format():
     assert payload["main opponent line"][0]["by"] == "black"
     assert payload["main opponent line"][0]["from"] == "e7"
     assert "legal_opponent_moves" not in str(payload)
+
+
+def test_opponent_line_includes_board_derived_fork_targets():
+    from ml.coaching import coach_chain
+    board = chess.Board("k7/8/8/8/4n3/8/P7/3K3R w - - 0 1")
+    move = sample(board, "a2a3", "a2a3")
+    move.after_lines = [{"uci": ["e4f2"]}]
+    data = prompts.review_data(evidence.position_evidence(move, rich=True))
+    line = coach_chain.inference_payload("review", data)["evidence"]["main opponent line"]
+    assert line[0]["notation"] == "Nf2+"
+    assert "white king d1" in line[0]["attacks"]
+    assert any(m["type"] == "fork_candidate" and "white rook h1" in m["targets"]
+               for m in line[0]["tactical candidates"])
