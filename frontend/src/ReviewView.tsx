@@ -358,7 +358,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             {run.coach_progress&&run.coach_progress.total>0&&<div className="report-track" role="progressbar"
               aria-label="Coach explanations" aria-valuemin={0} aria-valuemax={run.coach_progress.total}
               aria-valuenow={run.coach_progress.completed}><i style={{width:100*run.coach_progress.completed/run.coach_progress.total+"%"}}/></div>}
-          </div>:<p className="hint">{`${run?.completed??0} / ${run?.total??0} plies`}</p>)}
+          </div>:<div className="coach-preparation"><p className="hint">{`${run?.completed??0} / ${run?.total??0} plies`}</p>
+            {!!run?.settings.coach_queued&&<p className="hint">Coach requests returned · {String(run.settings.coach_finished??0)} / {String(run.settings.coach_queued)}</p>}</div>)}
           {run?.status==="coach_failed"&&<button className="primary" onClick={()=>void retryCoach()}>Retry coaching</button>}
         </section>
       </aside>
