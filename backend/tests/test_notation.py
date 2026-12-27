@@ -106,3 +106,16 @@ def test_builder_uses_engine_for_sequences(monkeypatch):
     ex = builder.build(1100, random.Random(1))
     assert ex["kind"] == "sequence" and ex["engine_selected"]
     assert ex["sans"] == ["e4", "e5", "Nf3"]
+
+def test_beginner_sequences_are_possible_and_gradual():
+    from ml.notation.builder import solver_count
+    class Fixed:
+        def __init__(self, value): self.value = value
+        def random(self): return self.value
+    assert solver_count(0, Fixed(.1)) == 2
+    assert solver_count(0, Fixed(.9)) == 1
+    assert solver_count(600, Fixed(.2)) == 3
+    assert solver_count(1200, Fixed(.9)) == 3
+    assert solver_count(2200, Fixed(.9)) == 5
+    assert score(0, 0, 30000, None, True, 0, learner_moves=2) > score(
+        0, 0, 30000, None, True, 0, learner_moves=1)

@@ -119,8 +119,9 @@ def next_attempt(db):
 
 def finish(db, attempt, correct):
     ms = elapsed(attempt)
+    learner_moves = max(1, (len(moves_for(attempt.exercise)) + 1) // 2)
     delta = score(attempt.rating_before, attempt.exercise["difficulty"], ms,
-                  attempt.time_limit, correct, attempt.repeat_count)
+                  attempt.time_limit, correct, attempt.repeat_count, learner_moves)
     attempt.status = "correct" if correct else "wrong"
     attempt.elapsed_ms = ms
     attempt.rating_after = attempt.rating_before + delta

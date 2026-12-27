@@ -171,13 +171,13 @@ def time_limit(rating):
     return round(max(4, 10 - max(0, rating - 1200) / 300))
 
 
-def score(rating, difficulty, elapsed_ms, limit, correct, repeats):
+def score(rating, difficulty, elapsed_ms, limit, correct, repeats, learner_moves=1):
     seconds = max(0, elapsed_ms) / 1000
     if not correct:
         overtime = max(0, seconds - limit) if limit is not None else 0
         return -6 - min(25, math.ceil(overtime * 1.5))
     if limit is None:
-        gain = round(7 * max(0, 1 - seconds / 25))
+        gain = round(7 * max(0, 1 - seconds / (25 * max(1, learner_moves))))
     elif seconds > limit:
         return -min(25, max(1, math.ceil((seconds - limit) * 1.5)))
     else:

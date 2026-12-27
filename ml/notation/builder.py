@@ -12,9 +12,9 @@ def pool_key(exercise):
 
 
 def solver_count(rating, rng):
-    if rating < 500: return 1
-    # Mix adjacent lengths instead of switching every exercise at a boundary.
-    target = min(5, 1 + max(0, rating - 500) / 600)
+    # Even beginners sometimes get two learner moves. Mix adjacent lengths
+    # gradually as rating grows, with no abrupt unlock for sequences.
+    target = min(5, 1.35 + max(0, rating) / 600)
     lower = int(target)
     return min(5, lower + int(rng.random() < target - lower))
 
@@ -25,7 +25,7 @@ def build(rating, rng):
         return {**seed, "moves": [], "sans": [seed["prompt"]]}
     board = chess.Board(seed["fen"])
     count = solver_count(max(0, rating), rng)
-    use_engine = rating >= 500 or len(board.piece_map()) > 5
+    use_engine = count > 1 or rating >= 500 or len(board.piece_map()) > 5
     moves = list(preferred_line(board.fen()))[:2 * count - 1] if use_engine else [seed["answer"]]
     if not moves:
         raise ValueError("No playable continuation")

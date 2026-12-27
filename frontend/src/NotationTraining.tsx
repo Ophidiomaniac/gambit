@@ -145,8 +145,8 @@ export function NotationTraining(){
             <button className="primary" disabled={busy} onClick={()=>void next()}>Next exercise</button>}</div>
         </section>}
         <section className="card"><h2>How difficulty grows</h2>
-          <p className="hint">Boards gradually fill with pieces. Checks, mates, captures and disambiguation become more frequent.</p>
-          <p className="hint">Below 600, there is no deadline. From 600, the limit starts at 10 seconds per learner move and gradually falls toward 4 seconds. Going over time or answering incorrectly costs rating. Positions can return until you solve them eight times. Each successful repeat earns less. A wrong answer ends that attempt without advancing the solve count.</p>
+          <p className="hint">Boards gradually fill with pieces. Simple two-move sequences can appear from rating 0. Checks, mates, captures and disambiguation become more frequent.</p>
+          <p className="hint">Below 600, there is no deadline. For untimed sequences, the speed bonus allows more time for each learner move. From 600, the limit starts at 10 seconds per learner move and gradually falls toward 4 seconds. Going over time or answering incorrectly costs rating. Positions can return until you solve them eight times. Each successful repeat earns less. A wrong answer ends that attempt without advancing the solve count.</p>
         </section>
       </aside>
     </div>
