@@ -113,6 +113,36 @@ def core_observations(task, data, sources):
     return result
 
 
+def position_observations(task, data):
+    """Preserve concrete moves and available replies in formatter input."""
+    if task == "opening":
+        move = data.get("move made now")
+        side = data.get("current move made by")
+        if not isinstance(move, dict) or not side:
+            return []
+        items = [{"inference": f"{side.title()} played {move['notation']}.",
+                  "evidence": ["move made now", "current move made by"]}]
+        replies = data.get("opponent reply") or []
+        if replies:
+            other = "black" if side == "white" else "white"
+            items.append({"inference": f"{other.title()} can reply with {replies[0]['notation']} in the engine line.",
+                          "evidence": ["opponent reply"]})
+        return items
+    if task == "human":
+        items = []
+        for index, line in enumerate(data.get("lines", [])):
+            moves = line.get("moves") or []
+            if not moves:
+                continue
+            first = moves[0]
+            statement = f"{first['by'].title()} could play {first['notation']}"
+            if len(moves) > 1:
+                statement += f", with {moves[1]['by']} able to reply {moves[1]['notation']}"
+            items.append({"inference": statement + ".", "evidence": ["lines"], "section": index})
+        return items
+    return []
+
+
 def inference_payload(task, data):
     if task == "review" and isinstance(data.get("before"), dict) and isinstance(data.get("played"), dict):
         return {"task": task, "evidence": compact.review_evidence(data)}
@@ -178,6 +208,7 @@ def infer(task, data):
                 return ref
             core = [{**item, "evidence": list(dict.fromkeys(group(ref) for ref in item["evidence"]))}
                     for item in core]
+        core += position_observations(task, inference_payload(task, data)["evidence"])
         return core + checked, model
     except (ValueError, TypeError, KeyError) as exc:
         raise llm.CoachUnavailable("The coach could not produce supported inferences.") from exc

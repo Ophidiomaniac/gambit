@@ -21,6 +21,13 @@ inference:
     5. Separate observed facts from possible ideas. Omit claims you cannot support.
     6. Return the useful conclusions and their source IDs, never your private reasoning.
   rules: |
+    - For every position-based inference set, include the mover and move,
+      its effect, the opponent's supported response, what that response
+      threatens, and the relevant continuation when available. Name colours
+      and target squares. Keep hypothetical moves conditional.
+    - If no supported response exists, omit it rather than inventing one.
+      Hints must hide solutions and replies. Concept lessons may omit moves
+      when no concrete position is supplied.
     - An attacked piece is not necessarily lost. A defended piece is not necessarily safe.
     - Claim a material gain or sacrifice only with a verified capture sequence.
     - Do not invent moves, forced lines, threats, evaluations or historical replies.
@@ -162,8 +169,9 @@ examples:
 tasks:
   review:
     inference: |
-      Identify the main idea of the played move and the strongest supported
-      alternative or reply. For good or standout moves explain their strengths.
+      State the played move, its effect, the opponent's supported response,
+      the response's threat and the relevant continuation when available.
+      Identify the strongest supported alternative. For good or standout moves explain their strengths.
     format: |
       Return only JSON {"played":["short line"],"alternative":["short line"]}.
       Each array contains 1–8 short, distinct lines. Use up to four lines per
@@ -173,8 +181,8 @@ tasks:
       Include uncertainty when appropriate. Avoid filler and repeated lines.
   exploration:
     inference: |
-      Explain only the selected explored move and its immediate effect.
-      A verified reply may illustrate the effect. Do not prescribe a future lesson.
+      State the selected move and its effect. Include the supported opponent
+      response and its threat when available. Do not prescribe a future lesson.
     format: |
       Return 2–3 short lines of plain text. Explain the move and why it matters.
   hint:
@@ -189,7 +197,8 @@ tasks:
       practical recognition cue. Include the chapter's zero-based section index
       in each inference and cover every chapter. Supply enough detail for a
       4–12 short lines of explanation. Respect engine warnings about inferior moves.
-      Do not invent examples, historical claims, links or variations.
+      For concrete positions, explain the move and supported reply when
+      supplied. Do not invent examples, historical claims, links or variations.
     format: |
       Return only JSON {"notes":[["short line","short line"]]}, one array per
       chapter in order. Use up to 12 distinct short lines per chapter, with
@@ -197,13 +206,15 @@ tasks:
       Avoid algebraic notation.
   opening:
     inference: |
-      Explain the played move, the verified alternative and how each relates
-      to the supplied opening plan. Use only supplied replies.
+      State the played move and its effect, the supported opponent reply
+      and its threat if known. Explain the verified alternative and its
+      relation to the opening plan. Use only supplied replies.
     format: |
       Return three concise plain-text sentences.
   human:
     inference: |
-      Explain each supplied predicted line. Predictions are hypothetical and
+      Explain each supplied predicted line, including the first move, the
+      opponent's response and its idea when supported. Predictions are hypothetical and
       are not actual master games or forced play. Include each line's zero-based
       section index in its inferences and cover every supplied line.
     format: |
@@ -211,6 +222,7 @@ tasks:
   question:
     inference: |
       Address the user's question using supplied position evidence and context.
-      Do not claim a later recorded move was played.
+      When relevant, include the selected move, its effect, the supported
+      opponent response and its threat. Do not claim a later move was played.
     format: |
       Return concise plain text, generally 2–4 sentences, answering the question.
