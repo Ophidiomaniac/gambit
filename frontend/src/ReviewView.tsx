@@ -242,7 +242,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const counts:{white:Record<string,number>;black:Record<string,number>}={white:{},black:{}};
   moves.forEach(m=>{counts[m.colour][m.label]=(counts[m.colour][m.label]??0)+1});
   const root=branch?.root??index;
-  const nearby=(run?.branches??[]).filter(b=>b.root_ply===root||b.root_ply===Math.max(0,root-1));
+  const selectedBranchRoot=branch?branch.root:Math.max(0,index-1);
+  const nearby=(run?.branches??[]).filter(b=>b.root_ply===selectedBranchRoot);
+  function branchTitle(b:StudyLine){
+    const move=moves[b.root_ply];
+    if(!move)return b.title;
+    return `${move.move_number}${move.colour==="black"?"...":"."} ${b.title.replace(/^\d+\.(?:\.\.)?\s*/,"")}`;
+  }
   const score=branch?null:index?moves[index-1]?.after_score:moves[0]?.before_score;
   const working=run&&["pending","running"].includes(run.status);
   const coachPanel=branch&&!branch.guided&&branch.index===0
@@ -340,8 +346,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         </section>}
         <section className="card"><div className="row"><h2>Saved branches</h2>
           </div>
-          <p className="hint">Saved variations near the current move. Open one to replay it.</p>
-          {nearby.length?nearby.map(b=><button className="branch-link" key={b.id} onClick={()=>void openLine(b)}>{b.title} · {b.kind==="user"?"Saved":"Coach"}</button>):<p className="empty">No saved lines at this move.</p>}
+          <p className="hint">Saved variations for the selected move. Open one to replay it.</p>
+          {nearby.length?nearby.map(b=><button className="branch-link" key={b.id} onClick={()=>void openLine(b)}>{branchTitle(b)} · {b.kind==="user"?"Saved":"Coach"}</button>):<p className="empty">No saved lines at this move.</p>}
           {!!run?.branches.length&&<details><summary>All saved branches ({run.branches.length})</summary>
             {run.branches.map(b=><button className="branch-link" key={b.id} onClick={()=>void openLine(b)}>Ply {b.root_ply} · {b.title}</button>)}</details>}
         </section>
