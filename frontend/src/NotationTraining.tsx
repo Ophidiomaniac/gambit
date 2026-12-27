@@ -2,19 +2,20 @@ import React, { useEffect, useRef, useState } from "react";
 import { Board, squares } from "./Board";
 import { post, type BoardInfo } from "./api";
 
-type Kind="square"|"move"|"capture"|"check"|"mate"|"disambiguation"|"castle"|"promotion"|"en_passant";
+type Kind="square"|"move"|"capture"|"check"|"mate"|"disambiguation"|"castle"|"promotion"|"en_passant"|"sequence";
 type Exercise={id:number;kind:Kind;fen:string;prompt:string;status:"active"|"correct"|"wrong";
   rating:number;rating_before:number;rating_change:number|null;time_limit:number|null;elapsed_ms:number;
-  repeat_count:number;answer:string|null;explanation:string|null};
+  repeat_count:number;solves_after:number;answer:string|null;explanation:string|null;
+  sans:string[];ply:number;last_uci:string|null;updates?:{fen:string;uci:string;san:string}[]};
 type Stats={rating:number;completed:number;correct:number;active:Exercise|null};
 const names:Record<Kind,string>={square:"Find a square",move:"Read a move",capture:"Read a capture",
   check:"Find a check",mate:"Find a mate",disambiguation:"Identify the right piece",
-  castle:"Read castling",promotion:"Read a promotion",en_passant:"Read en passant"};
+  castle:"Read castling",promotion:"Read a promotion",en_passant:"Read en passant",sequence:"Read a sequence"};
 const instruction:Record<Kind,string>={square:"Click the square named below.",move:"Play the move written below.",
   capture:"Play the capture written below.",check:"Play the checking move written below.",
   mate:"Play the checkmating move written below.",disambiguation:"Use the extra letter or number to choose the right piece.",
   castle:"Play the king’s castling move.",promotion:"Play the pawn move and choose its promotion piece.",
-  en_passant:"Play the pawn capture written below."};
+  en_passant:"Play the pawn capture written below.",sequence:"Play the highlighted move in the sequence."};
 
 async function api<T>(path:string,body?:unknown):Promise<T>{
   const r=await fetch("/api/notation/"+path,body===undefined?undefined:{
@@ -31,6 +32,7 @@ export function NotationTraining(){
   const [selected,setSelected]=useState<string|null>(null),[info,setInfo]=useState<BoardInfo|null>(null);
   const [promotion,setPromotion]=useState<{from:string;to:string}|null>(null);
   const [clock,setClock]=useState(0);
+  const [preview,setPreview]=useState<{fen:string;uci:string}|null>(null);
   const anchor=useRef({at:0,ms:0});
   function accept(ex:Exercise|null){
     setExercise(ex);setSelected(null);setPromotion(null);
@@ -46,14 +48,14 @@ export function NotationTraining(){
     if(exercise?.status!=="active")return;
     const id=window.setInterval(()=>setClock(anchor.current.ms+performance.now()-anchor.current.at),100);
     return ()=>window.clearInterval(id);
-  },[exercise?.id,exercise?.status]);
+  },[exercise?.id,exercise?.status,exercise?.fen]);
   useEffect(()=>{
     setInfo(null);
     if(!exercise||exercise.status!=="active"||exercise.kind==="square")return;
     const c=new AbortController();
     post<BoardInfo>("position",{fen:exercise.fen},c.signal).then(setInfo).catch(()=>{});
     return ()=>c.abort();
-  },[exercise?.id,exercise?.status]);
+  },[exercise?.id,exercise?.status,exercise?.fen]);
   async function next(){
     setBusy(true);setError("");
     try{accept(await api<Exercise>("next",{}))}
@@ -64,8 +66,13 @@ export function NotationTraining(){
     setBusy(true);setError("");setPromotion(null);setSelected(null);
     try{
       const result=await api<Exercise>(exercise.id+"/answer",{response,give_up});
-      accept(result);
-      setStats(old=>old?{...old,rating:result.rating,completed:old.completed+1,
+      const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      for(const update of result.updates??[]){
+        setPreview(update);
+        await new Promise(resolve=>window.setTimeout(resolve,reduced?80:300));
+      }
+      accept(result);setPreview(null);
+      if(result.status!=="active")setStats(old=>old?{...old,rating:result.rating,completed:old.completed+1,
         correct:old.correct+Number(result.status==="correct"),active:null}:old);
     }catch(e){setError((e as Error).message)}
     finally{setBusy(false)}
@@ -106,8 +113,8 @@ export function NotationTraining(){
     {error&&<p className="error" role="alert">{error}</p>}
     <div className="notation-layout">
       <section className="notation-board">
-        {exercise?<><Board fen={exercise.fen} info={info} flipped={false} selected={selected}
-          last={null} onSelect={select} onMove={move} arrows={[]} free={false}/>
+        {exercise?<><Board fen={preview?.fen??exercise.fen} info={preview?null:info} flipped={false} selected={selected}
+          last={preview?.uci??exercise.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
           {promotion&&<div className="actions">Promote to {["q","r","b","n"].map(p=>
             <button key={p} onClick={()=>void answer(promotion.from+promotion.to+p)}>{p.toUpperCase()}</button>)}
             <button onClick={()=>setPromotion(null)}>Cancel</button></div>}</>:
@@ -120,12 +127,17 @@ export function NotationTraining(){
           <p className="hint">Starts at 0. Speed, difficulty and repeat exposure affect small rating changes.</p></section>
         {exercise&&<section className="card notation-task">
           <span className="pill">{names[exercise.kind]}</span>
-          <h2>{instruction[exercise.kind]}</h2><p className="hint">{exercise.fen.split(" ")[1]==="w"?"White":"Black"} to move</p><div className="notation-prompt">{exercise.prompt}</div>
+          <h2>{instruction[exercise.kind]}</h2><p className="hint">{exercise.fen.split(" ")[1]==="w"?"White":"Black"} to move</p><div className="notation-prompt">{exercise.kind==="sequence"?
+            <div className="notation-sequence" aria-label={"Full sequence: "+exercise.sans.join(" ")}>
+              {exercise.sans.map((san,i)=><span key={i} className={i===exercise.ply&&active?"current":i<exercise.ply?"played":""}>{san}</span>)}
+            </div>:exercise.prompt}</div>
           {active&&<p className={"notation-clock "+(limit!==null&&seconds>limit?"overtime":"")}>
             {limit===null?"Untimed · "+seconds.toFixed(1)+"s":seconds<=limit?
               (limit-seconds).toFixed(1)+"s remaining":"Over time · "+(seconds-limit).toFixed(1)+"s"}</p>}
-          {active&&<p className="hint">{exercise.kind==="square"?"Click the named square.":
-            "Click the starting square, then the destination, or drag the piece."}</p>}
+          {active&&<><p className="hint">{exercise.kind==="square"?"Click the named square.":
+            exercise.kind==="sequence"?"Play your highlighted move. Opponent replies happen automatically.":
+            "Click the starting square, then the destination, or drag the piece."}</p>
+          <p className="hint">Successful solves of this position · {active?exercise.repeat_count:exercise.solves_after} / 8</p></>}
           {!active&&<div className={"notation-result "+(exercise.status==="correct"?"correct":"wrong")} role="status">
             <strong>{exercise.status==="correct"?"Correct":"Not quite"} · {exercise.rating_change!>0?"+":""}{exercise.rating_change}</strong>
             <p>{exercise.explanation}</p></div>}
@@ -134,7 +146,7 @@ export function NotationTraining(){
         </section>}
         <section className="card"><h2>How difficulty grows</h2>
           <p className="hint">Boards gradually fill with pieces. Checks, mates, captures and disambiguation become more frequent.</p>
-          <p className="hint">Below 600, there is no deadline. From 600, the limit starts at 10 seconds and gradually falls toward 4 seconds. Going over time or answering incorrectly costs rating. Repeated exercises earn less.</p>
+          <p className="hint">Below 600, there is no deadline. From 600, the limit starts at 10 seconds per learner move and gradually falls toward 4 seconds. Going over time or answering incorrectly costs rating. Positions can return until you solve them eight times. Each successful repeat earns less. A wrong answer ends that attempt without advancing the solve count.</p>
         </section>
       </aside>
     </div>

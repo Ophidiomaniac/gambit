@@ -1,15 +1,20 @@
-"""One-attempt notation training with server-side timing and separate ratings."""
+"""One chance per presentation, with retirement after eight successful solves."""
+import random
 from threading import Lock
 
+import chess
 from sqlalchemy import select, func
 
 from app.models import Activity, utcnow
 from app.notation_models import NotationAttempt
 from app.study_models import RatingEvent
-from ml.notation.exercises import choose, fingerprint, score, time_limit
+from ml.notation.builder import build, pool_key
+from ml.notation.exercises import score, time_limit
 from ml.coaching.service import CoachError
 
 _lock = Lock()
+MAX_SOLVES = 8
+ANIMATION_CREDIT_MS = 600
 
 
 def rating(db):
@@ -19,19 +24,32 @@ def rating(db):
 
 
 def elapsed(attempt):
-    return max(0, round((utcnow() - attempt.created_at).total_seconds() * 1000))
+    return max(0, round((utcnow() - attempt.created_at).total_seconds() * 1000) - (attempt.ply // 2) * ANIMATION_CREDIT_MS)
+
+
+def moves_for(ex):
+    if "moves" in ex: return ex["moves"]
+    return [] if ex["kind"] == "square" else [ex["answer"]]
 
 
 def view(attempt):
     ex = attempt.exercise
     done = attempt.status != "active"
-    return {"id": attempt.id, "kind": ex["kind"], "fen": ex["fen"], "prompt": ex["prompt"],
-            "status": attempt.status, "rating": attempt.rating_after if done else attempt.rating_before,
+    moves = moves_for(ex)
+    board = chess.Board(ex["fen"])
+    last = None
+    for uci in moves[:attempt.ply]:
+        board.push_uci(uci)
+        last = uci
+    return {"id": attempt.id, "kind": ex["kind"], "fen": board.fen(), "initial_fen": ex["fen"],
+            "prompt": ex["prompt"], "sans": ex.get("sans", [ex["prompt"]]), "ply": attempt.ply,
+            "last_uci": last, "status": attempt.status, "rating": attempt.rating_after if done else attempt.rating_before,
             "rating_before": attempt.rating_before, "rating_change":
                 attempt.rating_after - attempt.rating_before if done else None,
             "time_limit": attempt.time_limit, "elapsed_ms": attempt.elapsed_ms if done else elapsed(attempt),
-            "repeat_count": attempt.repeat_count,
-            "answer": ex["answer"] if done else None, "explanation": ex["explanation"] if done else None}
+            "repeat_count": attempt.repeat_count, "solves_after": attempt.repeat_count + int(attempt.status == "correct"),
+            "answer": ex["answer"] if done else None, "explanation": ex["explanation"] if done else None,
+            "engine_selected": ex.get("engine_selected", False)}
 
 
 def active(db):
@@ -47,23 +65,72 @@ def stats(db):
             "correct": counts.get("correct", 0), "active": view(current) if current else None}
 
 
+def select_exercise(db, current_rating, rng):
+    successes = dict(db.execute(select(NotationAttempt.pool_key, func.count(NotationAttempt.id))
+        .where(NotationAttempt.status == "correct").group_by(NotationAttempt.pool_key)).all())
+    # Reuse previously presented positions, including failed ones. A failed attempt
+    # does not advance the retirement counter.
+    previous = {}
+    rows = db.scalars(select(NotationAttempt).where(NotationAttempt.status != "active")
+                      .order_by(NotationAttempt.id.desc())).all()
+    last_key = rows[0].pool_key if rows else None
+    for row in rows:
+        if successes.get(row.pool_key, 0) < MAX_SOLVES:
+            previous.setdefault(row.pool_key, row.exercise)
+    repeatable = [ex for key, ex in previous.items() if key != last_key and
+                  (ex["kind"] == "square" or ex.get("engine_selected") or
+                   (current_rating < 500 and len(chess.Board(ex["fen"]).piece_map()) <= 5))]
+    if repeatable and rng.random() < .4:
+        weights = [1 / (1 + abs(ex.get("difficulty", 0) - max(0, current_rating) * .8) / 400)
+                   for ex in repeatable]
+        ex = rng.choices(repeatable, weights=weights, k=1)[0]
+        return ex, pool_key(ex), successes.get(pool_key(ex), 0)
+    for _ in range(80):
+        try:
+            ex = build(current_rating, rng)
+        except ValueError:
+            continue
+        key = pool_key(ex)
+        if successes.get(key, 0) < MAX_SOLVES and key != last_key:
+            return ex, key, successes.get(key, 0)
+    if repeatable:
+        ex = rng.choice(repeatable)
+        return ex, pool_key(ex), successes.get(pool_key(ex), 0)
+    raise CoachError(503, "No notation positions are available right now")
+
+
 def next_attempt(db):
     with _lock:
         current = active(db)
         if current:
             return view(current)
-        counts = dict(db.execute(select(NotationAttempt.fingerprint, func.count(NotationAttempt.id))
-                                 .where(NotationAttempt.status != "active")
-                                 .group_by(NotationAttempt.fingerprint)).all())
         current_rating = rating(db)
-        ex = choose(current_rating, counts)
-        key = fingerprint(ex)
-        attempt = NotationAttempt(fingerprint=key, exercise=ex, status="active",
-                                  rating_before=current_rating, time_limit=time_limit(current_rating),
-                                  repeat_count=counts.get(key, 0))
+        ex, key, successes = select_exercise(db, current_rating, random.SystemRandom())
+        moves = moves_for(ex)
+        limit = time_limit(current_rating)
+        if limit is not None:
+            limit *= max(1, (len(moves) + 1) // 2)
+        attempt = NotationAttempt(fingerprint=key, pool_key=key, exercise=ex, status="active", ply=0,
+                                  rating_before=current_rating, time_limit=limit, repeat_count=successes)
         db.add(attempt)
         db.commit()
         return view(attempt)
+
+
+def finish(db, attempt, correct):
+    ms = elapsed(attempt)
+    delta = score(attempt.rating_before, attempt.exercise["difficulty"], ms,
+                  attempt.time_limit, correct, attempt.repeat_count)
+    attempt.status = "correct" if correct else "wrong"
+    attempt.elapsed_ms = ms
+    attempt.rating_after = attempt.rating_before + delta
+    attempt.finished_at = utcnow()
+    db.add(RatingEvent(event_key=f"notation:{attempt.id}", kind="notation", rating=attempt.rating_after,
+                       details={"correct": correct, "elapsed_ms": ms, "delta": delta}))
+    if correct:
+        db.add(Activity(event_key=f"notation:{attempt.id}", kind="notation_puzzle_solved",
+                        details={"attempt_id": attempt.id}))
+    db.commit()
 
 
 def answer(db, attempt_id, response, give_up=False):
@@ -72,21 +139,29 @@ def answer(db, attempt_id, response, give_up=False):
         if not attempt:
             raise CoachError(404, "Notation exercise not found")
         if attempt.status != "active":
-            raise CoachError(409, "This exercise has already been answered")
+            raise CoachError(409, "This presentation has already been answered")
         if not give_up and not response:
             raise CoachError(422, "Choose a square or move")
-        correct = not give_up and response == attempt.exercise["answer"]
-        ms = elapsed(attempt)
-        delta = score(attempt.rating_before, attempt.exercise["difficulty"], ms,
-                      attempt.time_limit, correct, attempt.repeat_count)
-        attempt.status = "correct" if correct else "wrong"
-        attempt.elapsed_ms = ms
-        attempt.rating_after = attempt.rating_before + delta
-        attempt.finished_at = utcnow()
-        db.add(RatingEvent(event_key=f"notation:{attempt.id}", kind="notation", rating=attempt.rating_after,
-                           details={"correct": correct, "elapsed_ms": ms, "delta": delta}))
-        if correct:
-            db.add(Activity(event_key=f"notation:{attempt.id}", kind="notation_puzzle_solved",
-                            details={"attempt_id": attempt.id}))
-        db.commit()
-        return view(attempt)
+        ex = attempt.exercise
+        moves = moves_for(ex)
+        expected = moves[attempt.ply] if moves else ex["answer"]
+        if give_up or response != expected:
+            finish(db, attempt, False)
+            return {**view(attempt), "updates": []}
+        updates = []
+        if moves:
+            board = chess.Board(ex["fen"])
+            for uci in moves[:attempt.ply]:
+                board.push_uci(uci)
+            # Apply the learner's move and the automatic opponent reply.
+            for uci in moves[attempt.ply:attempt.ply + 2]:
+                move = chess.Move.from_uci(uci)
+                san = board.san(move)
+                board.push(move)
+                updates.append({"fen": board.fen(), "uci": uci, "san": san})
+            attempt.ply += len(updates)
+        if not moves or attempt.ply >= len(moves):
+            finish(db, attempt, True)
+        else:
+            db.commit()
+        return {**view(attempt), "updates": updates}

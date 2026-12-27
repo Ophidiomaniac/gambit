@@ -109,3 +109,8 @@ h4 { font-size: var(--type-compact); line-height: 1.35; }
 @media(max-width:760px){
   .topbar .main-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
+
+.notation-sequence{display:flex;flex-wrap:wrap;gap:5px;font-size:var(--type-compact)}
+.notation-sequence span{border:1px solid #445255;border-radius:5px;padding:4px 7px;color:#aabbb7}
+.notation-sequence span.current{color:#ffe2ad;border-color:#e5a75a;background:#493c2c}
+.notation-sequence span.played{color:#8bdab5;background:#263c34}

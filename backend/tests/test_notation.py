@@ -45,3 +45,64 @@ def test_single_attempt_and_independent_rating(client):
     assert client.get("/api/notation/stats").json()["rating"] == -6
     assert client.get("/api/training/puzzles").json()["rating"] == 1200
     assert client.get("/api/coach/progress").json()["ratings"]["notation"][-1]["rating"] == -6
+
+
+def test_sequence_and_one_chance(client, monkeypatch):
+    from ml.notation import service
+    from ml.notation.builder import pool_key
+    from app.database import get_db
+    from app.main import app
+    ex = {"kind": "sequence", "fen": chess.STARTING_FEN, "prompt": "e4 e5 Nf3",
+          "sans": ["e4", "e5", "Nf3"], "moves": ["e2e4", "e7e5", "g1f3"],
+          "answer": "e2e4", "difficulty": 600, "explanation": "Play e4 and Nf3.",
+          "engine_selected": True}
+    monkeypatch.setattr(service, "select_exercise", lambda db, rating, rng: (ex, pool_key(ex), 0))
+    first = client.post("/api/notation/next").json()
+    reply = client.post(f"/api/notation/{first['id']}/answer", json={"response": "e2e4"}).json()
+    assert reply["status"] == "active" and reply["ply"] == 2
+    assert [u["san"] for u in reply["updates"]] == ["e4", "e5"]
+    failed = client.post(f"/api/notation/{first['id']}/answer", json={"response": "d2d4"}).json()
+    assert failed["status"] == "wrong" and failed["solves_after"] == 0
+    assert client.post(f"/api/notation/{first['id']}/answer", json={"response": "g1f3"}).status_code == 409
+    again = client.post("/api/notation/next").json()
+    assert again["id"] != first["id"] and again["repeat_count"] == 0
+    client.post(f"/api/notation/{again['id']}/answer", json={"response": "e2e4"})
+    solved = client.post(f"/api/notation/{again['id']}/answer", json={"response": "g1f3"}).json()
+    assert solved["status"] == "correct" and solved["solves_after"] == 1
+
+
+def test_retire_after_eight_successes(client, monkeypatch):
+    import random
+    from app.database import get_db
+    from app.main import app
+    from app.notation_models import NotationAttempt
+    from ml.notation import service
+    from ml.notation.builder import pool_key
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        ex = {"kind": "square", "fen": chess.STARTING_FEN, "prompt": "e4", "answer": "e4",
+              "difficulty": 0, "explanation": "File e, rank 4."}
+        other = {**ex, "prompt": "d4", "answer": "d4"}
+        for _ in range(8):
+            db.add(NotationAttempt(fingerprint=pool_key(ex), pool_key=pool_key(ex), exercise=ex,
+                status="correct", rating_before=0, rating_after=1, repeat_count=0, ply=0))
+        db.commit()
+        candidates = iter([ex, other])
+        monkeypatch.setattr(service, "build", lambda rating, rng: next(candidates))
+        chosen, key, count = service.select_exercise(db, 0, random.Random(1))
+        assert key == pool_key(other) and count == 0
+    finally:
+        gen.close()
+
+
+def test_builder_uses_engine_for_sequences(monkeypatch):
+    import random
+    from ml.notation import builder
+    seed = {"kind": "move", "fen": chess.STARTING_FEN, "prompt": "e4", "answer": "e2e4",
+            "difficulty": 100, "explanation": ""}
+    monkeypatch.setattr(builder, "choose", lambda *args: seed)
+    monkeypatch.setattr(builder, "preferred_line", lambda fen: ("e2e4", "e7e5", "g1f3"))
+    ex = builder.build(1100, random.Random(1))
+    assert ex["kind"] == "sequence" and ex["engine_selected"]
+    assert ex["sans"] == ["e4", "e5", "Nf3"]

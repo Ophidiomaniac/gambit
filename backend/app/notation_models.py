@@ -11,6 +11,8 @@ class NotationAttempt(Base):
     __tablename__ = "notation_attempts"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     fingerprint: Mapped[str] = mapped_column(String(64), index=True)
+    pool_key: Mapped[str] = mapped_column(String(64), index=True)
+    ply: Mapped[int] = mapped_column(Integer, default=0)
     exercise: Mapped[dict] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(String(12), default="active", index=True)
     rating_before: Mapped[int] = mapped_column(Integer)
