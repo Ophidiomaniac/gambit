@@ -2,10 +2,10 @@ import React from "react";
 import type { Progress } from "./progressApi";
 
 export function TrainingProgress({progress}:{progress:Progress["training_progress"]}){
-  const lessons=[["Openings","opening_lessons"],["Endgames","endgame_lessons"],
-    ["Gambits","gambits_lessons"],["Traps","traps_lessons"],["Midgame strategies","midgame_lessons"],
+  const lessons=[["Openings","opening_lessons"],["Midgame strategies","midgame_lessons"],
     ["Calculation","calculation_lessons"],["Defensive technique","defense_lessons"],
-    ["Pawn structures","structures_lessons"],["Common patterns","patterns_lessons"]] as const;
+    ["Pawn structures","structures_lessons"],["Endgames","endgame_lessons"],
+    ["Common patterns","patterns_lessons"],["Gambits","gambits_lessons"],["Traps","traps_lessons"]] as const;
   const rows=[{label:"Game practice",done:progress.game_puzzles.solved,total:progress.game_puzzles.total},
     {label:"General puzzles",done:progress.general_puzzle_bank.solved,total:progress.general_puzzle_bank.total},
     ...lessons.map(([label,key])=>({label,done:progress.lesson_stages[key]?.done??0,total:progress.lesson_stages[key]?.total??0}))];
