@@ -32,8 +32,9 @@ def test_positive_coach_fallback_separates_actual_and_suggested_replies():
     actual = chess.Move.from_uci("e7e5")
     following = SimpleNamespace(fen_before=move.fen_after, uci=actual.uci(), colour="black", move_number=1)
     steps = fallback_steps(move, {"san": ["c5"], "uci": ["c7c5"]},
-                           {"san": ["e4", "e5", "Nf3"], "uci": ["e2e4", "e7e5", "g1f3"]}, following)
-    assert "actually replied e5" in steps[0]["body"]
+                           {"san": ["e4", "e5", "Nf3"], "uci": ["e2e4", "e7e5", "g1f3"]})
+    assert "actually replied" not in steps[0]["body"]
+    assert "e5" not in steps[0]["body"]
     assert "suggested future continuation starts c5" in steps[0]["body"]
     assert steps[0]["title"].startswith("Why this great")
 

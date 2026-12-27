@@ -1,7 +1,27 @@
 import json
+import re
 
 from ml.coaching.evidence import coloured_line
-VERSION = "coach-v5"
+VERSION = "coach-v6"
+
+
+def future_wording(text, facts):
+    """Correct common past-tense descriptions of labelled engine suggestions."""
+    candidates = set()
+    for line in facts.get("lines", []):
+        candidates.update((m["colour"], m["san"]) for m in coloured_line(facts["fen"], line["uci"]))
+    if facts.get("reply"):
+        candidates.update((m["colour"], m["san"]) for m in coloured_line(facts["after_fen"], facts["reply"]["uci"]))
+    candidates.discard((facts.get("colour"), facts.get("move")))
+    for colour, san in sorted(candidates, key=lambda item: -len(item[1])):
+        pattern = (r"(?:(?:In the (?:recorded|actual) game,?\s*)?)\b(" + re.escape(colour)
+                   + r")\s+(?:then\s+)?(played|responded with|replied with)\s+"
+                   + re.escape(san) + r"(?![A-Za-z0-9])")
+        def replace(match):
+            verb = "can play" if match.group(2).lower() == "played" else "can respond with"
+            return match.group(1).capitalize() + " " + verb + " " + san
+        text = re.sub(pattern, replace, text, flags=re.IGNORECASE)
+    return text
 
 
 def messages(evidence, history, question):
@@ -14,14 +34,14 @@ def messages(evidence, history, question):
         "Lead with what the move accomplishes and why that matters in this position. "
         "A ranking or description of where a piece moved is insufficient. Give a concrete cue the player can reuse. "
         "Name White or Black for each side. Use 'you' only for learner_colour when it is known. "
-        "Track time and game history explicitly. The played move has already happened. A game_next_move marked "
-        "actually_played_later is the move that was played next in the recorded game. Engine alternatives are "
-        "hypothetical choices from the position before the played move. A future_engine_reply is a hypothetical "
-        "continuation after the played move, not a move the opponent already played. Never say the opponent played "
-        "an engine option unless it is explicitly identified as actually played. State whether a line is actual game "
-        "history or a suggested future continuation before describing it. "
-        "The lines field contains alternatives for the recorded mover from BEFORE the move. "
-        "The future_engine_reply field starts AFTER the recorded move and belongs to the other colour. "
+        "Only the selected played move is historical. No later moves from the recorded game are supplied. "
+        "All engine lines are hypothetical suggestions. For future_engine_reply and all later moves in "
+        "engine lines, use future or conditional wording such as 'White can play O-O' or "
+        "'Black could respond with ...'. Never say a side 'played', 'responded with', or 'then played' "
+        "an engine suggestion. This applies even if the suggestion happened in the game. "
+        "Alternatives from before the selected move are choices the mover could have played. "
+        "Lines are explicitly coloured move by move. The lines field starts BEFORE the selected move. "
+        "The future_engine_reply field starts AFTER the selected move and belongs to the other colour. "
         "Never present a pre-move alternative as the opponent's reply. "
         "In 'Stockfish prefers X compared to Y,' X must be the first move of the engine's top line "
         "and Y the played move. Both moves are played by the same colour from the same position. "
@@ -47,6 +67,7 @@ def messages(evidence, history, question):
         "without Markdown headings or bold markers. Omit unneeded sections."
     )
     compact = dict(evidence)
+    compact.pop("game_next_move", None)
     mover = evidence.get("colour")
     compact["position_roles"] = {
         "recorded_move_colour": mover,

@@ -97,7 +97,7 @@ def run_review(run_id, db_engine):
                             "ply", "fen_before", "fen_after", "san", "uci", "colour", "move_number",
                             "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")})
                         progress.queue_coach()
-                        future = coaches.submit(study.generate_explanation, snapshot, following, colour)
+                        future = coaches.submit(study.generate_explanation, snapshot, colour)
                         futures[future] = row.ply
                         future.add_done_callback(lambda _: progress.finish_coach())
                 rows, stats = analyse_game(board, moves, settings, run_id, evaluate, on_move, progress.scan)
@@ -328,11 +328,24 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
         result["branches"] = [study.line_data(line) for line in db.scalars(
             select(StudyLine).where(StudyLine.analysis_id == run_id).order_by(StudyLine.id))]
         from ml.coaching.exploration import plain_coach_text
-        result["coaching"] = {str(p.ply): {"steps": [{**step, "body": "" if p.model == "board-rules" else plain_coach_text(step["body"],
-            "Compare the moves and their continuations on the board.")} for step in p.steps], "model": p.model}
+        from ml.coaching.prompts import future_wording
+        moves = list(db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id).order_by(AnalyzedMove.ply)))
+        by_ply = {m.ply: m for m in moves}
+        def display_coach_body(position, body):
+            if position.model == "board-rules":
+                return ""
+            text = plain_coach_text(body, "Compare the moves and their continuations on the board.")
+            move = by_ply.get(position.ply)
+            if not move:
+                return text
+            facts = {"fen": move.fen_before, "after_fen": move.fen_after, "colour": move.colour,
+                     "move": move.san, "lines": move.lines or [],
+                     "reply": (move.after_lines or [None])[0]}
+            return future_wording(text, facts)
+        result["coaching"] = {str(p.ply): {"steps": [{**step, "body": display_coach_body(p, step["body"])}
+            for step in p.steps], "model": p.model}
             for p in db.scalars(select(CoachPosition).where(CoachPosition.analysis_id == run_id,
                 CoachPosition.ply.in_(study.coached_plies(run_id))))}
-        moves = db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id).order_by(AnalyzedMove.ply))
         from ml.tactics.traits import stored_traits
         result["moves"] = [{**{k: getattr(m, k) for k in ("ply", "fen_before", "fen_after", "san", "uci", "colour",
             "move_number", "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")},

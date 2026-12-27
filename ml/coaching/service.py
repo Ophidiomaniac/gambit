@@ -24,9 +24,8 @@ def position(db: Session, analysis_id: int, ply: int):
     move = db.get(AnalyzedMove, (analysis_id, ply))
     if not move:
         raise CoachError(404, "Analyzed move not found")
-    following = db.get(AnalyzedMove, (analysis_id, ply + 1))
     try:
-        return evidence.position_evidence(move, following, rich=True)
+        return evidence.position_evidence(move, rich=True)
     except ValueError as exc:
         raise CoachError(422, "Stored position is invalid") from exc
 

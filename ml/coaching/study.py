@@ -94,16 +94,11 @@ def save_line(db, analysis_id, root, moves, title, annotations=None):
     return line_data(row)
 
 
-def fallback_steps(move, reply, best, actual_next=None):
+def fallback_steps(move, reply, best):
     played = chess.Board(move.fen_before)
     played_move = chess.Move.from_uci(move.uci)
     facts = describe_move(played, played_move)
     played_text = f"The played move {move.san} moved the {facts['piece']} from {facts['from']} to {facts['to']}."
-    if actual_next and actual_next.fen_before == move.fen_after:
-        actual_board = chess.Board(move.fen_after)
-        actual = chess.Move.from_uci(actual_next.uci)
-        if actual in actual_board.legal_moves:
-            played_text += f" In the recorded game, {actual_next.colour} actually replied {actual_board.san(actual)}."
     if reply:
         played_text += f" One suggested future continuation starts {reply['san'][0]}."
         first = chess.Board(move.fen_after)
@@ -156,22 +151,20 @@ def build_positions(db, analysis_id):
     with build_lock:
         moves = list(db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == analysis_id)
                                 .order_by(AnalyzedMove.ply)))
-        by_ply = {m.ply: m for m in moves}
         for move in moves:
             if move.label.lower() not in COACHED_LABELS:
                 continue
             if db.scalar(select(CoachPosition).where(CoachPosition.analysis_id == analysis_id,
                          CoachPosition.ply == move.ply).with_for_update()):
                 continue
-            following = by_ply.get(move.ply + 1)
-            raw_reply = (move.after_lines or (following.lines if following else []))
+            raw_reply = move.after_lines or []
             reply = evidence.variation(move.fen_after, raw_reply[0].get("uci", [])) if raw_reply else None
             if reply and not reply["uci"]:
                 reply = None
             best = evidence.variation(move.fen_before, move.lines[0].get("uci", [])) if move.lines else None
             if best and not best["uci"]:
                 best = None
-            steps = fallback_steps(move, reply, best, following)
+            steps = fallback_steps(move, reply, best)
             punishment = add_line(db, analysis_id, move.ply - 1, [move.uci] + (reply["uci"] if reply else []),
                                   "coach_played", f"{move.move_number}. {move.san} · played line")
             steps[0]["line_id"] = punishment.id
@@ -183,9 +176,9 @@ def build_positions(db, analysis_id):
         db.flush()
 
 
-def generate_explanation(move, following, learner_colour):
+def generate_explanation(move, learner_colour):
     """Generate a coach response from a completed engine result, without a database connection."""
-    facts = evidence.position_evidence(move, following, rich=True)
+    facts = evidence.position_evidence(move, rich=True)
     facts["learner_colour"] = learner_colour
     if move.label.lower() in ("brilliant", "great", "tricky"):
         question = (f"This move was classified {move.label}. Return a JSON object with exactly two string fields. "
@@ -211,7 +204,8 @@ def generate_explanation(move, following, learner_colour):
         data = json.loads(text[start:end + 1]) if start >= 0 else {}
         if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 1800 for k in ("wrong", "better")):
             return None
-        return (plain_coach_text(data["wrong"], ""), plain_coach_text(data["better"], ""), model)
+        return (prompts.future_wording(plain_coach_text(data["wrong"], ""), facts),
+                prompts.future_wording(plain_coach_text(data["better"], ""), facts), model)
     except (llm.CoachUnavailable, ValueError, KeyError, TypeError) as exc:
         log.warning("Coach generation failed (%s)", type(exc).__name__)
         return None
@@ -241,10 +235,9 @@ def refine_position(analysis_id, finished_at, bind, ply, strict=False):
         ):
             return
         move = db.get(AnalyzedMove, (analysis_id, ply))
-        following = db.get(AnalyzedMove, (analysis_id, ply + 1))
         game = db.get(Game, run.game_id)
         colour = owner_colour(db, game) if game else None
-    result = generate_explanation(move, following, colour)
+    result = generate_explanation(move, colour)
     if not result:
         return
     with Session(bind) as db:

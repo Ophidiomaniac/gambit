@@ -6,7 +6,7 @@ from ml.coaching.pressure import move_pressure
 from ml.coaching.move_facts import describe_move
 from ml.coaching.milestones import along
 
-VERSION = "4"
+VERSION = "5"
 
 
 def capture_facts(fen, moves):
@@ -56,7 +56,7 @@ def coloured_line(fen, moves, limit=4):
     return line
 
 
-def position_evidence(move, next_move=None, rich=False):
+def position_evidence(move, rich=False):
     board = chess.Board(move.fen_before)
     played = chess.Move.from_uci(move.uci)
     if played not in board.legal_moves:
@@ -81,28 +81,18 @@ def position_evidence(move, next_move=None, rich=False):
         if "best_move_fork_targets" in hints:
             tags.append("missed_fork_candidate")
     reply = None
-    game_next_move = None
-    # Alternatives in lines start before the recorded move. Replies start
-    # after it, even when the recorded game ends at this move.
-    reply_lines = getattr(move, "after_lines", None) or (next_move.lines if next_move and next_move.fen_before == move.fen_after else [])
+    # Only engine-generated continuations may describe what can happen next.
+    # Never consult the recorded game beyond the selected move.
+    reply_lines = getattr(move, "after_lines", None) or []
     if reply_lines:
         pv = variation(move.fen_after, reply_lines[0].get("uci", []))
         if pv["uci"]:
             reply = pv
-    if next_move and next_move.fen_before == move.fen_after:
-        try:
-            actual = chess.Move.from_uci(next_move.uci)
-            after_board = chess.Board(move.fen_after)
-            if actual in after_board.legal_moves:
-                game_next_move = {"status": "actually_played_later", "colour": next_move.colour,
-                                  "san": after_board.san(actual), "move_number": next_move.move_number}
-        except ValueError:
-            pass
     result = {"version": VERSION, "fen": move.fen_before, "after_fen": move.fen_after,
             "move": move.san, "colour": move.colour, "number": move.move_number,
             "played_move_status": "already_played_in_recorded_game",
             "label": move.label, "cp_loss": move.cp_loss, "tags": tags, "clues": hints,
-            "before": move.before_score, "after": move.after_score, "game_next_move": game_next_move,
+            "before": move.before_score, "after": move.after_score,
             "lines": lines, "reply": reply}
 
     if rich:
