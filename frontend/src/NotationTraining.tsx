@@ -128,7 +128,7 @@ export function NotationTraining(){
             <button className="primary" disabled={busy||!stats} onClick={()=>void next()}>Start training</button></div>}
       </section>
       <aside className="notation-panel">
-        <section className="card"><h2>Notation rating</h2><div className="notation-rating">{stats?.rating??"—"}</div>
+        {!exercise&&<section className="card"><h2>Notation rating</h2><div className="notation-rating">{stats?.rating??"—"}</div>
           <p className="hint">{stats?.correct??0} correct · {stats?.completed??0} attempts</p>
           {stats?.inventory&&<div className="notation-inventory">
             <div className="report-track" role="progressbar" aria-label="Distinct positions solved"
@@ -137,7 +137,7 @@ export function NotationTraining(){
             <p className="hint">{stats.inventory.solved} / {stats.inventory.total} distinct positions solved</p>
             <p className="hint">Only the first successful solve counts toward progress.</p>
           </div>}
-          <p className="hint">Starts at 0. Speed, difficulty and repeat exposure affect small rating changes.</p></section>
+          <p className="hint">Starts at 0. Speed, difficulty and repeat exposure affect small rating changes.</p></section>}
         {exercise&&<section className="card notation-task">
           <span className="pill">{names[exercise.kind]}</span>
           <h2>{instruction[exercise.kind]}</h2><p className="hint">{exercise.fen.split(" ")[1]==="w"?"White":"Black"} to move</p><div className="notation-prompt">{exercise.kind==="sequence"?
@@ -157,10 +157,10 @@ export function NotationTraining(){
           <div className="actions">{active?<button disabled={busy} onClick={()=>void answer(undefined,true)}>Give up</button>:
             <button className="primary" disabled={busy} onClick={()=>void next()}>Next exercise</button>}</div>
         </section>}
-        <section className="card"><h2>How difficulty grows</h2>
+        {!exercise&&<section className="card"><h2>How difficulty grows</h2>
           <p className="hint">Boards begin empty or nearly empty and gradually gain a few pieces at a time. Simple two-move sequences can appear from rating 0. Checks, mates, captures and disambiguation become more frequent.</p>
           <p className="hint">Below 600, there is no deadline. For untimed sequences, the speed bonus allows more time for each learner move. From 600, the limit starts at 10 seconds per learner move and gradually falls toward 4 seconds. Going over time or answering incorrectly costs rating. Positions can return until you solve them eight times. Each successful repeat earns less. A wrong answer ends that attempt without advancing the solve count.</p>
-        </section>
+        </section>}
       </aside>
     </div>
     </>}
