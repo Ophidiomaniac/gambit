@@ -313,6 +313,16 @@ def record_activity(body: ActivityRequest, db: Session = Depends(get_db)):
     return {"recorded": True}
 
 
+# Only user actions belong in the activity calendar. Internal caches and imports
+# remain stored for their respective features.
+ACTIVITY_ACTION_KINDS = (
+    "analysis", "game_review", "coach_lesson", "coach_review", "coach_practice",
+    "bot_game", "general_puzzle_solved", "general_puzzle_failed",
+    "learning_lesson_completed", "opening_lesson_completed", "opening_challenge_completed",
+    "endgame_lesson_completed", "endgame_challenge_completed", "pattern_completed",
+)
+
+
 @router.get("/activity")
 def activity(db: Session = Depends(get_db)):
     from datetime import timedelta
@@ -320,7 +330,7 @@ def activity(db: Session = Depends(get_db)):
     today_ist = (utcnow() + ist_offset).date()
     since = datetime.combine(today_ist - timedelta(days=89), day_time.min) - ist_offset
     events = db.scalars(select(Activity).where(Activity.occurred_at >= since,
-                                             Activity.kind.not_in(["game_puzzle_solved", "archived_game", "course_progress", "endgame_progress", "learning_progress", "study_coach_cache", "study_read_progress", "course_line_audit"])).order_by(Activity.occurred_at))
+                                              Activity.kind.in_(ACTIVITY_ACTION_KINDS)).order_by(Activity.occurred_at))
     days = {}
     for event in events:
         day = (event.occurred_at + ist_offset).date().isoformat()

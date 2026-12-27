@@ -9,9 +9,12 @@ import { indiaDay } from "./indiaTime";
 
 type Days=Record<string,Record<string,number>>;
 function kindName(kind:string){
-  return ({import:"Imported games",analysis:"Board analysis",game_review:"Game reviews",
+  return ({analysis:"Board analysis",game_review:"Game reviews",
     coach_lesson:"Lessons saved",coach_review:"Lessons reviewed",coach_practice:"Coach practice",bot_game:"Bot games",
-    learning_lesson_completed:"Learning lessons"} as Record<string,string>)[kind]??kind.replaceAll("_"," ");
+    learning_lesson_completed:"Lessons completed",pattern_completed:"Patterns studied",
+    opening_lesson_completed:"Opening lessons",opening_challenge_completed:"Opening challenges",
+    endgame_lesson_completed:"Endgame lessons",endgame_challenge_completed:"Endgame challenges",
+    general_puzzle_solved:"Puzzles solved",general_puzzle_failed:"Puzzle attempts"} as Record<string,string>)[kind]??kind.replaceAll("_"," ");
 }
 export function ActivityView({active}:{active:boolean}){
   const [days,setDays]=useState<Days>({}),[error,setError]=useState("");

@@ -27,7 +27,7 @@ def test_import_deduplicates_and_filters(client, monkeypatch):
     games = client.get("/api/library/games", params={"outcome": "win"}).json()
     assert games["total"] == 1
     assert client.get("/api/library/games/" + str(games["games"][0]["id"])).json()["pgn"] == raw["pgn"]
-    assert client.get("/api/library/activity").json()["days"]
+    assert client.get("/api/library/activity").json()["days"] == {}
 
 
 def test_activity_is_idempotent(client):
@@ -36,3 +36,23 @@ def test_activity_is_idempotent(client):
     assert client.post("/api/library/activity", json=event).status_code == 200
     days = client.get("/api/library/activity").json()["days"]
     assert sum(d.get("analysis", 0) for d in days.values()) == 1
+
+
+def test_activity_excludes_imports_and_internal_caches(client):
+    from app.database import get_db
+    from app.main import app
+    from app.models import Activity
+    dependency = app.dependency_overrides[get_db]()
+    db = next(dependency)
+    try:
+        for kind in ("import", "pattern_engine_cache", "pattern_progress", "game_review", "pattern_completed"):
+            db.add(Activity(event_key="test:" + kind, kind=kind, count=2))
+        db.commit()
+    finally:
+        dependency.close()
+    days = client.get("/api/library/activity").json()["days"]
+    totals = {}
+    for day in days.values():
+        for kind, count in day.items():
+            totals[kind] = totals.get(kind, 0) + count
+    assert totals == {"game_review": 2, "pattern_completed": 2}
