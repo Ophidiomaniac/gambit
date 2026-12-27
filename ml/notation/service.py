@@ -8,7 +8,7 @@ from sqlalchemy import select, func
 from app.models import Activity, utcnow
 from app.notation_models import NotationAttempt
 from app.study_models import RatingEvent
-from ml.notation.builder import build, pool_key
+from ml.notation.builder import build, pool_key, white_seed
 from ml.notation.exercises import score, time_limit, density_target, density_weight
 from ml.coaching.service import CoachError
 
@@ -42,7 +42,8 @@ def view(attempt):
         board.push_uci(uci)
         last = uci
     return {"id": attempt.id, "kind": ex["kind"], "fen": board.fen(), "initial_fen": ex["fen"],
-            "prompt": ex["prompt"], "sans": ex.get("sans", [ex["prompt"]]), "ply": attempt.ply,
+            "prompt": " ".join(ex["sans"][::2]) if ex["kind"] == "sequence" else ex["prompt"],
+            "sans": ex.get("sans", [ex["prompt"]])[::2], "ply": attempt.ply,
             "last_uci": last, "status": attempt.status, "rating": attempt.rating_after if done else attempt.rating_before,
             "rating_before": attempt.rating_before, "rating_change":
                 attempt.rating_after - attempt.rating_before if done else None,
@@ -53,8 +54,15 @@ def view(attempt):
 
 
 def active(db):
-    return db.scalar(select(NotationAttempt).where(NotationAttempt.status == "active", NotationAttempt.repeat_count < MAX_SOLVES)
-                     .order_by(NotationAttempt.id.desc()).limit(1))
+    attempt = db.scalar(select(NotationAttempt).where(NotationAttempt.status == "active", NotationAttempt.repeat_count < MAX_SOLVES)
+                        .order_by(NotationAttempt.id.desc()).limit(1))
+    if attempt and attempt.exercise["kind"] != "square":
+        normalized = white_seed(attempt.exercise)
+        if normalized is not attempt.exercise:
+            attempt.exercise = normalized
+            attempt.pool_key = attempt.fingerprint = pool_key(normalized)
+            db.commit()
+    return attempt
 
 
 def stats(db):
@@ -110,6 +118,9 @@ def next_attempt(db):
             return view(current)
         current_rating = rating(db)
         ex, key, successes = select_exercise(db, current_rating, random.SystemRandom())
+        normalized = white_seed(ex)
+        if normalized is not ex:
+            ex, key = normalized, pool_key(normalized)
         moves = moves_for(ex)
         limit = time_limit(current_rating)
         if limit is not None:
@@ -150,6 +161,22 @@ def answer(db, attempt_id, response, give_up=False):
         ex = attempt.exercise
         moves = moves_for(ex)
         expected = moves[attempt.ply] if moves else ex["answer"]
+        if not give_up:
+            if ex["kind"] == "square":
+                try:
+                    chess.parse_square(response)
+                except (ValueError, TypeError):
+                    raise CoachError(422, "Choose a valid square")
+            else:
+                board = chess.Board(ex["fen"])
+                for uci in moves[:attempt.ply]:
+                    board.push_uci(uci)
+                try:
+                    move = chess.Move.from_uci(response)
+                except (ValueError, TypeError):
+                    raise CoachError(422, "Choose a legal move for White")
+                if board.turn != chess.WHITE or move not in board.legal_moves:
+                    raise CoachError(422, "Choose a legal move for White")
         if give_up or response != expected:
             finish(db, attempt, False)
             return {**view(attempt), "updates": []}

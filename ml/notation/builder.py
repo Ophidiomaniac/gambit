@@ -19,8 +19,37 @@ def solver_count(rating, rng):
     return min(5, lower + int(rng.random() < target - lower))
 
 
+def white_seed(seed):
+    """Present the learner as White, preserving the position and legal line."""
+    board = chess.Board(seed["fen"])
+    if board.turn == chess.WHITE or seed["kind"] == "square":
+        return seed
+    mirrored = board.mirror()
+    def mirror_uci(uci):
+        move = chess.Move.from_uci(uci)
+        return chess.Move(chess.square_mirror(move.from_square),
+                          chess.square_mirror(move.to_square), promotion=move.promotion).uci()
+    result = {**seed, "fen": mirrored.fen(), "answer": mirror_uci(seed["answer"])}
+    line = [mirror_uci(uci) for uci in seed.get("moves", [seed["answer"]])]
+    sans, explanations = [], []
+    for i, uci in enumerate(line):
+        move = chess.Move.from_uci(uci)
+        san = mirrored.san(move)
+        sans.append(san)
+        if i % 2 == 0:
+            explanations.append(describe(mirrored, move, san, move_kind(mirrored, move, san)))
+        mirrored.push(move)
+    if "moves" in seed:
+        result["moves"] = line
+    if "sans" in seed:
+        result["sans"] = sans
+    result["prompt"] = " ".join(sans[::2])
+    result["explanation"] = " ".join(explanations)
+    return result
+
+
 def build(rating, rng):
-    seed = choose(rating, {}, rng)
+    seed = white_seed(choose(rating, {}, rng))
     if seed["kind"] == "square":
         return {**seed, "moves": [], "sans": [seed["prompt"]]}
     board = chess.Board(seed["fen"])

@@ -1,6 +1,6 @@
 import { useAdvanceShortcut } from "./useAdvanceShortcut";
 import React, { useEffect, useRef, useState } from "react";
-import { Board, squares } from "./Board";
+import { Board } from "./Board";
 import { PuzzleSuccess } from "./PuzzleSuccess";
 import { sound, unlockAudio } from "./study";
 import { NotationTutorial } from "./NotationTutorial";
@@ -68,6 +68,8 @@ export function NotationTraining(){
   }
   async function answer(response?:string,give_up=false){
     if(!exercise||exercise.status!=="active"||busy)return;
+    if(!give_up&&exercise.kind!=="square"&&
+      (info?.fen!==exercise.fen||!info.legal.some(m=>m.uci===response)))return;
     if(!give_up)unlockAudio();
     setBusy(true);setError("");setPromotion(null);setSelected(null);
     try{
@@ -89,21 +91,20 @@ export function NotationTraining(){
   }
   function move(from:string,to:string){
     if(!exercise||exercise.status!=="active"||busy||from===to)return;
-    const p=squares(exercise.fen)[from];
-    if(p?.toLowerCase()==="p"&&(to[1]==="8"||to[1]==="1")){
-      setPromotion({from,to});return;
-    }
-    void answer(from+to);
+    const legal=info?.fen===exercise.fen?info.legal.filter(m=>m.uci.slice(0,2)===from&&m.uci.slice(2,4)===to):[];
+    if(!legal.length)return;
+    if(legal.some(m=>m.uci.length===5)){setPromotion({from,to});return}
+    void answer(legal[0].uci);
   }
   function select(sq:string){
     if(!exercise||exercise.status!=="active"||busy)return;
     if(exercise.kind==="square"){void answer(sq);return}
+    if(info?.fen!==exercise.fen)return;
     if(selected===sq){setSelected(null);return}
-    const pieces=squares(exercise.fen),p=pieces[sq],from=selected?pieces[selected]:null;
-    if(p&&(!selected||!from||(p===p.toUpperCase())===(from===from.toUpperCase()))){
-      setSelected(sq);return;
+    if(selected&&info.legal.some(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq)){
+      move(selected,sq);return;
     }
-    if(selected)move(selected,sq);
+    setSelected(info.legal.some(m=>m.uci.slice(0,2)===sq)?sq:null);
   }
   useAdvanceShortcut(exercise?.status==="correct"&&!tutorial&&!busy,()=>void next());
   const active=exercise?.status==="active";
@@ -142,9 +143,9 @@ export function NotationTraining(){
           <p className="hint">Starts at 0. Speed, difficulty and repeat exposure affect small rating changes.</p></section>}
         {exercise&&<section className="card notation-task">
           <span className="pill">{names[exercise.kind]}</span>
-          <h2>{instruction[exercise.kind]}</h2><p className="hint">{exercise.fen.split(" ")[1]==="w"?"White":"Black"} to move</p><div className="notation-prompt">{exercise.kind==="sequence"?
+          <h2>{instruction[exercise.kind]}</h2><p className="notation-turn">{exercise.fen.split(" ")[1]==="w"?"White":"Black"} to move</p><div className="notation-prompt">{exercise.kind==="sequence"?
             <div className="notation-sequence" aria-label={"Full sequence: "+exercise.sans.join(" ")}>
-              {exercise.sans.map((san,i)=><span key={i} className={i===exercise.ply&&active?"current":i<exercise.ply?"played":""}>{san}</span>)}
+              {exercise.sans.map((san,i)=><span key={i} className={i===Math.floor(exercise.ply/2)&&active?"current":i<Math.floor(exercise.ply/2)?"played":""}>{san}</span>)}
             </div>:exercise.prompt}</div>
           {active&&<p className={"notation-clock "+(limit!==null&&seconds>limit?"overtime":"")}>
             {limit===null?"Untimed · "+seconds.toFixed(1)+"s":seconds<=limit?

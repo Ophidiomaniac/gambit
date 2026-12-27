@@ -149,3 +149,31 @@ def test_notation_inventory_and_tutorial(client):
                 assert step["text"] and step["fen"]
                 if step["arrow"]:
                     assert chess.Move.from_uci(step["arrow"]) in chess.Board(step["fen"]).legal_moves
+
+def test_illegal_notation_moves_do_not_end_attempt(client, monkeypatch):
+    from ml.notation import service
+    from ml.notation.builder import pool_key
+    ex = {"kind": "sequence", "fen": chess.STARTING_FEN, "prompt": "e4 e5 Nf3",
+          "sans": ["e4", "e5", "Nf3"], "moves": ["e2e4", "e7e5", "g1f3"],
+          "answer": "e2e4", "difficulty": 600, "explanation": "Play e4 and Nf3."}
+    monkeypatch.setattr(service, "select_exercise", lambda db, rating, rng: (ex, pool_key(ex), 0))
+    first = client.post("/api/notation/next").json()
+    assert first["sans"] == ["e4", "Nf3"]
+    path = f"/api/notation/{first['id']}/answer"
+    for illegal in ["e8e1", "e1e8", "e2e5", "not-a-move"]:
+        assert client.post(path, json={"response": illegal}).status_code == 422
+    assert client.get("/api/notation/stats").json()["active"]["id"] == first["id"]
+    assert client.get("/api/notation/stats").json()["rating"] == 0
+    assert client.post(path, json={"response": "e2e4"}).json()["ply"] == 2
+    assert client.post(path, json={"response": "g1f3"}).json()["status"] == "correct"
+
+
+def test_black_seed_is_presented_as_white():
+    from ml.notation.builder import white_seed
+    board = chess.Board()
+    board.push_uci("e2e4")
+    ex = {"kind": "move", "fen": board.fen(), "answer": "e7e5",
+          "prompt": "e5", "difficulty": 0, "explanation": ""}
+    result = white_seed(ex)
+    assert chess.Board(result["fen"]).turn == chess.WHITE
+    assert result["answer"] == "e2e4" and result["prompt"] == "e4"
