@@ -1,0 +1,49 @@
+import threading
+import time
+
+import chess
+
+from app import review_pipeline as pipeline
+
+
+def test_positions_are_parallel_and_coaching_is_streamed(monkeypatch):
+    monkeypatch.setenv("GAMBIT_STOCKFISH_WORKERS", "4")
+    class Engine:
+        id = {"name": "Test Stockfish"}
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+        def configure(self, options):
+            pass
+    monkeypatch.setattr(pipeline.chess.engine.SimpleEngine, "popen_uci", lambda *a, **k: Engine())
+    monkeypatch.setattr(pipeline.syzygy, "engine_options", lambda *a: {})
+    monkeypatch.setattr(pipeline.adaptive, "reason", lambda *a: None)
+    monkeypatch.setattr(pipeline, "classify", lambda *a: ("Good", 0, False))
+    lock = threading.Lock()
+    state = {"active": 0, "peak": 0, "searched": []}
+    def evaluate(engine, board, settings, run_id):
+        with lock:
+            state["active"] += 1
+            state["peak"] = max(state["peak"], state["active"])
+            state["searched"].append(len(board.move_stack))
+        time.sleep(.04)
+        with lock:
+            state["active"] -= 1
+        return {"numeric": 0}, [{"uci": ["e2e4"]}]
+    board = chess.Board()
+    moves = [chess.Move.from_uci(m) for m in ("e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6")]
+    callbacks = []
+    def on_move(row, following):
+        callbacks.append((row.ply, len(state["searched"])))
+    rows, stats = pipeline.analyse_game(board, moves, {"mode": "deep", "multipv": 3}, 1, evaluate, on_move)
+    assert state["peak"] >= 2
+    assert sorted(state["searched"]) == list(range(len(moves) + 1))
+    assert [r.ply for r in rows] == list(range(1, 7))
+    assert callbacks[0][1] < len(moves) + 1
+    assert stats["stockfish_workers"] == 4
+    assert all(a.fen_after == b.fen_before for a, b in zip(rows, rows[1:]))
+
+
+def test_deep_baseline_uses_1_2_second_budget():
+    assert pipeline.adaptive.baseline({"mode": "deep"})["seconds"] == 1.2

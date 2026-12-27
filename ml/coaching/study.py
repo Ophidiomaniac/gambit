@@ -183,6 +183,56 @@ def build_positions(db, analysis_id):
         db.flush()
 
 
+def generate_explanation(move, following, learner_colour):
+    """Generate a coach response from a completed engine result, without a database connection."""
+    facts = evidence.position_evidence(move, following, rich=True)
+    facts["learner_colour"] = learner_colour
+    if move.label.lower() in ("brilliant", "great", "tricky"):
+        question = (f"This move was classified {move.label}. Return a JSON object with exactly two string fields. "
+            "wrong should explain what makes the played move strong, surprising, or difficult to meet, with "
+            "the concrete chess idea behind the classification. better should explain what the move creates "
+            "or threatens and why the opponent's strongest response matters. Do not invent a sacrifice, "
+            "combination, or threat. If the evidence does not establish why it stands out, say what the "
+            "supplied lines do show. No markdown. Refer only to supplied legal lines.")
+    elif move.label.lower() == "good":
+        question = ("Return a JSON object with exactly two string fields. wrong should explain why the played "
+            "move works in this position, including whether it is forced or standard opening play. better should "
+            "explain the resulting idea and what to watch for in the verified continuation. "
+            "Do not invent a mistake or a sacrifice. No markdown. Refer only to supplied legal lines.")
+    else:
+        question = ("Return a JSON object with exactly two string fields: wrong (why the played move is worse "
+            "and how the opponent can respond) and better (what the top move achieves, why it matters "
+            "compared to the played move, and one idea to recognise next time). No markdown. Refer only to supplied legal lines.")
+    from ml.coaching.exploration import plain_coach_text
+    prompt = prompts.messages(facts, [], question)
+    try:
+        text, model = llm.complete(prompt, reasoning_budget=1024, max_tokens=2048, visible_limit=4000)
+        start, end = text.find("{"), text.rfind("}")
+        data = json.loads(text[start:end + 1]) if start >= 0 else {}
+        if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 1800 for k in ("wrong", "better")):
+            return None
+        return (plain_coach_text(data["wrong"], ""), plain_coach_text(data["better"], ""), model)
+    except (llm.CoachUnavailable, ValueError, KeyError, TypeError) as exc:
+        log.warning("Coach generation failed (%s)", type(exc).__name__)
+        return None
+
+
+def apply_explanation(position, move, result):
+    if not result or not result[0] or not result[1]:
+        return False
+    first, second, model = result
+    steps = [dict(s) for s in position.steps]
+    if move.label.lower() in ("brilliant", "great", "tricky"):
+        steps[0]["title"] = f"Why this {move.label.lower()} move stands out"
+        steps[1]["title"] = "What it creates"
+    elif move.label.lower() == "good":
+        steps[0]["title"] = "Why this move works"
+        steps[1]["title"] = "What it creates"
+    steps[0]["body"], steps[1]["body"] = first, second
+    position.steps, position.model = steps, model
+    return True
+
+
 def refine_position(analysis_id, finished_at, bind, ply, strict=False):
     with Session(bind) as db:
         run = db.get(GameAnalysis, analysis_id)
@@ -192,60 +242,20 @@ def refine_position(analysis_id, finished_at, bind, ply, strict=False):
             return
         move = db.get(AnalyzedMove, (analysis_id, ply))
         following = db.get(AnalyzedMove, (analysis_id, ply + 1))
-        facts = evidence.position_evidence(move, following, rich=True)
         game = db.get(Game, run.game_id)
-        facts["learner_colour"] = owner_colour(db, game) if game else None
-    if move.label.lower() in ("brilliant", "great", "tricky"):
-        question = (f"This move was classified {move.label}. Return a JSON object with exactly two string fields. "
-            "wrong should explain what makes the played move strong, surprising, or difficult to meet, with "
-            "the concrete chess idea behind the classification. better should explain what the move creates "
-            "or threatens and why the opponent's strongest response matters. Do not invent a sacrifice, "
-            "combination, or threat. If the evidence does not establish why it stands out, say what the "
-            "supplied lines do show. No markdown. Refer only to supplied legal lines.")
-    elif move.forced or move.label.lower() in ("book", "best", "excellent"):
-        question = ("Return a JSON object with exactly two string fields. wrong should explain why the played "
-            "move works in this position, including whether it is forced or standard opening play. better should "
-            "explain the resulting idea and what to watch for in the verified continuation. "
-            "Do not invent a mistake or a sacrifice. No markdown. Refer only to supplied legal lines.")
-    else:
-        question = ("Return a JSON object with exactly two string fields: wrong (why the played move is worse "
-            "and how the opponent can respond) and better (what the top move achieves, why it matters "
-            "compared to the played move, and one idea to recognise next time). No markdown. Refer only to supplied legal lines.")
-    prompt = prompts.messages(facts, [], question)
-    try:
-        text, model = llm.complete(prompt, reasoning_budget=1024, max_tokens=2048, visible_limit=4000)
-        start, end = text.find("{"), text.rfind("}")
-        data = json.loads(text[start:end + 1]) if start >= 0 else {}
-        if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 1800 for k in ("wrong", "better")):
-            return
-        with Session(bind) as db:
-            run = db.scalar(select(GameAnalysis).where(GameAnalysis.id == analysis_id).with_for_update())
-            if not run or run.finished_at != finished_at or not (
-                run.status == "complete" or (strict and run.status == "running" and run.settings.get("phase") == "coaching")
-            ):
-                return
-            position = db.get(CoachPosition, (analysis_id, ply))
-            if not position:
-                return
-            steps = [dict(s) for s in position.steps]
-            from ml.coaching.exploration import plain_coach_text
-            if move.label.lower() in ("brilliant", "great", "tricky"):
-                steps[0]["title"] = f"Why this {move.label.lower()} move stands out"
-                steps[1]["title"] = "What it creates"
-            elif move.forced or move.label.lower() in ("book", "best", "excellent"):
-                steps[0]["title"] = "Why this move works"
-                steps[1]["title"] = "What it creates"
-            first = plain_coach_text(data["wrong"], "")
-            second = plain_coach_text(data["better"], "")
-            if not first or not second:
-                return
-            steps[0]["body"], steps[1]["body"] = first, second
-            position.steps, position.model = steps, model
-            db.commit()
-    except (llm.CoachUnavailable, ValueError, KeyError, TypeError) as exc:
-        log.warning("Coach generation deferred for analysis %s ply %s (%s)",
-                    analysis_id, ply, type(exc).__name__)
+        colour = owner_colour(db, game) if game else None
+    result = generate_explanation(move, following, colour)
+    if not result:
         return
+    with Session(bind) as db:
+        run = db.scalar(select(GameAnalysis).where(GameAnalysis.id == analysis_id).with_for_update())
+        if not run or run.finished_at != finished_at or not (
+            run.status == "complete" or (strict and run.status == "running" and run.settings.get("phase") == "coaching")
+        ):
+            return
+        position = db.get(CoachPosition, (analysis_id, ply))
+        if position and apply_explanation(position, move, result):
+            db.commit()
 
 
 def refine(analysis_id, finished_at, bind, strict=False):

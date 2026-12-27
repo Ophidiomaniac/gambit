@@ -1,6 +1,9 @@
 import io
 import os
 import threading
+import logging
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from types import SimpleNamespace
 
 import chess
 import chess.engine
@@ -16,6 +19,8 @@ from app.database import get_db
 from app.models import Activity, AnalyzedMove, Game, GameAnalysis, utcnow
 from app.study_models import CoachPosition, StudyLine
 from ml.coaching import ratings, study, adaptive
+from ml.coaching.learner import owner_colour
+from app.review_pipeline import analyse_game, worker_count
 
 router = APIRouter(prefix="/api/reviews", tags=["reviews"])
 review_lock = threading.Lock()
@@ -75,58 +80,51 @@ def run_review(run_id, db_engine):
             board, moves = parse_game(game.pgn)
             settings = dict(run.settings)
             settings["mode"] = run.mode
-            baseline = adaptive.baseline(settings)
-            remaining = adaptive.POLICIES[run.mode]["game_extra_seconds"]
-            refinements = 0
             run.status = "running"
             run.total = len(moves)
+            run.settings = {**run.settings, "phase": "engine"}
+            colour = owner_colour(db, game)
             db.commit()
-            rows = []
-            with chess.engine.SimpleEngine.popen_uci(os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=15) as engine:
-                engine.configure(syzygy.engine_options(engine, {"Threads": 1, "Hash": 64}, board))
-                run.engine = engine.id.get("name", "Stockfish")[:128]
-                before, lines = evaluate(engine, board, baseline, run_id)
-                for ply, move in enumerate(moves, 1):
-                    if move not in board.legal_moves or before is None:
-                        raise ValueError("Illegal game continuation")
-                    fen, san, colour, number = board.fen(), board.san(move), board.turn, board.fullmove_number
-                    label_lines = lines
-                    after_board = board.copy(stack=True)
-                    after_board.push(move)
-                    after, next_lines = evaluate(engine, after_board, baseline, run_id)
-                    if after is None:
-                        raise ValueError("Engine returned no evaluation")
-                    baseline_after, baseline_next_lines = after, next_lines
-                    refined, cost = adaptive.refine(engine, evaluate, board, move, before, after, lines,
-                                                    settings, run_id, remaining)
-                    remaining -= cost
-                    if refined:
-                        before, lines, after, next_lines = refined
-                        label_lines = lines
-                        refinements += 1
-                    board.push(move)
-                    # Classification uses the position before the played move.
-                    before_board = chess.Board(fen)
-                    label, loss, forced = classify(before_board, move, before, after, label_lines)
-                    rows.append(AnalyzedMove(analysis_id=run_id, ply=ply, fen_before=fen, fen_after=board.fen(),
-                        san=san, uci=move.uci(), colour="white" if colour else "black", move_number=number,
-                        before_score=before, after_score=after, lines=label_lines, after_lines=next_lines, label=label, cp_loss=loss, forced=forced))
-                    # Keep the next move's comparison on the baseline search.
-                    before, lines = baseline_after, baseline_next_lines
-                    if ply % 5 == 0:
-                        run.completed = ply
+            futures = {}
+            coach_workers = worker_count("GAMBIT_COACH_WORKERS", 8, 16)
+            with ThreadPoolExecutor(max_workers=coach_workers, thread_name_prefix="pipeline-coach") as coaches:
+                def on_move(row, following):
+                    if row.label.lower() in study.COACHED_LABELS:
+                        snapshot = SimpleNamespace(**{key: getattr(row, key) for key in (
+                            "ply", "fen_before", "fen_after", "san", "uci", "colour", "move_number",
+                            "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")})
+                        futures[coaches.submit(study.generate_explanation, snapshot, following, colour)] = row.ply
+                    if row.ply % 4 == 0 or row.ply == len(moves):
+                        run.completed = row.ply
+                        run.settings = {**run.settings, "coach_queued": len(futures),
+                                        "coach_finished": sum(f.done() for f in futures)}
                         db.commit()
-            # Replace results only after Stockfish finishes successfully. User branches survive.
-            clear_generated(db, run_id)
-            db.execute(delete(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id))
-            db.add_all(rows)
-            run.completed = len(moves)
-            run.status = "running"
-            run.finished_at = utcnow()
-            run.settings = {**run.settings, "study_built": False, "phase": "coaching", "record_review": True,
-                            "adaptive": {"refined_positions": refinements,
-                                         "extra_budget_used": round(adaptive.POLICIES[run.mode]["game_extra_seconds"] - remaining, 2)}}
-            db.commit()
+                rows, stats = analyse_game(board, moves, settings, run_id, evaluate, on_move)
+                # Keep the previous review intact until the new engine results are ready.
+                clear_generated(db, run_id)
+                db.execute(delete(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id))
+                db.add_all(rows)
+                run.completed = len(moves)
+                run.status = "running"
+                run.finished_at = utcnow()
+                run.engine = stats["engine"]
+                run.settings = {**run.settings, "study_built": False, "phase": "coaching",
+                                "record_review": True, "adaptive": stats}
+                db.commit()
+                study.build_positions(db, run_id)
+                run.settings = {**run.settings, "study_built": True}
+                db.commit()
+                # Responses may already be ready while the remaining engine work is running.
+                for future in as_completed(futures):
+                    ply = futures[future]
+                    try:
+                        result = future.result()
+                        position = db.get(CoachPosition, (run_id, ply))
+                        if position and study.apply_explanation(position, rows[ply - 1], result):
+                            db.commit()
+                    except Exception:
+                        db.rollback()
+                        logging.getLogger(__name__).exception("Pipeline coach failed for review %s ply %s", run_id, ply)
             finish_coaching(run_id, db_engine, record_review=True)
     except Exception as exc:
         with Session(db_engine) as db:

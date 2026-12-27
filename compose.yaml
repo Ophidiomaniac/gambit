@@ -11,6 +11,7 @@ services:
       SYZYGY_PATH: ${GAMBIT_SYZYGY_PATH:-/assets/Tablebases/Syzygy}
       LLM_BASE_URL: ${GAMBIT_LLM_BASE_URL:-http://llm-server:8000}
       LLM_MODEL: ${GAMBIT_LLM_MODEL:-local-model}
+      GAMBIT_STOCKFISH_WORKERS: ${GAMBIT_STOCKFISH_WORKERS:-4}
       GAMBIT_COACH_WORKERS: ${GAMBIT_COACH_WORKERS:-8}
       PYTHONDONTWRITEBYTECODE: '1'
     ports:

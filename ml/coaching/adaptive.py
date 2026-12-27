@@ -5,7 +5,7 @@ import chess.engine
 POLICIES = {
     "quick": {"base_seconds": .12, "base_depth": 14, "extra_seconds": .6, "game_extra_seconds": 8, "max_depth": 20},
     "standard": {"base_seconds": .35, "base_depth": 17, "extra_seconds": 1.8, "game_extra_seconds": 30, "max_depth": 25},
-    "deep": {"base_seconds": .8, "base_depth": 20, "extra_seconds": 5, "game_extra_seconds": 90, "max_depth": 32},
+    "deep": {"base_seconds": 1.2, "base_depth": 32, "extra_seconds": 5, "game_extra_seconds": 90, "max_depth": 32},
 }
 
 

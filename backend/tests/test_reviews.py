@@ -120,10 +120,14 @@ def test_coaching_progress_counts_saved_moves(client):
     from app.main import app
     from app.reviews import coaching_progress
     from app.study_models import CoachPosition
+    from app.models import AnalyzedMove
     session = app.dependency_overrides[get_db]()
     db = next(session)
     try:
         for ply, model in enumerate(("board-rules", "verified-line", "local-model"), 1):
+            db.add(AnalyzedMove(analysis_id=42, ply=ply, fen_before="", fen_after="", san="e4",
+                uci="e2e4", colour="white", move_number=1, before_score={}, after_score={},
+                lines=[], label="Good", cp_loss=0, forced=False))
             db.add(CoachPosition(analysis_id=42, ply=ply, steps=[], model=model))
         db.commit()
         assert coaching_progress(db, 42) == {"completed": 1, "total": 3}
