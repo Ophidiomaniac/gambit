@@ -1,0 +1,18 @@
+from app.review_progress import ReviewProgress, start, get, remove
+
+
+def test_progress_updates_independently():
+    p = start(123)
+    try:
+        p.scan(3)
+        p.verify()
+        p.queue_coach()
+        assert get(123) == {"scanned": 3, "moves_verified": 1, "coach_queued": 1, "coach_finished": 0}
+        p.scan(7)
+        p.queue_coach()
+        p.finish_coach()
+        p.scan(5)
+        assert get(123) == {"scanned": 7, "moves_verified": 1, "coach_queued": 2, "coach_finished": 1}
+    finally:
+        remove(123)
+    assert get(123) is None

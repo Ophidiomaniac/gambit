@@ -21,6 +21,7 @@ from app.study_models import CoachPosition, StudyLine
 from ml.coaching import ratings, study, adaptive
 from ml.coaching.learner import owner_colour
 from app.review_pipeline import analyse_game, worker_count
+from app import review_progress
 
 router = APIRouter(prefix="/api/reviews", tags=["reviews"])
 review_lock = threading.Lock()
@@ -86,28 +87,20 @@ def run_review(run_id, db_engine):
             colour = owner_colour(db, game)
             db.commit()
             futures = {}
-            processed_moves = 0
+            progress = review_progress.start(run_id)
             coach_workers = worker_count("GAMBIT_COACH_WORKERS", 8, 16)
             with ThreadPoolExecutor(max_workers=coach_workers, thread_name_prefix="pipeline-coach") as coaches:
                 def on_move(row, following):
-                    nonlocal processed_moves
-                    processed_moves += 1
+                    progress.verify()
                     if row.label.lower() in study.COACHED_LABELS:
                         snapshot = SimpleNamespace(**{key: getattr(row, key) for key in (
                             "ply", "fen_before", "fen_after", "san", "uci", "colour", "move_number",
                             "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")})
-                        futures[coaches.submit(study.generate_explanation, snapshot, following, colour)] = row.ply
-                    if processed_moves % 4 == 0 or processed_moves == len(moves):
-                        run.settings = {**run.settings, "moves_verified": processed_moves,
-                                        "coach_queued": len(futures), "coach_finished": sum(f.done() for f in futures)}
-                        db.commit()
-                def on_scan(scanned):
-                    if scanned % 4 == 0 or scanned == len(moves):
-                        run.completed = scanned
-                        run.settings = {**run.settings, "moves_verified": processed_moves,
-                                        "coach_queued": len(futures), "coach_finished": sum(f.done() for f in futures)}
-                        db.commit()
-                rows, stats = analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan)
+                        progress.queue_coach()
+                        future = coaches.submit(study.generate_explanation, snapshot, following, colour)
+                        futures[future] = row.ply
+                        future.add_done_callback(lambda _: progress.finish_coach())
+                rows, stats = analyse_game(board, moves, settings, run_id, evaluate, on_move, progress.scan)
                 # Keep the previous review intact until the new engine results are ready.
                 clear_generated(db, run_id)
                 db.execute(delete(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id))
@@ -144,6 +137,7 @@ def run_review(run_id, db_engine):
                 run.finished_at = utcnow()
                 db.commit()
     finally:
+        review_progress.remove(run_id)
         review_lock.release()
 
 
@@ -228,8 +222,13 @@ def prepare_coaching(run_id: int, tasks: BackgroundTasks, db: Session = Depends(
 
 
 def run_data(run):
-    return {k: getattr(run, k) for k in ("id", "game_id", "version", "status", "mode", "engine",
+    data = {k: getattr(run, k) for k in ("id", "game_id", "version", "status", "mode", "engine",
                                          "completed", "total", "error", "created_at", "finished_at", "settings")}
+    progress = review_progress.get(run.id) if run.status == "running" else None
+    if progress:
+        data["completed"] = progress["scanned"]
+        data["settings"] = {**data["settings"], **{k: v for k, v in progress.items() if k != "scanned"}}
+    return data
 
 
 def clear_generated(db, run_id):
