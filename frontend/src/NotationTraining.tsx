@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Board, squares } from "./Board";
+import { PuzzleSuccess } from "./PuzzleSuccess";
+import { sound, unlockAudio } from "./study";
 import { NotationTutorial } from "./NotationTutorial";
 import { post, type BoardInfo } from "./api";
 
@@ -33,11 +35,11 @@ export function NotationTraining(){
   const [tutorial,setTutorial]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const [selected,setSelected]=useState<string|null>(null),[info,setInfo]=useState<BoardInfo|null>(null);
   const [promotion,setPromotion]=useState<{from:string;to:string}|null>(null);
-  const [clock,setClock]=useState(0);
+  const [clock,setClock]=useState(0),[celebrate,setCelebrate]=useState(false);
   const [preview,setPreview]=useState<{fen:string;uci:string}|null>(null);
   const anchor=useRef({at:0,ms:0});
   function accept(ex:Exercise|null){
-    setExercise(ex);setSelected(null);setPromotion(null);
+    setCelebrate(false);setExercise(ex);setSelected(null);setPromotion(null);
     anchor.current={at:performance.now(),ms:ex?.elapsed_ms??0};setClock(ex?.elapsed_ms??0);
   }
   useEffect(()=>{
@@ -65,6 +67,7 @@ export function NotationTraining(){
   }
   async function answer(response?:string,give_up=false){
     if(!exercise||exercise.status!=="active"||busy)return;
+    if(!give_up)unlockAudio();
     setBusy(true);setError("");setPromotion(null);setSelected(null);
     try{
       const result=await api<Exercise>(exercise.id+"/answer",{response,give_up});
@@ -74,6 +77,7 @@ export function NotationTraining(){
         await new Promise(resolve=>window.setTimeout(resolve,reduced?80:300));
       }
       accept(result);setPreview(null);
+      if(result.status==="correct"&&!give_up){setCelebrate(true);sound("win")}
       if(result.status!=="active"){
         setStats(old=>old?{...old,rating:result.rating,completed:old.completed+1,
           correct:old.correct+Number(result.status==="correct"),active:null}:old);
@@ -114,8 +118,9 @@ export function NotationTraining(){
     {error&&<p className="error" role="alert">{error}</p>}
     <div className="notation-layout">
       <section className="notation-board">
-        {exercise?<><Board fen={preview?.fen??exercise.fen} info={preview?null:info} flipped={false} selected={selected}
+        {exercise?<><div className="puzzle-board-wrap"><Board fen={preview?.fen??exercise.fen} info={preview?null:info} flipped={false} selected={selected}
           last={preview?.uci??exercise.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+          {celebrate&&<PuzzleSuccess label="Correct notation"/>}</div>
           {promotion&&<div className="actions">Promote to {["q","r","b","n"].map(p=>
             <button key={p} onClick={()=>void answer(promotion.from+promotion.to+p)}>{p.toUpperCase()}</button>)}
             <button onClick={()=>setPromotion(null)}>Cancel</button></div>}</>:
