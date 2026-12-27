@@ -373,6 +373,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           {working&&<div className="coach-preparation" role="status">
             <button disabled={run?.status==="cancelling"} onClick={()=>void cancelReview()}>{run?.status==="cancelling"?"Cancelling…":"Cancel analysis"}</button>
             {run?.settings.phase!=="coaching"&&<p className="hint">Stockfish · {run?.completed??0} / {run?.total??0} plies</p>}
+            {run?.settings.phase==="engine"&&<p className="hint">Search depth reached · {String(run.settings.search_depth??0)}</p>}
             <p className="hint">Coach inference · {String(run?.settings.coach_inferred??0)} / {String(run?.settings.coach_queued??run?.coach_progress?.total??0)}</p>
             <p className="hint">Coach formatting · {String(run?.settings.coach_finished??run?.coach_progress?.completed??0)} / {String(run?.settings.coach_queued??run?.coach_progress?.total??0)}</p>
           </div>}

@@ -18,7 +18,7 @@ def worker_count(name, default, maximum):
     return max(1, min(maximum, int(os.environ.get(name, str(default)))))
 
 
-def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lambda count: None, cancellation=None):
+def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lambda count: None, cancellation=None, on_depth=None):
     """Evaluate adjacent positions once, retaining the full move stack for draws."""
     check = cancellation.check if cancellation else lambda: None
     check()
@@ -34,6 +34,8 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
         board.push(move)
         positions.append(board)
     baseline = adaptive.baseline(settings)
+    if on_depth:
+        baseline["_on_depth"] = on_depth
     policy = adaptive.POLICIES[settings["mode"]]
     remaining = policy["game_extra_seconds"]
     refinements = 0
@@ -97,8 +99,10 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
                     return
                 with scan_lock:
                     scanned_positions.add(index)
-                    scanned_plies += int(index > 0 and index - 1 in scanned_positions)
-                    scanned_plies += int(index + 1 < len(positions) and index + 1 in scanned_positions)
+                    # Each position after a move represents one searched ply.
+                    # Adjacent positions are needed for classification, but
+                    # waiting for pairs hides completed Stockfish searches.
+                    scanned_plies += int(index > 0)
                     count_done = scanned_plies
                 on_scan(count_done)
             def fill():

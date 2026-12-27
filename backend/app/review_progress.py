@@ -10,6 +10,7 @@ class ReviewProgress:
         self.queued = 0
         self.finished = 0
         self.inferred = 0
+        self.search_depth = 0
 
     def scan(self, count):
         with self.lock:
@@ -18,6 +19,10 @@ class ReviewProgress:
     def verify(self):
         with self.lock:
             self.verified += 1
+
+    def depth(self, depth):
+        with self.lock:
+            self.search_depth = max(self.search_depth, depth)
 
     def queue_coach(self):
         with self.lock:
@@ -38,7 +43,7 @@ class ReviewProgress:
 
     def snapshot(self):
         with self.lock:
-            return {"scanned": self.scanned, "moves_verified": self.verified,
+            return {"scanned": self.scanned, "search_depth": self.search_depth, "moves_verified": self.verified,
                     "coach_queued": self.queued, "coach_inferred": self.inferred, "coach_finished": self.finished}
 
 

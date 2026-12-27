@@ -58,8 +58,19 @@ def evaluate(engine, board, settings, run_id):
     if len(board.piece_map()) <= 7:
         engine.configure(syzygy.engine_options(engine, {"Threads": 1, "Hash": 64}, board))
     count = min(settings["multipv"], board.legal_moves.count())
-    infos = engine.analyse(board, chess.engine.Limit(time=settings["seconds"], depth=settings["depth"]),
-                           multipv=count, game=run_id)
+    limit = chess.engine.Limit(time=settings["seconds"], depth=settings["depth"])
+    on_depth = settings.get("_on_depth")
+    if on_depth:
+        with engine.analysis(board, limit, multipv=count, game=run_id) as search:
+            reported = 0
+            for info in search:
+                depth = info.get("depth", 0)
+                if depth > reported:
+                    reported = depth
+                    on_depth(depth)
+            infos = search.multipv
+    else:
+        infos = engine.analyse(board, limit, multipv=count, game=run_id)
     if settings["seconds"] is None and (not infos or infos[0].get("depth", 0) < adaptive.MIN_REVIEW_DEPTH):
         raise ValueError("Stockfish did not reach the minimum review depth of 18")
     lines = []
@@ -129,7 +140,8 @@ def run_review(run_id, db_engine):
                             return study.infer_explanation(snapshot, colour)
                         future = coaches.submit(infer_if_active)
                         future.add_done_callback(lambda f, ply=row.ply: inferred(f, ply))
-                rows, stats = analyse_game(board, moves, settings, run_id, evaluate, on_move, progress.scan, cancellation=cancel)
+                rows, stats = analyse_game(board, moves, settings, run_id, evaluate, on_move, progress.scan,
+                                           cancellation=cancel, on_depth=progress.depth)
                 cancel.check()
                 # Keep the previous review intact until the new engine results are ready.
                 clear_generated(db, run_id)
