@@ -67,3 +67,66 @@ def remove(run_id):
 def current(run_id):
     with _lock:
         return _active.get(run_id)
+
+
+class ReviewCancelled(Exception):
+    pass
+
+
+class Cancellation:
+    def __init__(self):
+        self.event = threading.Event()
+        self.lock = threading.Lock()
+        self.engines = set()
+
+    def check(self):
+        if self.event.is_set():
+            raise ReviewCancelled()
+
+    def register(self, engine):
+        with self.lock:
+            self.check()
+            self.engines.add(engine)
+
+    def unregister(self, engine):
+        with self.lock:
+            self.engines.discard(engine)
+
+    def cancel(self):
+        with self.lock:
+            self.event.set()
+            for engine in self.engines:
+                try:
+                    engine.protocol.loop.call_soon_threadsafe(engine.protocol.send_line, "stop")
+                except (RuntimeError, AttributeError):
+                    pass
+
+
+_cancellations = {}
+
+
+def register_cancel(run_id):
+    with _lock:
+        token = Cancellation()
+        _cancellations[run_id] = token
+        return token
+
+
+def cancellation(run_id):
+    with _lock:
+        return _cancellations.get(run_id)
+
+
+def request_cancel(run_id):
+    with _lock:
+        token = _cancellations.get(run_id)
+        if not token:
+            return False
+        token.cancel()
+        return True
+
+
+def finish_cancel(run_id):
+    with _lock:
+        token = _cancellations.pop(run_id, None)
+        return bool(token and token.event.is_set())

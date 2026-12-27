@@ -143,3 +143,31 @@ def test_coach_only_covers_standout_issues_and_good():
     from ml.coaching.study import COACHED_LABELS
     assert COACHED_LABELS == {"brilliant", "great", "tricky", "good", "inaccuracy", "mistake", "miss", "blunder"}
     assert not COACHED_LABELS.intersection({"book", "excellent", "best"})
+
+
+def test_cancel_running_review_removes_analysis_data(client, review_coach_model):
+    from app import reviews, review_progress
+    from app.database import get_db
+    from app.main import app
+    from app.models import GameAnalysis, AnalyzedMove
+    from sqlalchemy import select
+    pgn = '[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 *'
+    game = client.post("/api/library/games/import-pgn", json={"pgn": pgn, "colour": "white"}).json()
+    run = client.post("/api/reviews/games/" + str(game["id"]), json={"mode": "quick"}).json()
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        row = db.get(GameAnalysis, run["id"])
+        row.status = "running"
+        db.commit()
+        assert reviews.review_lock.acquire(blocking=False)
+        token = review_progress.register_cancel(row.id)
+        response = client.post("/api/reviews/" + str(row.id) + "/cancel")
+        assert response.status_code == 202 and token.event.is_set()
+        reviews.finish_review_job(row.id, db.get_bind())
+        db.expire_all()
+        assert db.get(GameAnalysis, row.id).status == "cancelled"
+        assert not db.scalar(select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == row.id))
+        assert client.post("/api/reviews/" + str(row.id) + "/cancel").status_code == 409
+    finally:
+        gen.close()

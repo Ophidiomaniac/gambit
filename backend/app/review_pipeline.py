@@ -18,8 +18,10 @@ def worker_count(name, default, maximum):
     return max(1, min(maximum, int(os.environ.get(name, str(default)))))
 
 
-def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lambda count: None):
+def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lambda count: None, cancellation=None):
     """Evaluate adjacent positions once, retaining the full move stack for draws."""
+    check = cancellation.check if cancellation else lambda: None
+    check()
     positions = [board.copy(stack=True)]
     descriptions = []
     for move in moves:
@@ -44,6 +46,9 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
             engine = stack.enter_context(chess.engine.SimpleEngine.popen_uci(
                 os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=15))
             engine.configure(syzygy.engine_options(engine, {"Threads": 1, "Hash": 64}, positions[0]))
+            if cancellation:
+                cancellation.register(engine)
+                stack.callback(cancellation.unregister, engine)
             available.append(engine)
         engine_name = engine.id.get("name", "Stockfish")[:128]
         def with_engine(function, *args, verification=False):
@@ -69,6 +74,7 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
                         waiting_baselines -= 1
                     condition.notify_all()
             try:
+                check()
                 return function(engine, *args)
             finally:
                 with condition:
@@ -146,7 +152,8 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
             scheduled = set()
             fill()
             while baselines or verification:
-                done, _ = wait(list(baselines) + list(verification), return_when=FIRST_COMPLETED)
+                check()
+                done, _ = wait(list(baselines) + list(verification), timeout=.2, return_when=FIRST_COMPLETED)
                 candidates = set()
                 for future in done:
                     if future in verification:
@@ -167,6 +174,7 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
                     while next_in_order < len(moves) and next_in_order in results and next_in_order + 1 in results:
                         schedule(next_in_order)
                         next_in_order += 1
+            check()
             if len(rows) != len(moves):
                 raise ValueError("Incomplete game analysis")
             return [rows[p] for p in sorted(rows)], {"refined_positions": refinements,

@@ -167,9 +167,9 @@ def infer(task, data):
     messages = inference_messages(task, data)
     try:
         offline = task in ("review", "lesson")
-        tokens = 8192 if task == "lesson" else 2048 if offline else 1024
+        tokens = 8192 if task == "lesson" else 812 if offline else 512
         text, model = llm.complete(messages, max_tokens=tokens,
-                                   reasoning_budget=1024 if offline else 512,
+                                   reasoning_budget=1024 if task == "lesson" else 512 if offline else 256,
                                    visible_limit=30000 if task == "lesson" else 6000,
                                    reasoning_effort="medium")
         items = parse_object(text).get("inferences")
@@ -224,7 +224,7 @@ def format_messages(task, inferences):
 
 def present(task, inferences):
     with _format_slots:
-        return llm.complete(format_messages(task, inferences), max_tokens=8192 if task == "lesson" else 1024,
+        return llm.complete(format_messages(task, inferences), max_tokens=8192 if task == "lesson" else 300 if task == "review" else 256,
                             reasoning_budget=0, reasoning_effort="none",
                             visible_limit=30000 if task == "lesson" else 6000)
 
@@ -263,7 +263,7 @@ def short_stream(chunks, limit=3):
 
 def stream(task, data):
     inferences, _ = infer(task, data)
-    chunks = llm.stream(format_messages(task, inferences), max_tokens=1024,
+    chunks = llm.stream(format_messages(task, inferences), max_tokens=256,
                         reasoning_budget=0, reasoning_effort="none", visible_limit=6000)
     if task == "exploration":
         yield from short_stream(chunks)

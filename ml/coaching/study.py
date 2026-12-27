@@ -313,7 +313,7 @@ def refine_position(analysis_id, finished_at, bind, ply, strict=False, progress=
             db.commit()
 
 
-def refine(analysis_id, finished_at, bind, strict=False, progress=None):
+def refine(analysis_id, finished_at, bind, strict=False, progress=None, cancel=None):
     """Generate saved explanations concurrently. Verified lines remain engine-owned."""
     try:
         with Session(bind) as db:
@@ -323,7 +323,10 @@ def refine(analysis_id, finished_at, bind, strict=False, progress=None):
         if strict:
             workers_count = max(1, min(16, int(os.environ.get("GAMBIT_COACH_WORKERS", "8"))))
             with ThreadPoolExecutor(max_workers=workers_count, thread_name_prefix="saved-coach") as pool:
-                futures = {pool.submit(refine_position, analysis_id, finished_at, bind, ply, True, progress): ply for ply in plies}
+                def work(ply):
+                    if cancel: cancel.check()
+                    return refine_position(analysis_id, finished_at, bind, ply, True, progress)
+                futures = {pool.submit(work, ply): ply for ply in plies}
                 for future in as_completed(futures):
                     try:
                         future.result()

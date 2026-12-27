@@ -87,7 +87,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         }
         if(!live)return;
         setRun(r);
-        if(["pending","running"].includes(r.status))timer=setTimeout(()=>void poll(),1000);
+        if(["pending","running","cancelling"].includes(r.status))timer=setTimeout(()=>void poll(),1000);
         else if(r.error)setError(r.error);
       }catch(e){if(live)setError((e as Error).message)}
     }
@@ -207,6 +207,14 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       setRefresh(v=>v+1);
     }catch(e){setError((e as Error).message)}
   }
+  async function cancelReview(){
+    if(!runId || !window.confirm("Cancel this analysis? All saved analysis, coaching and branches for this game will be deleted."))return;
+    try{
+      await reviewRequest(String(runId)+"/cancel",{});
+      setRun(old=>old?{...old,status:"cancelling"}:old);
+      setRefresh(v=>v+1);
+    }catch(e){setError((e as Error).message)}
+  }
   async function startReview(){
     setError("");
     try{
@@ -251,7 +259,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     return `${move.move_number}${move.colour==="black"?"...":"."} ${b.title.replace(/^\d+\.(?:\.\.)?\s*/,"")}`;
   }
   const score=branch?null:index?moves[index-1]?.after_score:moves[0]?.before_score;
-  const working=run&&["pending","running"].includes(run.status);
+  const working=run&&["pending","running","cancelling"].includes(run.status);
   const coachPanel=branch&&!branch.guided&&branch.index===0
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · Exploration</h2><p className="hint">Play a move to explore its purpose.</p></section>
     : branch&&!branch.guided
@@ -363,6 +371,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             <option value="quick">Quick</option><option value="standard">Standard</option><option value="deep">Deep</option></select></label>
             <button className="primary" disabled={!!working} onClick={()=>void startReview()}>{working?"Analysing…":moves.length?"Reanalyse":"Analyse game"}</button></div>
           {working&&<div className="coach-preparation" role="status">
+            <button disabled={run?.status==="cancelling"} onClick={()=>void cancelReview()}>{run?.status==="cancelling"?"Cancelling…":"Cancel analysis"}</button>
             {run?.settings.phase!=="coaching"&&<p className="hint">Stockfish · {run?.completed??0} / {run?.total??0} plies</p>}
             <p className="hint">Coach inference · {String(run?.settings.coach_inferred??0)} / {String(run?.settings.coach_queued??run?.coach_progress?.total??0)}</p>
             <p className="hint">Coach formatting · {String(run?.settings.coach_finished??run?.coach_progress?.completed??0)} / {String(run?.settings.coach_queued??run?.coach_progress?.total??0)}</p>
