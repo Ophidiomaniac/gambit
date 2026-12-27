@@ -1,6 +1,8 @@
 import { useTabState } from "./tabState";
 import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
+import { PuzzleSuccess } from "./PuzzleSuccess";
+import { sound, unlockAudio } from "./study";
 import { ThemePicker } from "./ThemePicker";
 import { post, type BoardInfo, type Position } from "./api";
 
@@ -20,6 +22,7 @@ async function api<T>(path:string,body?:unknown):Promise<T>{
 }
 export function GeneralPuzzles(){
   const [attemptId,setAttemptId]=useTabState<number|null>("puzzle-attempt",null);
+  const [celebrate,setCelebrate]=useState(false);
   const [stats,setStats]=useState<Stats|null>(null),[puzzle,setPuzzle]=useState<Puzzle|null>(null);
   const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null);
   const [hintSquare,setHintSquare]=useState<string|null>(null),[hintBusy,setHintBusy]=useState(false);
@@ -34,7 +37,7 @@ export function GeneralPuzzles(){
   const canPlay=puzzle?.status==="active"&&!puzzle.wrong_move&&!busy&&!hintBusy&&!preview&&historyCursor===null;
   function refresh(){api<Stats>("puzzles").then(setStats).catch(e=>setError(e.message))}
   async function next(selectedTheme=theme){
-    setBusy(true);setError("");setPreview(null);setCursor(0);setHistoryCursor(null);setSelected(null);setHintSquare(null);setPromotion([]);
+    setCelebrate(false);setBusy(true);setError("");setPreview(null);setCursor(0);setHistoryCursor(null);setSelected(null);setHintSquare(null);setPromotion([]);
     try{const p=await api<Puzzle>("puzzles/next",{theme:selectedTheme||null});setPuzzle(p);setAttemptId(p.id);setTheme(selectedTheme);refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   useEffect(()=>{
@@ -54,6 +57,7 @@ export function GeneralPuzzles(){
   },[fen]);
   async function answer(action:{move:string}|{give_up:true}|{retry:true}){
     if(!puzzle||busy||hintBusy||puzzle.status!=="active")return;
+    if("move" in action)unlockAudio();
     setBusy(true);setError("");setSelected(null);setPromotion([]);
     try{
       const p=await api<Puzzle>("puzzles/"+puzzle.id,action);
@@ -64,6 +68,7 @@ export function GeneralPuzzles(){
         setReplyPosition(null);
       }
       if(p.ply!==puzzle.ply||p.status!=="active")setHintSquare(null);
+      if("move" in action&&p.status==="solved"){setCelebrate(true);sound("win")}
       setPuzzle(p);setHistoryCursor(null);
       if("give_up" in action&&p.start_fen){const line=await post<{positions:Position[]}>("line",{fen:p.start_fen,moves:p.solution});setPreview(line.positions);setCursor(0)}
       if(p.status!=="active")refresh()}
@@ -109,9 +114,10 @@ export function GeneralPuzzles(){
           const complete=puzzle.status==="solved"||i<Math.floor(puzzle.ply/2);
           return <i key={i} className={complete?"complete"+(i===Math.min(Math.floor(puzzle.ply/2),puzzle.solver_moves)-1||puzzle.status==="solved"&&i===puzzle.solver_moves-1?" current":""):""} aria-label={`Move ${i+1}${complete?" complete":" not yet complete"}`}/>;
         })}</div></div>
-      <Board fen={fen!} info={canPlay?info:null} flipped={puzzle.solver_colour==="b"} selected={canPlay?selected:null}
+      <div className="puzzle-board-wrap"><Board fen={fen!} info={canPlay?info:null} flipped={puzzle.solver_colour==="b"} selected={canPlay?selected:null}
         hintSquare={canPlay?hintSquare:null} wrongSquare={puzzle.wrong_move&&historyCursor===null?puzzle.last_uci?.slice(2,4):null} moveDuration={260}
         last={preview?preview[cursor]?.uci??null:viewedHistory?.last_uci??replyPosition?.last_uci??puzzle.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+        {celebrate&&<PuzzleSuccess label="Puzzle solved"/>}</div>
       {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void answer({move:m})}>{m[4].toUpperCase()}</button>)}</div>}
       <div className="actions course-controls">{preview?<><button disabled={!cursor} onClick={()=>setCursor(cursor-1)}>Previous</button>
         <button disabled={cursor>=preview.length-1} onClick={()=>setCursor(cursor+1)}>Next</button><button onClick={()=>setPreview(null)}>Return</button></>:

@@ -66,7 +66,21 @@ function tap(offset:number, pitch:number, volume:number){
     osc.connect(g);g.connect(ctx.destination);osc.start(t);osc.stop(t+.046);
   }
 }
-export function sound(kind:"move"|"capture"|"check"|"mate"){
+function winSound(){
+  const ctx=audio;
+  if(!ctx||ctx.state!=="running")return;
+  const start=ctx.currentTime;
+  [523.25,659.25,783.99,1046.5].forEach((frequency,i)=>{
+    const t=start+i*.095, osc=ctx.createOscillator(), gain=ctx.createGain();
+    osc.type="sine";osc.frequency.value=frequency;
+    gain.gain.setValueAtTime(.001,t);
+    gain.gain.exponentialRampToValueAtTime(.14,t+.015);
+    gain.gain.exponentialRampToValueAtTime(.001,t+.23);
+    osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.24);
+  });
+}
+export function sound(kind:"move"|"capture"|"check"|"mate"|"win"){
+  if(kind==="win"){winSound();return}
   if(kind==="move"){tap(0,720,1.1);return}
   if(kind==="capture"){tap(0,520,1.25);tap(.045,810,.85);return}
   if(kind==="check"){tap(0,850,1.1);tap(.075,1050,.8);return}

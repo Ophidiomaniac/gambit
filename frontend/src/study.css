@@ -277,3 +277,10 @@
 .opening-report-table th,.opening-report-table td { text-align:right; padding:.35rem .3rem; border-bottom:1px solid var(--border, #34464a); }
 .opening-report-table th:first-child { text-align:left; overflow-wrap:anywhere; }
 .opening-report-table thead { color:var(--muted, #a7babd); }
+
+.puzzle-board-wrap{position:relative;min-width:0;width:100%}
+.puzzle-success{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:5;animation:puzzle-success-show 2.4s both}
+.puzzle-success-badge{display:flex;align-items:center;gap:.55rem;padding:.7rem 1.1rem;border:1px solid #77e1bd99;border-radius:14px;background:#153b32df;color:#e4fff1;box-shadow:0 6px 24px #071a1766;backdrop-filter:blur(5px);font-size:clamp(.95rem,2.5vw,1.25rem);white-space:nowrap}
+.puzzle-success-badge svg{width:1.5em;height:1.5em;fill:none;stroke:#83efbd;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@keyframes puzzle-success-show{0%{opacity:0;transform:scale(.94)}12%,80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.puzzle-success{animation:none}}

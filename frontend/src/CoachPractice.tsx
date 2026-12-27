@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { post, type BoardInfo, type EngineLine, type Position } from "./api";
 import { Board } from "./Board";
+import { PuzzleSuccess } from "./PuzzleSuccess";
+import { sound, unlockAudio } from "./study";
 import { quality } from "./classifications";
 import { coachRequest, coachStreamRequest, tagName } from "./coachApi";
 import { TeacherIcon } from "./TeacherIcon";
@@ -57,12 +59,14 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
   }
   async function play(uci:string){
     if(!fen||!item||busy||(result&&!result.correct))return;
+    if(!result)unlockAudio();
     setBusy(true);setError("");
     try{
       const next=await post<{positions:Position[]}>("line",{fen,moves:[uci]});
       if(!result){
         const answer=await coachRequest<Result>("training/"+item.analysis_id+"/"+item.ply,{uci,attempt:attempt.current});
         setResult(answer);
+        if(answer.correct)sound("win");
         explain(fen,uci,answer.explanation);
       }else explain(fen,uci,"Reviewing this move…");
       const prefix=line.length?line.slice(0,cursor+1):[next.positions[0]];
@@ -112,8 +116,9 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
           <div className="board-with-eval">
             <div className="eval-column"><div className="eval-score">{score?evaluation(score.cp,score.mate):"—"}</div>
               <div className={"vertical-eval "+(item.colour==="black"?"flipped":"")}><div className="white-share" style={{height:share+"%"}}/></div></div>
-            <Board fen={fen!} info={info} flipped={item.colour==="black"} selected={selected}
+            <div className="puzzle-board-wrap"><Board fen={fen!} info={info} flipped={item.colour==="black"} selected={selected}
               last={line[cursor]?.uci??item.last_uci??null} onSelect={select} onMove={move} free={false} warningArrow={!result?.correct&&!line.length?item.played_uci:null} arrows={result?.correct&&showLines?lines.map(l=>l.uci[0]).filter(Boolean):[]}/>
+              {result?.correct&&<PuzzleSuccess label="Position solved"/>}</div>
           </div>
           {promotion.length>0&&<div className="actions">Promote {promotion.map(m=><button key={m} onClick={()=>void play(m)}>{m[4].toUpperCase()}</button>)}</div>}
           <div className="practice-board-controls">
