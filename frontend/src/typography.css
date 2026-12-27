@@ -62,3 +62,12 @@ h4 { font-size: var(--type-compact); line-height: 1.35; }
 @media(max-width:600px){
   .compact-pv{flex-wrap:wrap;overflow:visible;white-space:normal}
 }
+
+/* Keep self-analysis badges near the square's upper-right corner. */
+.badges-at-edge .board-badge{top:-3px;right:-3px}
+.badges-at-edge .square:nth-child(-n+8) .board-badge{top:1px}
+.badges-at-edge .square:nth-child(8n) .board-badge{right:1px}
+.table-row button.history-move{display:flex;align-items:center;gap:5px;min-width:0}
+.history-move .history-quality{display:inline-grid;place-items:center;flex:none;width:19px;height:19px;
+  padding:0;border-radius:50%;font-size:11px;font-weight:800;line-height:1}
+.history-quality .move-thumb{width:12px;height:12px}

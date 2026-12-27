@@ -30,10 +30,10 @@ function Arrow({move,flipped,rank,warning=false,theme="stockfish"}:{move:string;
   const pts=[[x+nx*.09,y+ny*.09],[bx+nx*.09,by+ny*.09],[bx+nx*.25,by+ny*.25],[ex,ey],[bx-nx*.25,by-ny*.25],[bx-nx*.09,by-ny*.09],[x-nx*.09,y-ny*.09]];
   return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={warning?"#e45252":arrowColors[theme][rank]} opacity={warning ? .48 : [.78,.57,.40][rank]}/>;
 }
-export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free,badge,warningArrow,wrongSquare,hintSquare,focusSquare,moveDuration=190,arrowTheme="stockfish"}:{
+export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free,badge,warningArrow,wrongSquare,hintSquare,focusSquare,moveDuration=190,arrowTheme="stockfish",badgeAtEdge=false}:{
   fen:string;info:BoardInfo|null;flipped:boolean;selected:string|null;last:string|null;
   onSelect:(sq:string)=>void;onMove:(from:string,to:string)=>void;arrows:string[];free:boolean;warningArrow?:string|null;badge?:{square:string;label:string}|null;
-  wrongSquare?:string|null;hintSquare?:string|null;focusSquare?:string|null;moveDuration?:number;arrowTheme?:ArrowTheme;
+  wrongSquare?:string|null;hintSquare?:string|null;focusSquare?:string|null;moveDuration?:number;arrowTheme?:ArrowTheme;badgeAtEdge?:boolean;
 }){
   const pieces=squares(fen),ref=useRef<HTMLDivElement>(null),previous=useRef(fen);
   const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
@@ -54,7 +54,7 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
   },[fen]);
   const targets=new Set(info?.legal.filter(m=>m.uci.slice(0,2)===selected).map(m=>m.uci.slice(2,4)));
   const canDrag=(sq:string)=>!!pieces[sq]&&(free||!!info?.legal.some(m=>m.uci.slice(0,2)===sq));
-  return <div className="board" ref={ref} aria-label="Chessboard">
+  return <div className={"board"+(badgeAtEdge?" badges-at-edge":"")} ref={ref} aria-label="Chessboard">
     {ranks.flatMap((rank,row)=>columns.map((file,col)=>{
       const sq=file+rank,piece=pieces[sq],dark=(files.indexOf(file)+rank)%2===1;
       const checked=!!info?.check && piece===(info.turn==="white"?"K":"k");

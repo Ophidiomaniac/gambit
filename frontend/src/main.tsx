@@ -62,7 +62,6 @@ function App(){
   const playback=useRef(0),previous=useRef(start.fen),soundOff=useRef(false);
   const analysisFen=useRef<string|null>(null);
   const pendingQuality=useRef<{fen:string;beforeFen:string;uci:string;before:Analysis;depth:number}|null>(null);
-  const [liveBadge,setLiveBadge]=useState<{fen:string;square:string;label:string}|null>(null);
   const fen=draft??positions[index]?.fen??start.fen;
   soundOff.current=muted;
   useEffect(()=>{
@@ -72,7 +71,7 @@ function App(){
   },[]);
   useEffect(()=>{
     const c=new AbortController();setInfo(null);setAnalysis(null);setSelected(null);setPromote([]);
-    analysisFen.current=null;setLiveBadge(null);
+    analysisFen.current=null;
     if(pendingQuality.current?.fen!==fen)pendingQuality.current=null;
     if(draft!==null||fen===empty)return ()=>c.abort();
     post<BoardInfo>("position",{fen},c.signal).then(data=>{
@@ -104,7 +103,7 @@ function App(){
             })),after:{cp:a.lines[0].cp,mate:a.lines[0].mate}
           },c.signal).then(q=>{
             if(!c.signal.aborted&&pendingQuality.current===pending&&pending.depth===stage)
-              setLiveBadge({fen,...q});
+              setPositions(old=>old.map(p=>p.fen===fen&&p.uci===pending.uci?{...p,quality:q.label}:p));
           }).catch(()=>{});
         });
       }catch(e){
@@ -134,7 +133,11 @@ function App(){
   },[fen,info,playing,draft!==null,view]);
   function stop(){playback.current++;setPlaying(false)}
   function go(i:number){
-    recordAnalysis();pendingQuality.current=null;setLiveBadge(null);stop();setIndex(Math.max(0,Math.min(positions.length-1,i)));setError("");
+    const target=Math.max(0,Math.min(positions.length-1,i));
+    const next=positions[target];
+    pendingQuality.current=target===index+1&&next?.uci&&!next.quality&&analysisFen.current===fen&&analysis?.lines.length
+      ? {fen:next.fen,beforeFen:fen,uci:next.uci,before:analysis,depth:0}:null;
+    recordAnalysis();stop();setIndex(target);setError("");
   }
   useEffect(()=>{
     const handler=(e:KeyboardEvent)=>{
@@ -252,7 +255,8 @@ function App(){
             </div>
             <Board fen={fen} info={info} flipped={flipped} selected={selected}
               last={draft===null?positions[index].uci:null} onSelect={select} onMove={move}
-              arrows={arrows&&draft===null?selectedLines.map(l=>l.uci[0]).filter(Boolean):[]} arrowTheme={arrowEngine} badge={draft===null&&liveBadge?.fen===fen?liveBadge:null} free={draft!==null}/>
+              arrows={arrows&&draft===null?selectedLines.map(l=>l.uci[0]).filter(Boolean):[]} arrowTheme={arrowEngine} badge={draft===null&&positions[index]?.quality&&positions[index]?.uci
+                ? {square:positions[index].uci!.slice(2,4),label:positions[index].quality!}:null} badgeAtEdge free={draft!==null}/>
           </div>
           {promote.length>0&&<div className="actions">Promote to {promote.map(m=><button key={m} onClick={()=>void play([m])}>{m[4].toUpperCase()}</button>)}</div>}
           <div className="row bottom"><div className="actions nav">
@@ -326,11 +330,11 @@ function App(){
           </section>
           <section className="card history-card"><div className="row"><h2>Move history</h2>
             <div className="actions history-actions">
-              <button title="Set the standard chess starting position" onClick={()=>{
-                stop();setDraft(null);setPositions([start]);setIndex(0);setError("");
+              <button title="Go to the start of the current move history" disabled={index===0&&draft===null} onClick={()=>{
+                setDraft(null);go(0);
               }}>Start</button>
-              <button title="Restore the originally loaded game or position" disabled={!branched&&index===original.length-1&&draft===null} onClick={()=>{
-                stop();setDraft(null);setPositions(original);setIndex(original.length-1);setError("");
+              <button title="Restore the original game and go to its start" disabled={!branched&&index===0&&draft===null} onClick={()=>{
+                pendingQuality.current=null;stop();setDraft(null);setPositions(original);setIndex(0);setError("");
               }}>Restore</button>
             </div>
           </div>
