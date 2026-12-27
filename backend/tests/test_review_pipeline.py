@@ -46,4 +46,6 @@ def test_positions_are_parallel_and_coaching_is_streamed(monkeypatch):
 
 
 def test_deep_baseline_uses_1_2_second_budget():
-    assert pipeline.adaptive.baseline({"mode": "deep"})["seconds"] == 1.2
+    baseline = pipeline.adaptive.baseline({"mode": "deep"})
+    assert baseline["seconds"] == 1.2
+    assert baseline["depth"] is None
