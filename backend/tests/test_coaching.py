@@ -150,3 +150,27 @@ def test_saved_coaching_runs_in_parallel(monkeypatch):
     monkeypatch.setattr(study, "refine_position", generate)
     study.refine(1, None, None, strict=True)
     assert counts["finished"] == 8 and counts["peak"] == 4
+
+def test_review_pages_preserve_tactic_and_gate_board_lines():
+    from types import SimpleNamespace
+    board = chess.Board("3q3k/8/8/4N3/8/8/8/4K3 w - - 0 1")
+    move = board.parse_san("Nf7+")
+    facts = {"colour": "white", "move": "Nf7+", "after_fen": "",
+             "played_move_facts": {"piece": "knight", "to": "f7",
+                 "attacks_enemy_pieces_after": [{"piece": "king", "square": "h8"},
+                                                {"piece": "queen", "square": "d8"}]},
+             "reply": {"uci": ["h8g8", "f7d8"]}}
+    after = board.copy()
+    after.push(move)
+    facts["after_fen"] = after.fen()
+    played, alternative = study.preserve_review_lines(["The check forces a response."],
+                                                        ["The engine prefers this move."], facts)
+    assert "forks" in played[0] and "h8" in played[0] and "d8" in played[0]
+    assert any("Kg8" in line and "Nxd8" in line for line in played)
+    position = SimpleNamespace(steps=[{"line_id": 10}, {"line_id": 20}], model="board-rules")
+    assert study.apply_explanation(position, SimpleNamespace(label="Great"),
+                                   ([str(i) for i in range(6)], ["Alternative"], "test"))
+    assert len(position.steps) == 3
+    assert [s["line_ready"] for s in position.steps] == [False, True, True]
+    assert [s["line_id"] for s in position.steps] == [10, 10, 20]
+    assert [len(s["lines"]) for s in position.steps] == [4, 2, 1]

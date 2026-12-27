@@ -1,5 +1,6 @@
 """Two-stage coaching: evidence-grounded inference followed by presentation."""
 import json
+import re
 from threading import BoundedSemaphore
 from functools import lru_cache
 from pathlib import Path
@@ -90,6 +91,25 @@ def core_observations(task, data, sources):
         if all(ref in sources for ref in refs):
             result.append({"inference": f"{reply['colour'].title()} can reply with {reply['san']} in the engine line.",
                            "evidence": refs})
+    if task == "review":
+        delta = data.get("move_delta") or {}
+        for index, motif in enumerate(delta.get("mover_motif_candidates", [])):
+            ref = f"move_delta.mover_motif_candidates.{index}"
+            attacker = motif.get("attacker") or {}
+            targets = motif.get("targets", [])
+            if ref in sources and motif.get("kind") == "fork_candidate" and len(targets) >= 2:
+                names = " and ".join(f"the {t['piece']} on {t['square']}" for t in targets)
+                result.append({"inference": f"{attacker['colour'].title()}'s {attacker['piece']} on {attacker['square']} "
+                               f"attacks {names} in a fork.", "evidence": [ref]})
+        reply = data.get("hypothetical_reply_from_after") or {}
+        events = reply.get("events", [])
+        if len(events) >= 2 and events[1].get("capture"):
+            first, second = events[:2]
+            refs = ["hypothetical_reply_from_after.events.0", "hypothetical_reply_from_after.events.1"]
+            if all(ref in sources for ref in refs):
+                result.append({"inference": f"In the suggested line, {first['colour'].title()} can play "
+                    f"{first['san']}, then {second['colour'].title()} can capture the {second['captured_piece']} "
+                    f"on {second['to']} with {second['san']}.", "evidence": refs})
     return result
 
 
@@ -109,10 +129,10 @@ def infer(task, data):
     messages = inference_messages(task, data)
     try:
         offline = task in ("review", "lesson")
-        tokens = 4096 if task == "lesson" else 2048 if offline else 1024
+        tokens = 8192 if task == "lesson" else 2048 if offline else 1024
         text, model = llm.complete(messages, max_tokens=tokens,
                                    reasoning_budget=1024 if offline else 512,
-                                   visible_limit=16000 if task == "lesson" else 6000,
+                                   visible_limit=30000 if task == "lesson" else 6000,
                                    reasoning_effort="medium")
         items = parse_object(text).get("inferences")
         if not isinstance(items, list) or not 1 <= len(items) <= 100:
@@ -150,18 +170,48 @@ def format_messages(task, inferences):
 
 def present(task, inferences):
     with _format_slots:
-        return llm.complete(format_messages(task, inferences), max_tokens=4096 if task == "lesson" else 1024,
+        return llm.complete(format_messages(task, inferences), max_tokens=8192 if task == "lesson" else 1024,
                             reasoning_budget=0, reasoning_effort="none",
-                            visible_limit=16000 if task == "lesson" else 6000)
+                            visible_limit=30000 if task == "lesson" else 6000)
 
 
 def generate(task, data):
     inferences, model = infer(task, data)
     text, _ = present(task, inferences)
+    if task in ("exploration", "hint", "opening"):
+        text = "".join(short_stream([text], 2 if task == "hint" else 3)).strip()
     return text, model
+
+
+def short_stream(chunks, limit=3):
+    """Stream complete sentences, stopping at the live feedback limit."""
+    pending = ""
+    count = 0
+    try:
+        for chunk in chunks:
+            pending += chunk
+            while True:
+                boundary = re.search(r"(?<=[.!?])\s+", pending)
+                if not boundary:
+                    break
+                yield pending[:boundary.end()]
+                pending = pending[boundary.end():]
+                count += 1
+                if count >= limit:
+                    return
+        if pending.strip() and count < limit:
+            yield pending
+    finally:
+        close = getattr(chunks, "close", None)
+        if close:
+            close()
 
 
 def stream(task, data):
     inferences, _ = infer(task, data)
-    yield from llm.stream(format_messages(task, inferences), max_tokens=1024,
-                          reasoning_budget=0, reasoning_effort="none", visible_limit=6000)
+    chunks = llm.stream(format_messages(task, inferences), max_tokens=1024,
+                        reasoning_budget=0, reasoning_effort="none", visible_limit=6000)
+    if task == "exploration":
+        yield from short_stream(chunks)
+    else:
+        yield from chunks

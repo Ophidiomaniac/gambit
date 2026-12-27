@@ -141,5 +141,5 @@ def test_review_prompt_contains_full_boards_and_only_hypothetical_lines():
     assert "a3" in context["after"]["pieces"]["white"]["pawn"]
     assert context["alternatives_from_before"][0]["moves"][0] == {"colour": "white", "san": "e4"}
     from ml.coaching.coach_chain import system_prompt
-    assert "2–3 line" in system_prompt("format", "review")
+    assert "1–8 short, distinct lines" in system_prompt("format", "review")
     assert "never your private reasoning" in messages[0]["content"]

@@ -129,3 +129,6 @@ h4 { font-size: var(--type-compact); line-height: 1.35; }
   .notation-guide .guide-coach{order:0;width:100%}
   .notation-guide .notation-panel>p{order:2}
 }
+
+.coach-review-lines p,.study-coach-note p{margin:5px 0;line-height:1.45}
+.coach-note-nav{align-items:center;margin-top:10px;gap:8px}

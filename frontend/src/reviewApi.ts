@@ -6,7 +6,8 @@ export type ReviewRun={id:number;game_id:number;version:number;status:string;mod
   completed:number;total:number;coach_progress?:{completed:number;total:number};error:string|null;created_at:string;finished_at:string|null;settings:Record<string,unknown>};
 import type { Annotation } from "./ContinuationLines";
 export type StudyLine={id:number;root_ply:number;kind:string;moves:string[];title:string;annotations?:Annotation[]|null};
-export type CoachStep={title:string;body:string;line_id:number|null;human_rating?:number};
+export type CoachStep={title:string;body:string;line_id:number|null;human_rating?:number;
+  section?:string;page?:number;pages?:number;lines?:string[];line_ready?:boolean};
 export type ReviewDetail=ReviewRun & {moves:ReviewedMove[];branches:StudyLine[];coaching:Record<string,{steps:CoachStep[];model:string}>};
 export async function reviewRequest<T>(path:string,body?:unknown):Promise<T>{
   const response=await fetch("/api/reviews/"+path,body===undefined?undefined:{

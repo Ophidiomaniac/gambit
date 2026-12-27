@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 type Kind = "opening" | "endgame" | "concept";
 export type StudyPosition = { fen: string; san: string | null; uci: string | null };
 type Chapter = { title: string; paragraphs: string[]; positions: StudyPosition[]; question: string | null; answer: string | null };
-type Study = { chapters: Chapter[]; read: number[]; coach_status: "idle" | "pending" | "ready" | "unavailable"; coach_notes: string[];
+type Study = { chapters: Chapter[]; read: number[]; coach_status: "idle" | "pending" | "ready" | "unavailable"; coach_notes: (string|string[])[];
   audit_status: "idle" | "pending" | "ready" | "unavailable" | "live";
   audit_warnings: {line:number;ply:number;played:string;alternative:string;loss:number}[] };
 
@@ -24,6 +24,7 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage,
   const [ply, setPly] = useState(0), [answer, setAnswer] = useState(false);
   const [line, setLine] = useState<StudyPosition[] | null>(null), [error, setError] = useState("");
   const [loadingLine, setLoadingLine] = useState(false);
+  const [coachPage,setCoachPage]=useState(0);
   const path = kind + "/" + encodeURIComponent(lessonId);
   useEffect(() => {
     let live = true;
@@ -43,6 +44,7 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage,
     if (stageIndex === undefined) return;
     setIndex(stageIndex); setPly(0); setAnswer(false); setLine(null); setError("");
   }, [stageIndex]);
+  useEffect(()=>{setCoachPage(0)},[index,lessonId,kind]);
   const current = study?.chapters[index];
   const positions = line ?? current?.positions ?? [];
   useEffect(() => {
@@ -82,6 +84,8 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage,
       setStudy(s => s ? { ...s, coach_status: "pending", audit_status: s.audit_status === "unavailable" ? "pending" : s.audit_status } : s);
     } catch (e) { setError((e as Error).message); }
   }
+  const note=study?.coach_notes[index];
+  const coachLines=(Array.isArray(note)?note:(note??"").split(/(?<=[.!?])\s+/)).filter(Boolean).slice(0,12);
   if (!study || !current) return <div className="study-reader"><p>{error || "Loading study chapters…"}</p></div>;
   return <div className="study-reader">
     <div className="study-reader-head"><strong>Study chapters</strong><span>{study.read.length} / {study.chapters.length} read</span></div>
@@ -102,7 +106,13 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage,
     {study.audit_status === "live" && <p className="hint">Stockfish checks practice moves and calculates optional example continuations.</p>}
     {study.audit_status === "pending" && <p className="hint">Stockfish is checking the study lines…</p>}
     {study.audit_status === "unavailable" && <button onClick={() => void retryCoach()}>Retry line checks</button>}
-    {study.coach_notes[index] && <div className="study-coach-note"><strong>Coach insight</strong><p>{study.coach_notes[index]}</p></div>}
+    {coachLines.length>0 && <div className="study-coach-note"><strong>Coach insight</strong>
+      {coachLines.slice(coachPage*4,coachPage*4+4).map((line,i)=><p key={i}>{line}</p>)}
+      {coachLines.length>4&&<div className="actions coach-note-nav">
+        <button disabled={coachPage===0} onClick={()=>setCoachPage(p=>p-1)}>Previous</button>
+        <span>{coachPage+1} / {Math.ceil(coachLines.length/4)}</span>
+        <button disabled={(coachPage+1)*4>=coachLines.length} onClick={()=>setCoachPage(p=>p+1)}>Next</button>
+      </div>}</div>}
     {study.coach_status === "pending" && <p className="hint">Coach is preparing additional insights…</p>}
     {study.coach_status === "unavailable" && <button onClick={() => void retryCoach()}>Retry coach insights</button>}
     {positions.length > 1 ? <div className="study-replay">

@@ -64,15 +64,15 @@ def parse_notes(raw, count):
     cleaned = []
     notation = re.compile(r"https?://|\b(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)\b")
     for note in notes:
-        if not isinstance(note, str) or not 40 <= len(note.strip()) <= 650:
-            raise ValueError("Invalid note length")
-        # Keep only conceptual sentences. Board moves always come from the
-        # separately validated examples, including when a model adds notation.
-        sentences = re.split(r"(?<=[.!?])\s+", note.strip())
-        text = " ".join(s for s in sentences if not notation.search(s)).strip()
-        if len(text) < 40:
+        if isinstance(note, str):
+            note = re.split(r"(?<=[.!?])\s+", note.strip())
+        if not isinstance(note, list) or not 1 <= len(note) <= 12 or any(not isinstance(s, str) for s in note):
+            raise ValueError("Invalid chapter lines")
+        # Board moves are supplied separately by the verified examples.
+        lines = [s.strip() for s in note if s.strip() and not notation.search(s)]
+        if not lines or len(" ".join(lines)) < 40 or any(len(s) > 300 for s in lines):
             raise ValueError("No usable conceptual note")
-        cleaned.append(text)
+        cleaned.append(lines)
     return cleaned
 
 

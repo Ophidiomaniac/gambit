@@ -58,7 +58,10 @@ Inference returns an object such as
 ```
 
 The formatter receives `{"task":"review","inferences":[...]}` only. It does not
-receive the board. It returns the review's `wrong` and `better` text fields.
+receive the board. It returns `played` and `alternative` arrays of up to eight short lines each.
+The review displays four lines per page and enables the board line on the
+last page of each section. Live exploration is limited to three sentences,
+while lesson notes can contain twelve lines per chapter, four per page.
 Other tasks use their own output shape. Unknown source IDs are rejected. The
 application does not prove that an inference follows from its cited data.
 

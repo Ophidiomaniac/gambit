@@ -162,7 +162,8 @@ def line_events(fen, moves, limit=6):
             break
         victim = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(move.to_square)
         facts = {"colour": colour_name(board.turn), "san": board.san(move),
-                 "piece": piece_at(board, move.from_square), "capture": board.is_capture(move),
+                 "piece": piece_at(board, move.from_square), "to": chess.square_name(move.to_square),
+                 "capture": board.is_capture(move),
                  "captured_piece": chess.piece_name(victim) if board.is_capture(move) and victim else None,
                  "check": board.gives_check(move), "castling": board.is_castling(move),
                  "promotion": chess.piece_name(move.promotion) if move.promotion else None}

@@ -165,42 +165,88 @@ def infer_explanation(move, learner_colour):
     return inferences, model, facts
 
 
-def preserve_review_context(first, second, facts):
-    """Keep the recorded mover and a supported reply visible after formatting."""
+def review_lines(value):
+    """Normalize legacy strings and new short-line arrays."""
+    from ml.coaching.exploration import plain_coach_text
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list) or any(not isinstance(line, str) for line in value):
+        raise ValueError("Expected review lines")
+    lines = [sentence.strip() for line in value for sentence in re.split(r"(?<=[.!?])\s+", line)
+             if sentence.strip()]
+    if not 1 <= len(lines) <= 8 or any(len(line) > 240 for line in lines):
+        raise ValueError("Expected one to eight short review lines")
+    clean = [plain_coach_text(line, "") for line in lines]
+    if not all(clean):
+        raise ValueError("Empty review line")
+    return clean
+
+
+def preserve_review_lines(played, alternative, facts):
+    """Keep concrete board facts and the supported continuation in the played section."""
     colour = (facts.get("colour") or "").title()
-    san = facts.get("move")
-    def contains_move(text, move):
-        return bool(move and re.search(r"(?<![A-Za-z0-9])" + re.escape(move) + r"(?![A-Za-z0-9])", text))
-    combined = first + " " + second
-    if san and not contains_move(combined, san):
-        first = f"{colour} played {san}. " + first
-    elif san and colour and colour.lower() not in combined.lower():
-        if contains_move(first, san):
-            first = first.replace(san, f"{colour}'s {san}", 1)
-        else:
-            second = second.replace(san, f"{colour}'s {san}", 1)
+    san = facts.get("move") or ""
+    targets = (facts.get("played_move_facts") or {}).get("attacks_enemy_pieces_after", [])
+    piece = (facts.get("played_move_facts") or {}).get("piece")
+    square = (facts.get("played_move_facts") or {}).get("to")
+    text = " ".join(played).lower()
+    if len(targets) >= 2 and piece and square:
+        targets = sorted(targets, key=lambda t: t["piece"] != "king")
+        names = " and ".join(f"the {t['piece']} on {t['square']}" for t in targets)
+        kind = "forks" if any(t["piece"] == "king" for t in targets) else "attacks"
+        if kind == "forks":
+            canonical = f"{colour}'s {san} forks {names}."
+            if played and san in played[0] and all(t["square"].lower() in played[0].lower() for t in targets):
+                played[0] = canonical
+            else:
+                played.insert(0, canonical)
+        elif not all(t["square"].lower() in text for t in targets):
+            played.insert(0, f"{colour}'s {san} attacks {names} with the {piece}.")
+    if not any(san in line for line in played):
+        played.insert(0, f"{colour} played {san}.")
     reply = facts.get("reply") or {}
-    replies = reply.get("san") or []
-    if replies and not contains_move(first + " " + second, replies[0]):
-        side = "White" if chess.Board(facts["after_fen"]).turn else "Black"
-        second += f" {side} can reply with {replies[0]}."
-    return first, second
+    moves = reply.get("uci") or []
+    if moves:
+        board = chess.Board(facts["after_fen"])
+        first = chess.Move.from_uci(moves[0])
+        if first in board.legal_moves:
+            side, first_san = ("White" if board.turn else "Black"), board.san(first)
+            board.push(first)
+            line = f"In the suggested line, {side} can play {first_san}."
+            if len(moves) > 1:
+                second = chess.Move.from_uci(moves[1])
+                if second in board.legal_moves and board.is_capture(second):
+                    victim = chess.PAWN if board.is_en_passant(second) else board.piece_type_at(second.to_square)
+                    next_side = "White" if board.turn else "Black"
+                    is_recapture = board.turn != chess.Board(facts["after_fen"]).turn and second.to_square == first.to_square and chess.Board(facts["after_fen"]).is_capture(first)
+                    if not is_recapture:
+                        played = [re.sub(r"\brecaptures\b", "captures", re.sub(r"\brecapture\b", "capture", line,
+                                  flags=re.I), flags=re.I) for line in played]
+                    line = (f"In the suggested line, {side} can play {first_san}, then {next_side} can capture "
+                            f"the {chess.piece_name(victim)} on {chess.square_name(second.to_square)} with {board.san(second)}.")
+            if first_san not in " ".join(played) or ("capture" in line and board.san(second) not in " ".join(played)):
+                played.insert(min(1, len(played)), line)
+    if facts.get("played_is_top_engine_move"):
+        alternative = [f"The engine also prefers {san}."]
+    best = (facts.get("best_move_facts") or {}).get("san")
+    if best and best not in " ".join(alternative):
+        alternative.insert(0, f"{colour} could instead play {best}.")
+    return played[:8], alternative[:8]
 
 
 def format_explanation(payload):
     if not payload:
         return None
     inferences, model, facts = payload
-    from ml.coaching.exploration import plain_coach_text
     try:
         text, _ = coach_chain.present("review", inferences)
         data = coach_chain.parse_object(text)
-        if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 300 for k in ("wrong", "better")):
-            return None
-        first = prompts.future_wording(plain_coach_text(data["wrong"], ""), facts)
-        second = prompts.future_wording(plain_coach_text(data["better"], ""), facts)
-        first, second = preserve_review_context(first, second, facts)
-        return first, second, model
+        played = [prompts.future_wording(line, facts) for line in
+                  review_lines(data.get("played", data.get("wrong")))]
+        alternative = [prompts.future_wording(line, facts) for line in
+                       review_lines(data.get("alternative", data.get("better")))]
+        played, alternative = preserve_review_lines(played, alternative, facts)
+        return played, alternative, model
     except (llm.CoachUnavailable, ValueError, KeyError, TypeError) as exc:
         log.warning("Coach formatting failed (%s)", type(exc).__name__)
         return None
@@ -218,15 +264,19 @@ def generate_explanation(move, learner_colour):
 def apply_explanation(position, move, result):
     if not result or not result[0] or not result[1]:
         return False
-    first, second, model = result
-    steps = [dict(s) for s in position.steps]
-    if move.label.lower() in ("brilliant", "great", "tricky"):
-        steps[0]["title"] = f"Why this {move.label.lower()} move stands out"
-        steps[1]["title"] = "What it creates"
-    elif move.label.lower() == "good":
-        steps[0]["title"] = "Why this move works"
-        steps[1]["title"] = "What it creates"
-    steps[0]["body"], steps[1]["body"] = first, second
+    played, alternative, model = result
+    original = position.steps
+    if len(original) < 2:
+        return False
+    steps = []
+    for section, lines, base in (("played", played, original[0]), ("alternative", alternative, original[1])):
+        if isinstance(lines, str):
+            lines = review_lines(lines)
+        pages = [lines[i:i + 4] for i in range(0, min(8, len(lines)), 4)]
+        for page, lines_on_page in enumerate(pages):
+            steps.append({**base, "section": section, "page": page + 1, "pages": len(pages),
+                          "lines": lines_on_page, "body": "\n".join(lines_on_page),
+                          "line_ready": page == len(pages) - 1})
     position.steps, position.model = steps, model
     return True
 

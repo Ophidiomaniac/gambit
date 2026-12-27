@@ -42,3 +42,10 @@ def test_stream_formats_without_reasoning(monkeypatch):
         return iter(["White ", "develops."])
     monkeypatch.setattr(llm, "stream", stream)
     assert "".join(coach_chain.stream("exploration", {"played": "Nf3"})) == "White develops."
+
+
+def test_live_feedback_stops_after_three_sentences():
+    chunks = iter(["White moves. Bl", "ack replies. The file opens. ", "Another idea."])
+    assert "".join(coach_chain.short_stream(chunks)).strip() == (
+        "White moves. Black replies. The file opens."
+    )

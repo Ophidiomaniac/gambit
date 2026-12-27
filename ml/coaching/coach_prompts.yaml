@@ -115,16 +115,44 @@ examples:
     - Uncertain threat: "The queen attacks two pieces, but one is defended.
       The line does not establish a material win." Evidence: move_delta.influence_after.attacks
   format: |
-    - Inference: "White played Nf7+, forking the king on h8 and queen on d8.
-      Black must answer the check." Review output: {"wrong":"Nf7+ checks the king
-      and attacks the queen on d8.","better":"Black must answer the check before
-      dealing with the knight's attack."}
-    - Inference: "Black can play ...Nxe4. White can respond dxe4 in the line."
-      Output: "Black can capture on e4 with ...Nxe4. White can respond with dxe4."
-    - Inference: "White has a passed pawn on d5. Its promotion depends on support."
-      Output: "White's d5 pawn is passed. It still needs support to promote."
-    - Preserve the opponent's key reply and any qualification. Do not turn
-      "can" into "will" or add a threat absent from the inferences.
+    Examples of preserving pointers in a review. Each output item is a short
+    display line. These examples are illustrative and use only supplied facts.
+    - Input pointers
+      1. White played Nf7+.
+      2. The knight forks the king on h8 and queen on d8.
+      3. Black can answer the check with Kg8 in the supplied line.
+      4. White can then capture the queen on d8 with Nxd8.
+      Output {"played":["White's Nf7+ forks the king on h8 and queen on d8.",
+      "In the suggested line, Black can play Kg8, then White can take the
+      queen with Nxd8."],"alternative":["The engine also prefers Nf7+."]}
+    - Input pointers
+      1. White played a3.
+      2. Black can play e5 in the suggested line.
+      3. White could instead play e4, controlling the centre.
+      4. Black can reply d5 to e4 in the suggested line.
+      Output {"played":["White's a3 leaves the centre unchanged.",
+      "Black can play e5 in the suggested line."],
+      "alternative":["White could play e4 to control d5 and f5.",
+      "Black can challenge the centre with d5."]}
+    - Input pointers
+      1. Black's bishop on b4 pins the knight on c3 to the king on e1.
+      2. The knight can still move along the pin if legal.
+      3. White can meet the pin with Bd2 in the supplied line.
+      Output {"played":["Black's bishop on b4 pins the c3 knight to the king on e1.",
+      "The knight cannot move off the pin if that exposes the king.",
+      "White can meet the pin with Bd2 in the suggested line."],
+      "alternative":["No stronger alternative is established in the supplied line."]}
+    - Input pointers
+      1. Black can capture with ...Nxe4.
+      2. White can respond dxe4 in the line.
+      3. The line does not prove a material win.
+      Output {"played":["Black can capture on e4 with ...Nxe4.",
+      "White can respond with dxe4 in the line.",
+      "The line does not establish a material win."],
+      "alternative":["The supplied evidence gives no alternative."]}
+    - Keep each distinct tactical fact and move order. Merge duplicates only.
+      Never change "can" to "will" unless the supplied line establishes it.
+      Do not invent a continuation to make a page longer.
 
 tasks:
   review:
@@ -132,17 +160,18 @@ tasks:
       Identify the main idea of the played move and the strongest supported
       alternative or reply. For good or standout moves explain their strengths.
     format: |
-      Return only JSON with strings "wrong" and "better". Each is one short
-      sentence. Together give a concise 2–3 line review. For positive moves,
-      describe strengths in both fields. Preserve the played move, the most
-      important opponent reply or alternatives, and any decisive consequence.
-      Keep each string below 240 characters. Do not add facts while shortening.
+      Return only JSON {"played":["short line"],"alternative":["short line"]}.
+      Each array contains 1–8 short, distinct lines. Use up to four lines per
+      display page. Preserve the mover, concrete tactic, squares, opponent's
+      supported reply and decisive continuation. Explain the alternative from
+      the original position. For standout moves, explain their strengths.
+      Include uncertainty when appropriate. Avoid filler and repeated lines.
   exploration:
     inference: |
       Explain only the selected explored move and its immediate effect.
       A verified reply may illustrate the effect. Do not prescribe a future lesson.
     format: |
-      Return 2–3 short sentences of plain text. Explain the move and why it matters.
+      Return 2–3 short lines of plain text. Explain the move and why it matters.
   hint:
     inference: |
       Explain the attempted move and one conceptual cue. Never disclose the
@@ -154,11 +183,13 @@ tasks:
       For each chapter, identify a distinct concept, why it matters and a
       practical recognition cue. Include the chapter's zero-based section index
       in each inference and cover every chapter. Supply enough detail for a
-      45–75 word explanation. Respect engine warnings about inferior moves.
+      4–12 short lines of explanation. Respect engine warnings about inferior moves.
       Do not invent examples, historical claims, links or variations.
     format: |
-      Return only JSON {"notes":["chapter explanation"]}, one entry per chapter
-      in order. Each note is 45–75 words. Avoid algebraic notation.
+      Return only JSON {"notes":[["short line","short line"]]}, one array per
+      chapter in order. Use up to 12 distinct short lines per chapter, with
+      the most useful facts first. The UI displays four lines at a time.
+      Avoid algebraic notation.
   opening:
     inference: |
       Explain the played move, the verified alternative and how each relates
