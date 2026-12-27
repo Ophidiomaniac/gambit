@@ -61,7 +61,8 @@ def stats(db):
     counts = dict(db.execute(select(NotationAttempt.status, func.count(NotationAttempt.id))
                              .group_by(NotationAttempt.status)).all())
     current = active(db)
-    return {"rating": rating(db), "completed": counts.get("correct", 0) + counts.get("wrong", 0),
+    from ml.notation.progress import inventory
+    return {"inventory": inventory(db), "rating": rating(db), "completed": counts.get("correct", 0) + counts.get("wrong", 0),
             "correct": counts.get("correct", 0), "active": view(current) if current else None}
 
 

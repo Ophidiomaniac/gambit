@@ -133,3 +133,19 @@ def test_board_density_increases_gradually():
         medians.append(median)
     assert medians[0] <= 3
     assert all(1 <= b - a <= 5 for a, b in zip(medians, medians[1:]))
+
+def test_notation_inventory_and_tutorial(client):
+    stats = client.get("/api/notation/stats").json()
+    assert stats["inventory"]["total"] > 100
+    assert stats["inventory"]["solved"] == stats["inventory"]["mastered"] == 0
+    profile = client.get("/api/coach/progress").json()["notation_progress"]
+    assert profile == stats["inventory"]
+    guide = client.get("/api/notation/tutorial").json()["sections"]
+    assert len(guide) == 5 and all(len(s["examples"]) == 5 for s in guide)
+    for section in guide:
+        for example in section["examples"]:
+            assert len(example["steps"]) >= 3
+            for step in example["steps"]:
+                assert step["text"] and step["fen"]
+                if step["arrow"]:
+                    assert chess.Move.from_uci(step["arrow"]) in chess.Board(step["fen"]).legal_moves

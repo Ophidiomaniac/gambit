@@ -176,7 +176,8 @@ def report(db):
     puzzle_solved = db.scalar(select(func.count(func.distinct(PuzzleAttempt.puzzle_id)))
                              .join(Puzzle, Puzzle.id == PuzzleAttempt.puzzle_id)
                              .where(Puzzle.active.is_(True), PuzzleAttempt.status == "solved")) or 0
-    return {"game_results": game_results, "phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
+    from ml.notation.progress import inventory as notation_inventory
+    return {"notation_progress": notation_inventory(db), "game_results": game_results, "phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
             "opening_report": opening_report, "analyzed_games": analyzed_games,
             "incomplete_theme_games": incomplete_themes,
             "ratings": ratings, "retained_labels": dict(retained_labels), "retained_traits": dict(retained_traits),

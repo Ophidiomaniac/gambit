@@ -14,6 +14,12 @@ class NotationAnswer(BaseModel):
     give_up: bool = False
 
 
+@router.get("/tutorial")
+def tutorial():
+    from ml.notation.tutorial import tutorial as guided_tutorial
+    return guided_tutorial()
+
+
 @router.get("/stats")
 def stats(db: Session = Depends(get_db)):
     return service.stats(db)

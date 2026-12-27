@@ -40,7 +40,7 @@ export function ActivityView({active}:{active:boolean}){
     {error&&<p className="error">{error}</p>}
     {report&&<><div className="profile-ratings"><ProgressCharts report={report} duration={duration} setDuration={setDuration}/></div>
       <MoveStatistics report={report}/>
-      <div className="profile-grid"><ResultsTable results={report.game_results??[]} duration={duration}/><TrainingProgress progress={report.training_progress}/></div>
+      <div className="profile-grid"><ResultsTable results={report.game_results??[]} duration={duration}/><TrainingProgress progress={report.training_progress} notation={report.notation_progress}/></div>
       <div className="profile-grid"><StudyReports report={report}/>{Calendar()}</div></>}
     {!report&&Calendar()}
     {tip&&<div className="activity-tooltip" role="tooltip" style={{left:tip.left,top:tip.top,transform:tip.top>120?"translateY(-100%)":undefined}}>

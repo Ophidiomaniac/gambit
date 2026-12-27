@@ -114,3 +114,18 @@ h4 { font-size: var(--type-compact); line-height: 1.35; }
 .notation-sequence span{border:1px solid #445255;border-radius:5px;padding:4px 7px;color:#aabbb7}
 .notation-sequence span.current{color:#ffe2ad;border-color:#e5a75a;background:#493c2c}
 .notation-sequence span.played{color:#8bdab5;background:#263c34}
+
+.notation-inventory{margin-top:12px}
+.notation-inventory .report-track{margin-bottom:6px}
+.guide-sections{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px}
+.guide-sections button{font-size:var(--type-compact);padding:7px 10px}
+.guide-sections .active{background:#30463e;border-color:#70b99e;color:#a3e5cc}
+.guide-coach{padding:16px 18px}
+.guide-coach h2{margin:8px 0}
+.guide-example{display:flex;align-items:center;gap:8px;font-size:var(--type-compact);color:#b6c9c4}
+.guide-example select{min-width:0;max-width:100%;flex:1}
+.guide-text{line-height:1.55;font-size:var(--type-body);min-height:4.5em}
+@media(max-width:760px){
+  .notation-guide .guide-coach{order:0;width:100%}
+  .notation-guide .notation-panel>p{order:2}
+}

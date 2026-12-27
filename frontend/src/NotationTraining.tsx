@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Board, squares } from "./Board";
+import { NotationTutorial } from "./NotationTutorial";
 import { post, type BoardInfo } from "./api";
 
 type Kind="square"|"move"|"capture"|"check"|"mate"|"disambiguation"|"castle"|"promotion"|"en_passant"|"sequence";
@@ -7,7 +8,8 @@ type Exercise={id:number;kind:Kind;fen:string;prompt:string;status:"active"|"cor
   rating:number;rating_before:number;rating_change:number|null;time_limit:number|null;elapsed_ms:number;
   repeat_count:number;solves_after:number;answer:string|null;explanation:string|null;
   sans:string[];ply:number;last_uci:string|null;updates?:{fen:string;uci:string;san:string}[]};
-type Stats={rating:number;completed:number;correct:number;active:Exercise|null};
+type Inventory={total:number;seen:number;solved:number;mastered:number;available:number};
+type Stats={rating:number;completed:number;correct:number;active:Exercise|null;inventory:Inventory};
 const names:Record<Kind,string>={square:"Find a square",move:"Read a move",capture:"Read a capture",
   check:"Find a check",mate:"Find a mate",disambiguation:"Identify the right piece",
   castle:"Read castling",promotion:"Read a promotion",en_passant:"Read en passant",sequence:"Read a sequence"};
@@ -72,8 +74,11 @@ export function NotationTraining(){
         await new Promise(resolve=>window.setTimeout(resolve,reduced?80:300));
       }
       accept(result);setPreview(null);
-      if(result.status!=="active")setStats(old=>old?{...old,rating:result.rating,completed:old.completed+1,
-        correct:old.correct+Number(result.status==="correct"),active:null}:old);
+      if(result.status!=="active"){
+        setStats(old=>old?{...old,rating:result.rating,completed:old.completed+1,
+          correct:old.correct+Number(result.status==="correct"),active:null}:old);
+        void api<Stats>("stats").then(setStats).catch(()=>{});
+      }
     }catch(e){setError((e as Error).message)}
     finally{setBusy(false)}
   }
@@ -103,13 +108,9 @@ export function NotationTraining(){
       <h1>Notation training</h1><p>Learn to read squares and moves, one small exercise at a time.</p></div>
       <button onClick={()=>setTutorial(!tutorial)} aria-expanded={tutorial}>{tutorial?"Close tutorial":"Tutorial"}</button>
     </div>
-    {tutorial&&<section className="card notation-tutorial"><h2>Reading the board</h2>
-      <p>With White at the bottom, files run from a to h, left to right. Ranks run from 1 to 8, bottom to top. The square e4 is where file e meets rank 4.</p>
-      <h3>Reading a move</h3><p>Letters identify pieces. K is king, Q queen, R rook, B bishop and N knight. Pawns have no letter. Nf3 means a knight moves to f3. e4 means a pawn moves to e4.</p>
-      <h3>Special symbols</h3><p>x means capture, + means check, and # means checkmate. O-O is kingside castling and O-O-O queenside castling. e8=Q means a pawn promotes to a queen.</p>
-      <h3>Choosing between pieces</h3><p>When two identical pieces can reach the same square, an extra file or rank identifies the mover. Nbd2 means the knight on the b-file moves to d2. N3d2 means the knight on rank 3 moves to d2.</p>
-      <p className="hint">The notation is always supplied. Your job is to interpret it, not find the strongest move.</p>
-    </section>}
+    {tutorial&&<>{active&&limit!==null&&<p className="hint">Your current timed exercise continues while the tutorial is open.</p>}
+      <NotationTutorial/></>}
+    {!tutorial&&<>
     {error&&<p className="error" role="alert">{error}</p>}
     <div className="notation-layout">
       <section className="notation-board">
@@ -123,7 +124,14 @@ export function NotationTraining(){
       </section>
       <aside className="notation-panel">
         <section className="card"><h2>Notation rating</h2><div className="notation-rating">{stats?.rating??"—"}</div>
-          <p className="hint">{stats?.correct??0} correct · {stats?.completed??0} completed</p>
+          <p className="hint">{stats?.correct??0} correct · {stats?.completed??0} attempts</p>
+          {stats?.inventory&&<div className="notation-inventory">
+            <div className="report-track" role="progressbar" aria-label="Distinct positions solved"
+              aria-valuemin={0} aria-valuemax={stats.inventory.total||1} aria-valuenow={stats.inventory.solved}>
+              <i style={{width:(100*stats.inventory.solved/Math.max(1,stats.inventory.total))+"%"}}/></div>
+            <p className="hint">{stats.inventory.solved} / {stats.inventory.total} distinct positions solved</p>
+            <p className="hint">{stats.inventory.seen} seen · {stats.inventory.mastered} mastered · {stats.inventory.available} available</p>
+          </div>}
           <p className="hint">Starts at 0. Speed, difficulty and repeat exposure affect small rating changes.</p></section>
         {exercise&&<section className="card notation-task">
           <span className="pill">{names[exercise.kind]}</span>
@@ -150,5 +158,6 @@ export function NotationTraining(){
         </section>
       </aside>
     </div>
+    </>}
   </div>;
 }
