@@ -75,3 +75,17 @@ def test_game_puzzle_completion_counts_unique_positions_after_retry(client, monk
     assert client.post(url, json={"uci": "d2d4", "attempt": "b" * 32}).json()["correct"]
     progress = client.get("/api/coach/progress").json()["training_progress"]["game_puzzles"]
     assert progress == {"total": 1, "solved": 1, "remaining": 0}
+
+
+def test_accepted_practice_move_describes_its_own_piece():
+    import chess
+    from ml.coaching.move_facts import describe_move
+    from ml.coaching.training import choice_explanation
+    board = chess.Board("4k3/8/8/8/8/8/5P2/2B1K3 w - - 0 1")
+    pawn = describe_move(board, chess.Move.from_uci("f2f4"))
+    bishop = describe_move(board, chess.Move.from_uci("c1g5"))
+    text = choice_explanation(pawn, bishop, True, [])
+    assert "f4 moves the pawn from f2 to f4" in text
+    assert "bishop" not in text
+    wrong = choice_explanation(pawn, bishop, False, [])
+    assert "Bg5 moves the bishop from c1 to g5" in wrong

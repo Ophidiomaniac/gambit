@@ -92,6 +92,25 @@ def examine_choice(board, chosen):
         return None, []
 
 
+def choice_explanation(chosen_facts, best_facts, correct, punishment):
+    if correct:
+        explanation = f"{chosen_facts['san']} is a top or closely rated engine choice."
+        explanation += f" {chosen_facts['san']} moves the {chosen_facts['piece']} from {chosen_facts['from']} to {chosen_facts['to']}."
+        return explanation
+    explanation = f"Stockfish prefers {best_facts['san']} compared to {chosen_facts['san']}."
+    if best_facts.get("checkmate"):
+        explanation += " The preferred move delivers checkmate."
+    elif best_facts.get("captures"):
+        explanation += f" The preferred move captures a {best_facts['captures']}."
+    elif best_facts.get("gives_check"):
+        explanation += " The preferred move gives check."
+    else:
+        explanation += f" {best_facts['san']} moves the {best_facts['piece']} from {best_facts['from']} to {best_facts['to']}."
+    if punishment:
+        explanation += f" The opponent can reply {punishment[1]}."
+    return explanation
+
+
 def answer(db, analysis_id, ply, uci, attempt):
     entry = next(((m, f) for r, _, m, f in pool(db) if r.id == analysis_id and m.ply == ply), None)
     if not entry:
@@ -126,20 +145,7 @@ def answer(db, analysis_id, ply, uci, attempt):
             correct = loss <= 35
     chosen_facts = describe_move(board, chosen)
     best_facts = describe_move(board, chess.Move.from_uci(best["uci"][0]))
-    if correct:
-        explanation = f"{chosen_facts['san']} is a top or closely rated engine choice."
-    else:
-        explanation = f"Stockfish prefers {best_facts['san']} compared to {chosen_facts['san']}."
-    if best_facts.get("checkmate"):
-        explanation += " The preferred move delivers checkmate."
-    elif best_facts.get("captures"):
-        explanation += f" The preferred move captures a {best_facts['captures']}."
-    elif best_facts.get("gives_check"):
-        explanation += " The preferred move gives check."
-    else:
-        explanation += f" It moves the {best_facts['piece']} from {best_facts['from']} to {best_facts['to']}."
-    if punishment and not correct:
-        explanation += f" The opponent can reply {punishment[1]}."
+    explanation = choice_explanation(chosen_facts, best_facts, correct, punishment)
     rating_update(db, move, correct, attempt)
     if correct:
         key = f"game-puzzle-solved:{analysis_id}:{ply}"
