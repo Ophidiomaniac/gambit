@@ -132,3 +132,7 @@
     white-space: nowrap;
   }
 }
+
+.library-analysis-depth{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 18px}
+.library-analysis-depth label{display:flex;align-items:center;gap:8px;font-weight:600}
+.library-analysis-depth select{width:auto}

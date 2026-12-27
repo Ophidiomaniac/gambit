@@ -14,7 +14,8 @@ def test_adaptive_baseline_and_critical_recheck():
     before, after = score(30), score(-180)
     lines = [{"uci": ["e2e4"], "numeric": 30, "depth": 10}]
     settings = {"mode": "standard", "seconds": .8, "depth": 20, "multipv": 3}
-    assert adaptive.baseline(settings)["depth"] < settings["depth"]
+    assert adaptive.baseline(settings)["depth"] == 20
+    assert adaptive.baseline(settings)["seconds"] is None
     calls = []
     def evaluate(engine, position, limits, run):
         calls.append(limits)
@@ -77,3 +78,16 @@ def test_deep_verification_uses_depth_not_time(monkeypatch):
     assert result is not None and cost == 8
     assert all(c["seconds"] == 4 and c["depth"] == 28 for c in calls)
     assert adaptive.baseline({"mode": "deep"})["depth"] == 23
+
+
+def test_every_review_preset_has_a_depth_floor_without_a_time_cap():
+    for mode, depth in [("quick", 18), ("standard", 20), ("deep", 23)]:
+        limits = adaptive.baseline({"mode": mode, "seconds": .01, "depth": 5})
+        assert limits["depth"] == depth >= adaptive.MIN_REVIEW_DEPTH
+        assert limits["seconds"] is None
+
+
+def test_selected_review_depth_is_the_baseline():
+    assert adaptive.baseline({"mode": "deep", "requested_depth": 18})["depth"] == 18
+    assert adaptive.baseline({"mode": "deep", "requested_depth": 30})["depth"] == 30
+    assert adaptive.baseline({"mode": "deep", "requested_depth": 18})["seconds"] is None

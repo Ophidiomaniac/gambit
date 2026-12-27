@@ -15,6 +15,13 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
   const [colour,setColour]=useTabState<string>("library-colour",""),[outcome,setOutcome]=useTabState<string>("library-outcome","");
   const [search,setSearch]=useTabState<string>("library-search",""),[revision,setRevision]=useState(0);
   const [loading,setLoading]=useState(false);
+  const [analysisDepth,setAnalysisDepth]=useState(()=>{
+    try{const n=Number(localStorage.getItem("gambit-library-depth"));return n>=18&&n<=32&&Number.isInteger(n)?n:23}
+    catch{return 23}
+  });
+  useEffect(()=>{
+    try{localStorage.setItem("gambit-library-depth",String(analysisDepth))}catch{}
+  },[analysisDepth]);
   const [source,setSource]=useState(""),[pgn,setPgn]=useState(""),[pgnColour,setPgnColour]=useState("white");
   const listTop=useRef<HTMLDivElement>(null);
   useEffect(()=>{
@@ -61,7 +68,7 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
   async function openOrAnalyze(g:LibraryGame){
     if(g.analysis_status==="complete"){openGame(g.id);return}
     try{
-      await reviewRequest("games/"+g.id,{mode:"standard"});
+      await reviewRequest("games/"+g.id,{mode:"deep",depth:analysisDepth});
       setRevision(r=>r+1);openGame(g.id);
     }catch(e){setError((e as Error).message)}
   }
@@ -124,6 +131,12 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
     </section>
     <section className="card library-card"><div className="row"><h2>Saved games</h2><span className="pill">{total} games</span></div>
       <p className="hint">Filter saved games and open them for analysis or review.</p>
+      <div className="library-analysis-depth">
+        <label>Default analysis depth <select value={analysisDepth} onChange={e=>setAnalysisDepth(Number(e.target.value))}>
+          {Array.from({length:15},(_,i)=>i+18).map(d=><option key={d} value={d}>Depth {d}</option>)}
+        </select></label>
+        <small className="hint">Used for new analyses. Higher depths take longer. Critical positions may be checked deeper.</small>
+      </div>
       <div className="filters">
         <label>Search<input placeholder="Player or opening" value={search} onChange={e=>filter(setSearch,e.target.value)}/></label>
         <label>Source<select value={source} onChange={e=>filter(setSource,e.target.value)}><option value="">All</option>

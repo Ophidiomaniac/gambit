@@ -2,16 +2,18 @@
 import chess
 import chess.engine
 
+MIN_REVIEW_DEPTH = 18
+
 POLICIES = {
-    "quick": {"base_seconds": .12, "base_depth": 14, "extra_seconds": .6, "game_extra_seconds": 8, "max_depth": 20},
-    "standard": {"base_seconds": .35, "base_depth": 17, "extra_seconds": 1.8, "game_extra_seconds": 30, "max_depth": 25},
+    "quick": {"base_seconds": None, "base_depth": 18, "extra_seconds": .6, "game_extra_seconds": 8, "max_depth": 20},
+    "standard": {"base_seconds": None, "base_depth": 20, "extra_seconds": 1.8, "game_extra_seconds": 30, "max_depth": 25},
     "deep": {"base_seconds": None, "base_depth": 23, "extra_seconds": 5, "game_extra_seconds": 90, "max_depth": 32},
 }
 
 
 def baseline(settings):
     policy = POLICIES[settings.get("mode", "standard")]
-    return {**settings, "seconds": policy["base_seconds"], "depth": policy["base_depth"]}
+    return {**settings, "seconds": None, "depth": max(MIN_REVIEW_DEPTH, settings.get("requested_depth") or policy["base_depth"])}
 
 
 def reason(board, move, before, after, lines):
@@ -76,7 +78,7 @@ def deep_target(board, move, before, after, lines):
 def refine(engine, evaluate, board, move, before, after, lines, settings, run_id, remaining):
     if settings.get("mode") == "deep":
         depth, why = deep_target(board, move, before, after, lines)
-        if not depth:
+        if not depth or depth <= (settings.get("requested_depth") or POLICIES["deep"]["base_depth"]):
             return None, 0
         # The baseline already reached depth 23. Bound extra work by position
         # so a difficult MultiPV search cannot monopolize all workers.
@@ -106,7 +108,7 @@ def refine(engine, evaluate, board, move, before, after, lines, settings, run_id
     if new_depth <= old_depth:
         return None, cost
     after_depth = max((line.get("depth") or 0 for line in next_lines), default=new_depth)
-    if after_depth < new_depth - 2:
+    if after_depth < max(MIN_REVIEW_DEPTH, new_depth - 2):
         return None, cost
     deep_before = {**deep_before, "adaptive": {"reason": why, "depth": new_depth}}
     return (deep_before, deep_lines, deep_after, next_lines), cost

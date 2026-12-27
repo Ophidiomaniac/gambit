@@ -26,14 +26,15 @@ from app import review_progress
 router = APIRouter(prefix="/api/reviews", tags=["reviews"])
 review_lock = threading.Lock()
 MODES = {
-    "quick": {"seconds": .12, "depth": 14, "multipv": 3},
-    "standard": {"seconds": .8, "depth": 20, "multipv": 3},
-    "deep": {"seconds": 3.0, "depth": 25, "multipv": 3},
+    "quick": {"seconds": None, "depth": 18, "multipv": 3},
+    "standard": {"seconds": None, "depth": 20, "multipv": 3},
+    "deep": {"seconds": None, "depth": 23, "multipv": 3},
 }
 
 
 class ReviewRequest(BaseModel):
-    mode: str = Field(default="standard", pattern=r"^(quick|standard|deep)$")
+    mode: str = Field(default="deep", pattern=r"^(quick|standard|deep)$")
+    depth: int | None = Field(default=None, ge=18, le=32)
 
 
 def parse_game(pgn):
@@ -59,6 +60,8 @@ def evaluate(engine, board, settings, run_id):
     count = min(settings["multipv"], board.legal_moves.count())
     infos = engine.analyse(board, chess.engine.Limit(time=settings["seconds"], depth=settings["depth"]),
                            multipv=count, game=run_id)
+    if settings["seconds"] is None and (not infos or infos[0].get("depth", 0) < adaptive.MIN_REVIEW_DEPTH):
+        raise ValueError("Stockfish did not reach the minimum review depth of 18")
     lines = []
     for info in infos:
         cursor = board.copy()
@@ -289,6 +292,8 @@ def start_review(game_id: int, body: ReviewRequest, tasks: BackgroundTasks, db: 
             db.add(run)
         run.status, run.mode, run.total, run.completed, run.error = "pending", body.mode, len(moves), 0, None
         run.settings = {**MODES[body.mode], "classifier": CLASSIFIER_VERSION}
+        if body.depth is not None:
+            run.settings = {**run.settings, "depth": body.depth, "requested_depth": body.depth}
         db.commit()
         result = run_data(run)
         tasks.add_task(run_review, run.id, db.get_bind())
