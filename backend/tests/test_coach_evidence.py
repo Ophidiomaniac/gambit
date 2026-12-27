@@ -129,3 +129,16 @@ def test_engine_suggestions_use_future_wording():
     facts = evidence.position_evidence(played)
     assert prompts.future_wording("White played e4. In the recorded game, Black responded with c5.", facts) == (
         "White played e4. Black can respond with c5.")
+
+def test_review_prompt_contains_full_boards_and_only_hypothetical_lines():
+    board = chess.Board()
+    move = sample(board, "a2a3", "e2e4")
+    facts = evidence.position_evidence(move, rich=True)
+    messages = prompts.review_messages(facts)
+    import json
+    context = json.loads(messages[1]["content"])
+    assert context["before"]["pieces"]["white"]["king"] == ["e1"]
+    assert "a3" in context["after"]["pieces"]["white"]["pawn"]
+    assert context["alternatives_from_before"][0]["moves"][0] == {"colour": "white", "san": "e4"}
+    assert "2–3 line" in messages[0]["content"]
+    assert "Do not output this checklist" in messages[0]["content"]

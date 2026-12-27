@@ -95,54 +95,34 @@ def save_line(db, analysis_id, root, moves, title, annotations=None):
 
 
 def fallback_steps(move, reply, best):
-    played = chess.Board(move.fen_before)
-    played_move = chess.Move.from_uci(move.uci)
-    facts = describe_move(played, played_move)
-    played_text = f"The played move {move.san} moved the {facts['piece']} from {facts['from']} to {facts['to']}."
+    """Short, board-derived fallback while the model is unavailable."""
+    board = chess.Board(move.fen_before)
+    played = chess.Move.from_uci(move.uci)
+    facts = describe_move(board, played)
+    side = facts.get("side", getattr(move, "colour", "side")).capitalize()
+    played_text = f"{side} moves the {facts.get('piece', 'piece')} from {facts.get('from', '?')} to {facts.get('to', '?')} with {move.san}."
     if reply:
-        played_text += f" One suggested future continuation starts {reply['san'][0]}."
-        first = chess.Board(move.fen_after)
-        response = chess.Move.from_uci(reply["uci"][0])
-        rf = describe_move(first, response)
-        if rf.get("captures"):
-            played_text += f" This captures a {rf['captures']}."
-        elif rf.get("gives_check"):
-            played_text += " This gives check."
-        played_text += " Play through the line to see the consequences."
+        played_text += f" A suggested future continuation starts {reply['san'][0]}."
+    if best and best["uci"][0] != move.uci:
+        alternative = describe_move(board, chess.Move.from_uci(best["uci"][0]))
+        best_text = f"Stockfish prefers {best['san'][0]} compared to {move.san}."
+        if alternative.get("checkmate"):
+            best_text += " It delivers checkmate."
+        elif alternative.get("gives_check"):
+            best_text += " It gives check."
+        elif alternative.get("captures"):
+            best_text += f" It captures a {alternative['captures']}."
+    elif best:
+        best_text = f"The engine also chooses {move.san} as its top move."
+        if len(best["san"]) > 1:
+            best_text += f" The suggested line continues {best['san'][1]}."
     else:
-        played_text += " No verified opponent continuation is stored for this position."
-    best_text = "No verified alternative is stored."
-    if best:
-        from ml.coaching.exploration import move_description
-
-        best_move = chess.Move.from_uci(best["uci"][0])
-        comparison = f"Stockfish prefers {best['san'][0]} compared to {move.san}. " if best_move != played_move else ""
-        best_text = comparison + move_description(played, best_move)
-        if move.label.lower() in ("brilliant", "great", "tricky") and best_move == played_move:
-            line_board = played.copy(stack=False)
-            line_board.push(played_move)
-            pv = best.get("uci", [])
-            if len(pv) >= 3:
-                reply_move = chess.Move.from_uci(pv[1])
-                follow_move = chess.Move.from_uci(pv[2])
-                if reply_move in line_board.legal_moves:
-                    reply_san = line_board.san(reply_move)
-                    captures_offer = line_board.is_capture(reply_move) and reply_move.to_square == played_move.to_square
-                    line_board.push(reply_move)
-                    if follow_move in line_board.legal_moves:
-                        follow_san = line_board.san(follow_move)
-                        if captures_offer:
-                            best_text += f" If {reply_san} accepts the offered piece, the engine line answers with {follow_san}."
-                            if line_board.gives_check(follow_move):
-                                best_text += " That reply comes with check."
-                        else:
-                            best_text += f" The engine's strongest continuation after {move.san} is {reply_san}, followed by {follow_san}."
+        best_text = "No verified alternative is available."
     if move.label.lower() in ("brilliant", "great", "tricky"):
-        from ml.coaching.exploration import move_description
-        played_text = move_description(played, played_move) + " " + played_text
         return [{"title": f"Why this {move.label.lower()} move stands out", "body": played_text, "line_id": None},
                 {"title": "What it creates", "body": best_text, "line_id": None}]
-    return [{"title": "What went wrong" if move.label.lower() == "blunder" else "What could be better", "body": played_text, "line_id": None},
+    return [{"title": "What went wrong" if move.label.lower() == "blunder" else "What could be better",
+             "body": played_text, "line_id": None},
             {"title": "What to play instead", "body": best_text, "line_id": None}]
 
 
@@ -180,29 +160,13 @@ def generate_explanation(move, learner_colour):
     """Generate a coach response from a completed engine result, without a database connection."""
     facts = evidence.position_evidence(move, rich=True)
     facts["learner_colour"] = learner_colour
-    if move.label.lower() in ("brilliant", "great", "tricky"):
-        question = (f"This move was classified {move.label}. Return a JSON object with exactly two string fields. "
-            "wrong should explain what makes the played move strong, surprising, or difficult to meet, with "
-            "the concrete chess idea behind the classification. better should explain what the move creates "
-            "or threatens and why the opponent's strongest response matters. Do not invent a sacrifice, "
-            "combination, or threat. If the evidence does not establish why it stands out, say what the "
-            "supplied lines do show. No markdown. Refer only to supplied legal lines.")
-    elif move.label.lower() == "good":
-        question = ("Return a JSON object with exactly two string fields. wrong should explain why the played "
-            "move works in this position, including whether it is forced or standard opening play. better should "
-            "explain the resulting idea and what to watch for in the verified continuation. "
-            "Do not invent a mistake or a sacrifice. No markdown. Refer only to supplied legal lines.")
-    else:
-        question = ("Return a JSON object with exactly two string fields: wrong (why the played move is worse "
-            "and how the opponent can respond) and better (what the top move achieves, why it matters "
-            "compared to the played move, and one idea to recognise next time). No markdown. Refer only to supplied legal lines.")
     from ml.coaching.exploration import plain_coach_text
-    prompt = prompts.messages(facts, [], question)
+    prompt = prompts.review_messages(facts)
     try:
         text, model = llm.complete(prompt, reasoning_budget=1024, max_tokens=2048, visible_limit=4000)
         start, end = text.find("{"), text.rfind("}")
         data = json.loads(text[start:end + 1]) if start >= 0 else {}
-        if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 1800 for k in ("wrong", "better")):
+        if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 300 for k in ("wrong", "better")):
             return None
         return (prompts.future_wording(plain_coach_text(data["wrong"], ""), facts),
                 prompts.future_wording(plain_coach_text(data["better"], ""), facts), model)
