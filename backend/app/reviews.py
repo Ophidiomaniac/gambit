@@ -8,7 +8,7 @@ from ml.endgames import syzygy
 import chess.pgn
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.classification import CLASSIFIER_VERSION, classify, score_data
@@ -292,6 +292,14 @@ def start_review(game_id: int, body: ReviewRequest, tasks: BackgroundTasks, db: 
         raise
 
 
+def coaching_progress(db, run_id):
+    total, completed = db.execute(select(
+        func.count(CoachPosition.ply),
+        func.count(case((CoachPosition.model.notin_(("board-rules", "verified-line")), 1)))
+    ).where(CoachPosition.analysis_id == run_id)).one()
+    return {"completed": completed, "total": total}
+
+
 @router.get("/{run_id}")
 def review_detail(run_id: int, db: Session = Depends(get_db)):
     run = db.get(GameAnalysis, run_id)
@@ -304,6 +312,8 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
                                 else (("complete" if has_previous else "failed"), "Review interrupted by restart"))
         db.commit()
     result = run_data(run)
+    if run.settings.get("phase") == "coaching" and run.settings.get("study_built"):
+        result["coach_progress"] = coaching_progress(db, run_id)
     result["moves"] = []
     result["branches"] = []
     result["coaching"] = {}

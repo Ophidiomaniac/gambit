@@ -352,7 +352,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <div className="controls"><label>Preset<select value={mode} onChange={e=>setMode(e.target.value)}>
             <option value="quick">Quick</option><option value="standard">Standard</option><option value="deep">Deep</option></select></label>
             <button className="primary" disabled={!!working} onClick={()=>void startReview()}>{working?"Analysing…":moves.length?"Reanalyse":"Analyse game"}</button></div>
-          {working&&<p className="hint">{run?.settings.phase==="coaching"?"Preparing saved coach explanations…":`${run?.completed??0} / ${run?.total??0} plies`}</p>}
+          {working&&(run?.settings.phase==="coaching"?<div className="coach-preparation" role="status">
+            <p className="hint">Preparing saved coach explanations… {run.coach_progress?
+              `${run.coach_progress.completed} / ${run.coach_progress.total} moves`:""}</p>
+            {run.coach_progress&&run.coach_progress.total>0&&<div className="report-track" role="progressbar"
+              aria-label="Coach explanations" aria-valuemin={0} aria-valuemax={run.coach_progress.total}
+              aria-valuenow={run.coach_progress.completed}><i style={{width:100*run.coach_progress.completed/run.coach_progress.total+"%"}}/></div>}
+          </div>:<p className="hint">{`${run?.completed??0} / ${run?.total??0} plies`}</p>)}
           {run?.status==="coach_failed"&&<button className="primary" onClick={()=>void retryCoach()}>Retry coaching</button>}
         </section>
       </aside>

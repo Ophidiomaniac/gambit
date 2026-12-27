@@ -114,3 +114,21 @@ def test_defended_pawn_fork_is_not_a_brilliant_sacrifice():
     assert not genuine_offer(board, move)
     assert not tactical_offer(board, move, lines[0])
     assert classify(board, move, before, after, lines)[0] == "Great"
+
+def test_coaching_progress_counts_saved_moves(client):
+    from app.database import get_db
+    from app.main import app
+    from app.reviews import coaching_progress
+    from app.study_models import CoachPosition
+    session = app.dependency_overrides[get_db]()
+    db = next(session)
+    try:
+        for ply, model in enumerate(("board-rules", "verified-line", "local-model"), 1):
+            db.add(CoachPosition(analysis_id=42, ply=ply, steps=[], model=model))
+        db.commit()
+        assert coaching_progress(db, 42) == {"completed": 1, "total": 3}
+        db.get(CoachPosition, (42, 1)).model = "local-model"
+        db.commit()
+        assert coaching_progress(db, 42) == {"completed": 2, "total": 3}
+    finally:
+        session.close()
