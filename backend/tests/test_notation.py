@@ -71,7 +71,7 @@ def test_sequence_and_one_chance(client, monkeypatch):
     assert solved["status"] == "correct" and solved["solves_after"] == 1
 
 
-def test_retire_after_eight_successes(client, monkeypatch):
+def test_retire_after_four_successes(client, monkeypatch):
     import random
     from app.database import get_db
     from app.main import app
@@ -84,7 +84,7 @@ def test_retire_after_eight_successes(client, monkeypatch):
         ex = {"kind": "square", "fen": chess.STARTING_FEN, "prompt": "e4", "answer": "e4",
               "difficulty": 0, "explanation": "File e, rank 4."}
         other = {**ex, "prompt": "d4", "answer": "d4"}
-        for _ in range(8):
+        for _ in range(service.MAX_SOLVES):
             db.add(NotationAttempt(fingerprint=pool_key(ex), pool_key=pool_key(ex), exercise=ex,
                 status="correct", rating_before=0, rating_after=1, repeat_count=0, ply=0))
         db.commit()

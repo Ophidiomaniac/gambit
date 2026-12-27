@@ -26,4 +26,4 @@ def inventory(db):
     total = len(available_keys() | seen)
     mastered = sum(count >= MAX_SOLVES for count in solved.values())
     return {"total": total, "seen": len(seen), "solved": len(solved),
-            "mastered": mastered, "available": max(0, total - mastered)}
+            "mastered": mastered, "max_solves": MAX_SOLVES, "available": max(0, total - mastered)}

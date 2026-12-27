@@ -1,4 +1,4 @@
-"""One chance per presentation, with retirement after eight successful solves."""
+"""One chance per presentation, with retirement after four successful solves."""
 import random
 from threading import Lock
 
@@ -13,7 +13,7 @@ from ml.notation.exercises import score, time_limit, density_target, density_wei
 from ml.coaching.service import CoachError
 
 _lock = Lock()
-MAX_SOLVES = 8
+MAX_SOLVES = 4
 ANIMATION_CREDIT_MS = 600
 
 
@@ -47,13 +47,13 @@ def view(attempt):
             "rating_before": attempt.rating_before, "rating_change":
                 attempt.rating_after - attempt.rating_before if done else None,
             "time_limit": attempt.time_limit, "elapsed_ms": attempt.elapsed_ms if done else elapsed(attempt),
-            "repeat_count": attempt.repeat_count, "solves_after": attempt.repeat_count + int(attempt.status == "correct"),
+            "repeat_count": attempt.repeat_count, "max_solves": MAX_SOLVES, "solves_after": attempt.repeat_count + int(attempt.status == "correct"),
             "answer": ex["answer"] if done else None, "explanation": ex["explanation"] if done else None,
             "engine_selected": ex.get("engine_selected", False)}
 
 
 def active(db):
-    return db.scalar(select(NotationAttempt).where(NotationAttempt.status == "active")
+    return db.scalar(select(NotationAttempt).where(NotationAttempt.status == "active", NotationAttempt.repeat_count < MAX_SOLVES)
                      .order_by(NotationAttempt.id.desc()).limit(1))
 
 
@@ -143,8 +143,8 @@ def answer(db, attempt_id, response, give_up=False):
         attempt = db.get(NotationAttempt, attempt_id)
         if not attempt:
             raise CoachError(404, "Notation exercise not found")
-        if attempt.status != "active":
-            raise CoachError(409, "This presentation has already been answered")
+        if attempt.status != "active" or attempt.repeat_count >= MAX_SOLVES:
+            raise CoachError(409, "This presentation is no longer available")
         if not give_up and not response:
             raise CoachError(422, "Choose a square or move")
         ex = attempt.exercise

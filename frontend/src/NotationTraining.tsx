@@ -9,7 +9,7 @@ import { post, type BoardInfo } from "./api";
 type Kind="square"|"move"|"capture"|"check"|"mate"|"disambiguation"|"castle"|"promotion"|"en_passant"|"sequence";
 type Exercise={id:number;kind:Kind;fen:string;prompt:string;status:"active"|"correct"|"wrong";
   rating:number;rating_before:number;rating_change:number|null;time_limit:number|null;elapsed_ms:number;
-  repeat_count:number;solves_after:number;answer:string|null;explanation:string|null;
+  repeat_count:number;solves_after:number;max_solves:number;answer:string|null;explanation:string|null;
   sans:string[];ply:number;last_uci:string|null;updates?:{fen:string;uci:string;san:string}[]};
 type Inventory={total:number;seen:number;solved:number;mastered:number;available:number};
 type Stats={rating:number;completed:number;correct:number;active:Exercise|null;inventory:Inventory};
@@ -152,7 +152,7 @@ export function NotationTraining(){
           {active&&<><p className="hint">{exercise.kind==="square"?"Click the named square.":
             exercise.kind==="sequence"?"Play your highlighted move. Opponent replies happen automatically.":
             "Click the starting square, then the destination, or drag the piece."}</p>
-          <p className="hint">Successful solves of this position · {active?exercise.repeat_count:exercise.solves_after} / 8</p></>}
+          <p className="hint">Successful solves of this position · {active?exercise.repeat_count:exercise.solves_after} / {exercise.max_solves}</p></>}
           {!active&&<div className={"notation-result "+(exercise.status==="correct"?"correct":"wrong")} role="status">
             <strong>{exercise.status==="correct"?"Correct":"Not quite"} · {exercise.rating_change!>0?"+":""}{exercise.rating_change}</strong>
             <p>{exercise.explanation}</p></div>}
@@ -161,7 +161,7 @@ export function NotationTraining(){
         </section>}
         {!exercise&&<section className="card"><h2>How difficulty grows</h2>
           <p className="hint">Boards begin empty or nearly empty and gradually gain a few pieces at a time. Simple two-move sequences can appear from rating 0. Checks, mates, captures and disambiguation become more frequent.</p>
-          <p className="hint">Below 600, there is no deadline. For untimed sequences, the speed bonus allows more time for each learner move. From 600, the limit starts at 10 seconds per learner move and gradually falls toward 4 seconds. Going over time or answering incorrectly costs rating. Positions can return until you solve them eight times. Each successful repeat earns less. A wrong answer ends that attempt without advancing the solve count.</p>
+          <p className="hint">Below 600, there is no deadline. For untimed sequences, the speed bonus allows more time for each learner move. From 600, the limit starts at 10 seconds per learner move and gradually falls toward 4 seconds. Going over time or answering incorrectly costs rating. Positions can return until you solve them four times. Each successful repeat earns less. A wrong answer ends that attempt without advancing the solve count.</p>
         </section>}
       </aside>
     </div>
