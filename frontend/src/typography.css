@@ -129,5 +129,3 @@ h4 { font-size: var(--type-compact); line-height: 1.35; }
   .notation-guide .guide-coach{order:0;width:100%}
   .notation-guide .notation-panel>p{order:2}
 }
-
-.notation-turn{font-size:1.2rem;font-weight:750;color:var(--text, #e8f3ef);margin:8px 0}
