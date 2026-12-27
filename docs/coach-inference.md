@@ -90,5 +90,9 @@ SAN (Standard Algebraic Notation) is human chess notation such as Nf7+.
 UCI coordinate notation such as e5f7 is used internally and omitted from
 this input. FEN (Forsyth–Edwards Notation) encodes the complete position,
 turn, castling rights, en passant square and move counters.
-Explored moves use the same compact representation. Other coaching tasks still
-use their existing evidence representation.
+Explored moves use the same compact representation. Other tasks use named
+nested groups. Human predictions include ordered moves for both colors;
+opening feedback includes the selected move, alternative and available reply.
+Lesson input includes chapter text and engine warnings. Hints deliberately
+omit solution moves and lines. Questions include the compact position and
+recent conversation context.

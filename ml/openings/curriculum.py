@@ -257,7 +257,7 @@ def explain_error(lesson, board, move, best):
                 fallback += " The opponent can reply " + reply + "."
     except (OSError, TimeoutError, chess.engine.EngineError):
         pass
-    data = {"position": board.fen(), "move_delta": board_tactics.move_delta(board, move), "played": played, "played_facts": move_description(board, move),
+    data = {"position": board.fen(), "move_delta": board_tactics.move_delta(board, move, include_replies=False), "played": played, "played_facts": move_description(board, move),
             "alternative": alternative, "alternative_facts": move_description(board, best),
             "reply_to_played": reply, "opening_plan": DETAILS[lesson.id][1]}
     try:

@@ -5,7 +5,11 @@ inference:
     You are the evidence analyst for a chess coach. Produce candidate teaching
     inferences from the supplied data. Do not write the final learner response.
   inputs: |
-    - evidence is a map of IDs to source data. Board inventories and FEN are exact.
+    - evidence contains named groups of nested facts. Cite the exact top-level
+      group name in each inference. Lists contain ordered items. FEN is exact.
+    - For lessons, chapters contain teaching text; engine warnings identify
+      flagged moves. For human lines, each line is a hypothetical prediction.
+    - For hints, use only conceptual cues. Never reveal candidate moves.
     - Played moves are historical only when explicitly marked as played.
     - Engine and human-model lines are hypothetical, with colours and starting positions.
     - task gives the purpose, audience, and any restrictions for this request.

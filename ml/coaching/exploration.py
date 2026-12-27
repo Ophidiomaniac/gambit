@@ -140,6 +140,7 @@ def hint_inputs(data, learner_colour=None):
             if before.is_castling(best):
                 cues.append("Consider king safety.")
     facts = {"learner_colour": learner_colour, "side_to_move": chess.COLOR_NAMES[before.turn],
+             "board_before": before.fen(), "board_after": after.fen(),
              "attempt": data["san"], "attempt_effects": data["description"],
              "conceptual_hints": cues or ["Look for a move that improves piece activity or meets a threat."]}
     messages = [{"role": "system", "content": coach_chain.system_prompt("inference", "hint")},

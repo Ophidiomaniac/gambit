@@ -11,9 +11,9 @@ def test_sources_are_specific_and_formatter_only_sees_inferences(monkeypatch):
         calls.append((messages, kwargs))
         if kwargs["reasoning_effort"] == "medium":
             source = json.loads(messages[-1]["content"])["evidence"]
-            assert source["board.white.pawn"] == ["e4"]
+            assert source["board"]["white"]["pawn"] == ["e4"]
             return json.dumps({"inferences": [{"inference": "White has a pawn on e4.",
-                                               "evidence": ["board.white.pawn"]}]}), "test"
+                                               "evidence": ["board"]}]}), "test"
         return "White has a pawn on e4.", "test"
     monkeypatch.setattr(llm, "complete", complete)
     text, _ = coach_chain.generate("exploration", {"board": {"white": {"pawn": ["e4"]}}})

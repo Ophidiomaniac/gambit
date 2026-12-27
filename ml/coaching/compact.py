@@ -131,3 +131,48 @@ def exploration_evidence(data):
         "opponent_options_from_after": [line(after, x) for x in data.get("responses_after_played_move", [])],
     }
     return review_evidence(normalized)
+
+
+def other_evidence(task, data):
+    if task == "question" and isinstance(data.get("position"), dict):
+        return {**data, "position": review_evidence(data["position"])}
+    if task == "human" and isinstance(data.get("position"), dict):
+        lines = []
+        for line in data.get("lines", []):
+            events = line.get("events", [])
+            moves = [{"by": e["colour"], "notation": e["san"],
+                      "piece": (e.get("piece") or {}).get("piece"),
+                      "from": (e.get("piece") or {}).get("square"), "to": e.get("to"),
+                      **({"captures": e["captured_piece"]} if e.get("captured_piece") else {}),
+                      **({"check": True} if e.get("check") else {})} for e in events]
+            lines.append({"perspective": line.get("perspective"), "moves": moves})
+        return {"board": data["position"].get("fen"), "selected move": data.get("played"),
+                "lines": lines}
+    if task == "lesson":
+        warnings = data.get("stockfish_warnings", [])
+        flagged = [{"line": w.get("line"), "ply": w.get("ply"), "board": w.get("fen"),
+                    "by": w.get("side"), "played": w.get("played"),
+                    "alternative": w.get("alternative")} for w in warnings]
+        return {"chapters": data.get("chapters", []), "engine warnings": flagged,
+                "engine checks supplied": len(data.get("stockfish_checks", []))}
+    if task == "opening" and isinstance(data.get("position"), str):
+        board = chess.Board(data["position"])
+        try:
+            move = board.parse_san(data["played"])
+            best = board.parse_san(data["alternative"])
+            after = board.copy()
+            after.push(move)
+            reply = data.get("reply_to_played")
+            replies = line_info(after.fen(), [after.parse_san(reply).uci()]) if reply else []
+            delta = data.get("move_delta") or {}
+            return {"board before": board.fen(), "board after": after.fen(),
+                    "current move made by": "white" if board.turn else "black",
+                    "move made now": move_info(board, move),
+                    "alternative": move_info(board, best),
+                    "opponent reply": replies, "opening plan": data.get("opening_plan"),
+                    "control lost": delta.get("lost_control", []),
+                    "control gained": delta.get("gained_control", [])}
+        except (ValueError, KeyError):
+            return {k: v for k, v in data.items() if k != "move_delta"}
+    # Hints deliberately contain no solution or candidate moves.
+    return data

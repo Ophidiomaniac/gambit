@@ -118,7 +118,7 @@ def inference_payload(task, data):
         return {"task": task, "evidence": compact.review_evidence(data)}
     if task == "exploration" and isinstance(data.get("position_before"), dict) and isinstance(data.get("played"), dict):
         return {"task": task, "evidence": compact.exploration_evidence(data)}
-    return {"task": task, "evidence": sources_for(data)}
+    return {"task": task, "evidence": compact.other_evidence(task, data)}
 
 
 def evidence_sources(task, data):
