@@ -108,7 +108,7 @@ def refine(engine, evaluate, board, move, before, after, lines, settings, run_id
     if new_depth <= old_depth:
         return None, cost
     after_depth = max((line.get("depth") or 0 for line in next_lines), default=new_depth)
-    if after_depth < max(MIN_REVIEW_DEPTH, new_depth - 2):
+    if after_depth < max(MIN_REVIEW_DEPTH, settings.get("requested_depth") or MIN_REVIEW_DEPTH, new_depth - 2):
         return None, cost
     deep_before = {**deep_before, "adaptive": {"reason": why, "depth": new_depth}}
     return (deep_before, deep_lines, deep_after, next_lines), cost

@@ -16,11 +16,11 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
   const [search,setSearch]=useTabState<string>("library-search",""),[revision,setRevision]=useState(0);
   const [loading,setLoading]=useState(false);
   const [analysisDepth,setAnalysisDepth]=useState(()=>{
-    try{const n=Number(localStorage.getItem("gambit-library-depth"));return n>=18&&n<=32&&Number.isInteger(n)?n:23}
-    catch{return 23}
+    try{const current=localStorage.getItem("gambit-library-depth-v2");const n=Number(current??localStorage.getItem("gambit-library-depth"));return n>=18&&n<=32&&Number.isInteger(n)&&(current!==null||n!==23)?n:20}
+    catch{return 20}
   });
   useEffect(()=>{
-    try{localStorage.setItem("gambit-library-depth",String(analysisDepth))}catch{}
+    try{localStorage.setItem("gambit-library-depth-v2",String(analysisDepth))}catch{}
   },[analysisDepth]);
   const [source,setSource]=useState(""),[pgn,setPgn]=useState(""),[pgnColour,setPgnColour]=useState("white");
   const listTop=useRef<HTMLDivElement>(null);
