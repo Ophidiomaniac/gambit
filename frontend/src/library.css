@@ -133,6 +133,8 @@
   }
 }
 
-.library-analysis-depth{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 18px}
-.library-analysis-depth label{display:flex;align-items:center;gap:8px;font-weight:600}
-.library-analysis-depth select{width:auto}
+.library-analysis-depth{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0 22px;padding:12px 14px;border:1px solid var(--border,#35484a);border-radius:10px;background:rgba(100,150,145,.06)}
+.library-analysis-depth label{display:block;font-size:.95rem;font-weight:700}
+.library-analysis-depth p{margin:4px 0 0;color:var(--muted,#a6bdbb);font-size:.83rem;line-height:1.4}
+.library-analysis-depth select{width:auto;min-width:100px;flex-shrink:0}
+@media(max-width:540px){.library-analysis-depth{align-items:flex-start;flex-direction:column;gap:10px}}

@@ -132,10 +132,11 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
     <section className="card library-card"><div className="row"><h2>Saved games</h2><span className="pill">{total} games</span></div>
       <p className="hint">Filter saved games and open them for analysis or review.</p>
       <div className="library-analysis-depth">
-        <label>Default analysis depth <select value={analysisDepth} onChange={e=>setAnalysisDepth(Number(e.target.value))}>
+        <div><label htmlFor="library-depth">Default analysis depth</label>
+          <p>Used for new analyses. Higher depths take longer, and critical positions may be checked deeper.</p></div>
+        <select id="library-depth" value={analysisDepth} onChange={e=>setAnalysisDepth(Number(e.target.value))}>
           {Array.from({length:15},(_,i)=>i+18).map(d=><option key={d} value={d}>Depth {d}</option>)}
-        </select></label>
-        <small className="hint">Used for new analyses. Higher depths take longer. Critical positions may be checked deeper.</small>
+        </select>
       </div>
       <div className="filters">
         <label>Search<input placeholder="Player or opening" value={search} onChange={e=>filter(setSearch,e.target.value)}/></label>
