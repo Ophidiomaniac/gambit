@@ -34,7 +34,7 @@ def move_example(board, san, note):
     result.push(move)
     return {"title": san, "steps": [
         step(board, f"{side} is to move. In {san}, look for the {piece} on {origin}. {note}", origin),
-        step(board, f"Follow the arrow from {origin} to {dest}. {describe(board, move, san, move_kind(board, move, san))}",
+        step(board, f"To play {san}, move the {piece} from {origin} to {dest}. {describe(board, move, san, move_kind(board, move, san))}",
              dest, move.uci()),
         step(result, f"Here is the position after {san}. The move is complete and the turn changes.", dest),
     ]}
