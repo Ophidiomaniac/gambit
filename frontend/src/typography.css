@@ -27,3 +27,38 @@ h4 { font-size: var(--type-compact); line-height: 1.35; }
   .results-section .results-table th,
   .results-section .results-table td { padding: 3px 0; }
 }
+
+/* Compact self-analysis engines */
+.board-engine-card{height:auto;min-height:0;overflow:visible;padding:14px}
+.board-engine-heading,.board-engine-subhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.board-engine-heading{flex-wrap:wrap;margin-bottom:8px}
+.board-engine-heading h2{margin:0;font-size:var(--type-heading)}
+.engine-picker{display:inline-flex;gap:2px;padding:3px;border:1px solid #34474a;border-radius:9px;background:#152124}
+.engine-choice{position:relative;cursor:pointer;--engine-color:#76d5a6}
+.engine-choice.high,.board-engine-group.high{--engine-color:#ba92ed}
+.engine-choice.mine,.board-engine-group.mine{--engine-color:#68d9d4}
+.engine-choice input{position:absolute;opacity:0;width:1px;height:1px}
+.engine-choice span{display:block;padding:4px 7px;border:1px solid transparent;border-radius:6px;color:#9eb1b3;font-size:12px;white-space:nowrap}
+.engine-choice input:checked+span{color:var(--engine-color);background:#29383a;border-color:var(--engine-color);font-weight:650}
+.engine-choice input:focus-visible+span{outline:2px solid var(--engine-color);outline-offset:2px}
+.board-engine-group{--engine-color:#76d5a6;border-top:1px solid #304044;padding:8px 0 5px}
+.board-engine-subhead{justify-content:flex-start;margin-bottom:4px}
+.board-engine-subhead h3{font-size:15px;color:var(--engine-color);margin:0;font-weight:650}
+.board-engine-subhead span{font-size:12px;color:#9cafb0}
+.compact-score{margin-left:auto;font-size:15px;color:var(--engine-color)}
+.compact-line{display:flex;align-items:center;gap:7px;min-height:25px;min-width:0}
+.compact-line>b{flex:0 0 43px;font-size:12px;color:var(--engine-color);font-weight:650;white-space:nowrap}
+.compact-pv{display:flex;align-items:center;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:thin;white-space:nowrap}
+.compact-pv button{flex:none;font-size:12px;line-height:1.2;padding:3px 4px;background:#28373a;border:0;border-radius:4px}
+.compact-pv .ply-separator{color:#829796;font-size:11px;padding:0 2px}
+.engine-message{font-size:12px;color:#a9b9ba;margin:4px 0}
+@media(max-width:600px){
+  .board-engine-card{padding:11px}
+  .board-engine-heading{gap:6px}
+  .engine-choice span{padding:4px 6px}
+}
+
+.compact-pv .full-move{display:inline-flex;align-items:center;gap:2px;flex:none}
+@media(max-width:600px){
+  .compact-pv{flex-wrap:wrap;overflow:visible;white-space:normal}
+}

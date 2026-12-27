@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { post, type Position, type BoardInfo, type Game, type Analysis } from "./api";
-import { Board, squares } from "./Board";
+import { Board, squares, type ArrowTheme } from "./Board";
+import { streamHumanLines, type HumanMode, type HumanResult } from "./humanEngine";
 import { Piece } from "./Piece";
 import { Icon } from "./Icon";
 import { useTabState, writeTab, clearTab, initializeHistory } from "./tabState";
@@ -51,11 +52,17 @@ function App(){
   const [flipped,setFlipped]=useState(false),[analysis,setAnalysis]=useState<Analysis|null>(null);
   const [busy,setBusy]=useState(false),[playing,setPlaying]=useState(false);
   const [arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
+  const [arrowEngine,setArrowEngine]=useState<ArrowTheme>("stockfish");
+  const [human,setHuman]=useState<Partial<Record<HumanMode,HumanResult>>>({});
+  const [humanErrors,setHumanErrors]=useState<Partial<Record<HumanMode,string>>>({});
   const [error,setError]=useState("");
   const [dialog,setDialog]=useState<"pgn"|"fen"|null>(null),[input,setInput]=useState("");
   const [draft,setDraft]=useState<string|null>(null),[tool,setTool]=useState("move");
   const [notice,setNotice]=useState("");
   const playback=useRef(0),previous=useRef(start.fen),soundOff=useRef(false);
+  const analysisFen=useRef<string|null>(null);
+  const pendingQuality=useRef<{fen:string;beforeFen:string;uci:string;before:Analysis;depth:number}|null>(null);
+  const [liveBadge,setLiveBadge]=useState<{fen:string;square:string;label:string}|null>(null);
   const fen=draft??positions[index]?.fen??start.fen;
   soundOff.current=muted;
   useEffect(()=>{
@@ -65,6 +72,8 @@ function App(){
   },[]);
   useEffect(()=>{
     const c=new AbortController();setInfo(null);setAnalysis(null);setSelected(null);setPromote([]);
+    analysisFen.current=null;setLiveBadge(null);
+    if(pendingQuality.current?.fen!==fen)pendingQuality.current=null;
     if(draft!==null||fen===empty)return ()=>c.abort();
     post<BoardInfo>("position",{fen},c.signal).then(data=>{
       setInfo(data);
@@ -80,7 +89,24 @@ function App(){
       if(c.signal.aborted)return;
       setBusy(true);
       try{
-        await streamAnalysis(fen,c.signal,a=>{if(!c.signal.aborted)setAnalysis(a)});
+        await streamAnalysis(fen,c.signal,a=>{
+          if(c.signal.aborted)return;
+          analysisFen.current=fen;setAnalysis(a);
+          const pending=pendingQuality.current, depth=a.lines[0]?.depth??0;
+          if(!pending||pending.fen!==fen||depth<14||depth<=pending.depth)return;
+          // Refresh only at a few depths using the existing Stockfish search.
+          const stage=depth>=22?22:depth>=18?18:14;
+          if(pending.depth>=stage)return;
+          pending.depth=stage;
+          void post<{label:string;square:string}>("live-quality",{
+            fen:pending.beforeFen,uci:pending.uci,before:pending.before.lines.slice(0,3).map(l=>({
+              cp:l.cp,mate:l.mate,uci:l.uci.slice(0,8)
+            })),after:{cp:a.lines[0].cp,mate:a.lines[0].mate}
+          },c.signal).then(q=>{
+            if(!c.signal.aborted&&pendingQuality.current===pending&&pending.depth===stage)
+              setLiveBadge({fen,...q});
+          }).catch(()=>{});
+        });
       }catch(e){
         if(!c.signal.aborted){
           if((e as Error).message.includes("busy")){timer=setTimeout(()=>void run(),700);return}
@@ -91,9 +117,24 @@ function App(){
     timer=setTimeout(()=>void run(),250);
     return ()=>{c.abort();clearTimeout(timer);setBusy(false)};
   },[fen,info,playing,draft!==null,view]);
+  useEffect(()=>{
+    setHuman({});setHumanErrors({});
+    if(view!=="analysis"||draft!==null||playing||!info||info.fen!==fen||info.outcome)return;
+    const c=new AbortController();
+    const timer=setTimeout(()=>{
+      for(const mode of ["high","mine"] as const){
+        void streamHumanLines(fen,mode,c.signal,result=>{
+          if(!c.signal.aborted)setHuman(old=>({...old,[mode]:result}));
+        }).catch(e=>{
+          if(!c.signal.aborted)setHumanErrors(old=>({...old,[mode]:(e as Error).message}));
+        });
+      }
+    },650);
+    return ()=>{c.abort();clearTimeout(timer)};
+  },[fen,info,playing,draft!==null,view]);
   function stop(){playback.current++;setPlaying(false)}
   function go(i:number){
-    recordAnalysis();stop();setIndex(Math.max(0,Math.min(positions.length-1,i)));setError("");
+    recordAnalysis();pendingQuality.current=null;setLiveBadge(null);stop();setIndex(Math.max(0,Math.min(positions.length-1,i)));setError("");
   }
   useEffect(()=>{
     const handler=(e:KeyboardEvent)=>{
@@ -130,6 +171,9 @@ function App(){
       if(token!==playback.current)return;
       const next=r.positions.slice(1).map((p,i)=>({...p,ply:index+i+1}));
       if(!next.length)return;
+      if(!animate&&moves.length===1&&analysisFen.current===fen&&analysis?.lines.length){
+        pendingQuality.current={fen:next[0].fen,beforeFen:fen,uci:moves[0],before:analysis,depth:0};
+      }else pendingQuality.current=null;
       setPositions(old=>[...old.slice(0,index+1),...next]);
       if(animate&&next.length>1){
         setPlaying(true);
@@ -175,6 +219,8 @@ function App(){
   const best=analysis?.lines[0];
   const white=best?(best.mate!==null?(best.mate>0?100:0):100/(1+Math.exp(-(best.cp??0)/250))):50;
   const lines=analysis?.lines??[];
+  const selectedLines=arrowEngine==="stockfish"?lines:
+    human[arrowEngine]?.fen===fen?human[arrowEngine]!.lines:[];
   const branched=positions.length!==original.length||positions.some((p,i)=>p.fen!==original[i]?.fen);
   return <div className="shell">
     <header className="topbar"><div className="brand"><span className="brand-icon">♞</span>Gambit</div>
@@ -186,7 +232,7 @@ function App(){
     <main>
       <div hidden={view!=="analysis"}>
       <div className="heading"><div><div className="eyebrow">STUDY / ANALYSIS</div><h1>Board analysis</h1>
-        <p>Explore temporary positions and Stockfish lines at your own pace.</p></div>
+        <p>Explore temporary positions with Stockfish and Maia at your own pace.</p></div>
         <div className="actions"><button onClick={()=>open("fen")}>Load FEN</button>
           <button className="primary" onClick={()=>open("pgn")}>Load PGN</button></div>
       </div>
@@ -206,7 +252,7 @@ function App(){
             </div>
             <Board fen={fen} info={info} flipped={flipped} selected={selected}
               last={draft===null?positions[index].uci:null} onSelect={select} onMove={move}
-              arrows={arrows&&draft===null?lines.map(l=>l.uci[0]).filter(Boolean):[]} free={draft!==null}/>
+              arrows={arrows&&draft===null?selectedLines.map(l=>l.uci[0]).filter(Boolean):[]} arrowTheme={arrowEngine} badge={draft===null&&liveBadge?.fen===fen?liveBadge:null} free={draft!==null}/>
           </div>
           {promote.length>0&&<div className="actions">Promote to {promote.map(m=><button key={m} onClick={()=>void play([m])}>{m[4].toUpperCase()}</button>)}</div>}
           <div className="row bottom"><div className="actions nav">
@@ -235,18 +281,48 @@ function App(){
         </section>
         <aside className="panels">
           {draft===null&&<TablebasePanel fen={fen} onMove={uci=>void play([uci])}/>}
-          <section className="card engine-card">
-            <div className="row"><h2>Engine analysis</h2><span className="pill">{busy?"Analysing…":"Stockfish"}</span></div>
-            <div className="engine-status">{best?"Depth "+best.depth:"Waiting for a valid position"}{busy&&best?" · Searching deeper…":""}</div>
-            {best?<><div className="evaluation"><strong>{score(best.cp,best.mate)}</strong><span className="muted">White perspective · Depth {best.depth}</span></div>
-              <div className="lines">{lines.map((l,i)=><div className="line" key={i}>
-                <b>{score(l.cp,l.mate)}</b><div className="line-pv">{lineGroups(fen,l.san.slice(0,8)).map((group,g)=>
-                  <React.Fragment key={g}>{g>0&&<span className="ply-separator" aria-hidden="true">|</span>}
+          <section className="card engine-card board-engine-card">
+            <div className="board-engine-heading"><h2>Engine analysis</h2>
+              <div className="engine-picker" role="radiogroup" aria-label="Engine arrows on board">
+                {([["stockfish","Stockfish"],["high","Maia 2600"],["mine","My Elo"]] as const).map(([id,label])=>
+                  <label key={id} className={"engine-choice "+id}>
+                    <input type="radio" name="board-engine" value={id} checked={arrowEngine===id}
+                      onChange={()=>setArrowEngine(id)}/><span>{label}</span>
+                  </label>)}
+              </div>
+            </div>
+            <div className="board-engine-group stockfish">
+              <div className="board-engine-subhead"><h3>Stockfish</h3>
+                <span>{best?"Depth "+best.depth:busy?"Analysing…":"Waiting"}</span>
+                {best&&<strong className="compact-score">{score(best.cp,best.mate)}</strong>}
+              </div>
+              {[0,1,2].map(i=>{const l=lines[i];return <div className="compact-line" key={i}>
+                <b>{l?score(l.cp,l.mate):"Line "+(i+1)}</b>
+                <div className="compact-pv">{l&&lineGroups(fen,l.san.slice(0,8)).map((group,g)=>
+                  <span className="full-move" key={g}>{g>0&&<span className="ply-separator">|</span>}
                     {group.map(({san,j})=><button key={j} title={"Play through "+san}
                       onClick={()=>void play(l.uci.slice(0,j+1),true)}>{san}</button>)}
-                  </React.Fragment>)}</div>
-              </div>)}</div><p className="hint">Select any move in a line to replay up to that move.</p>
-            </>:<p className="empty">{draft!==null?"Apply a valid position to analyse.":playing?"Playing variation…":busy?"Stockfish is analysing…":"Waiting for a position or engine result."}</p>}
+                  </span>)}</div>
+              </div>})}
+            </div>
+            {(["high","mine"] as const).map(mode=>{
+              const result=human[mode]?.fen===fen?human[mode]:undefined;
+              return <div className={"board-engine-group "+mode} key={mode}>
+                <div className="board-engine-subhead"><h3>{mode==="high"?"Maia 2600":"Maia · My Elo"}</h3>
+                  <span>{result?"Elo "+result.elo:humanErrors[mode]?"Unavailable":"Waiting…"}</span>
+                </div>
+                {humanErrors[mode]?<p className="engine-message">{humanErrors[mode]}</p>:
+                  [0,1,2].map(i=>{const l=result?.lines[i];return <div className="compact-line" key={i}>
+                    <b>Line {i+1}</b>
+                    <div className="compact-pv">{l&&lineGroups(fen,l.san.slice(0,8)).map((group,g)=>
+                      <span className="full-move" key={g}>{g>0&&<span className="ply-separator">|</span>}
+                        {group.map(({san,j})=><button key={j} title={"Play through "+san}
+                          onClick={()=>void play(l.uci.slice(0,j+1),true)}>{san}</button>)}
+                      </span>)}</div>
+                  </div>})}
+              </div>
+            })}
+            {draft!==null&&<p className="engine-message">Apply a valid position to analyse.</p>}
           </section>
           <section className="card history-card"><div className="row"><h2>Move history</h2>
             <div className="actions history-actions">

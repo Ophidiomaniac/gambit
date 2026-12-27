@@ -16,18 +16,24 @@ function point(sq:string,flipped:boolean){
   const x=files.indexOf(sq[0]),y=8-Number(sq[1]);
   return flipped?[7-x+.5,7-y+.5]:[x+.5,y+.5];
 }
-function Arrow({move,flipped,rank,warning=false}:{move:string;flipped:boolean;rank:number;warning?:boolean}){
+export type ArrowTheme = "stockfish" | "high" | "mine";
+const arrowColors:Record<ArrowTheme,string[]> = {
+  stockfish:["#167a50","#27965f","#4fae75"],
+  high:["#7843bc","#9360cf","#ae83dc"],
+  mine:["#008d92","#18a3a6","#52babb"]
+};
+function Arrow({move,flipped,rank,warning=false,theme="stockfish"}:{move:string;flipped:boolean;rank:number;warning?:boolean;theme?:ArrowTheme}){
   const [x,y]=point(move.slice(0,2),flipped),[tx,ty]=point(move.slice(2,4),flipped);
   const len=Math.hypot(tx-x,ty-y); if(!len)return null;
   const dx=(tx-x)/len,dy=(ty-y)/len,nx=-dy,ny=dx;
   const ex=tx-dx*.10,ey=ty-dy*.10,bx=ex-dx*.42,by=ey-dy*.42;
   const pts=[[x+nx*.09,y+ny*.09],[bx+nx*.09,by+ny*.09],[bx+nx*.25,by+ny*.25],[ex,ey],[bx-nx*.25,by-ny*.25],[bx-nx*.09,by-ny*.09],[x-nx*.09,y-ny*.09]];
-  return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={warning?"#e45252":["#167a50","#27965f","#4fae75"][rank]} opacity={warning ? .48 : [.78,.57,.40][rank]}/>;
+  return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={warning?"#e45252":arrowColors[theme][rank]} opacity={warning ? .48 : [.78,.57,.40][rank]}/>;
 }
-export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free,badge,warningArrow,wrongSquare,hintSquare,focusSquare,moveDuration=190}:{
+export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free,badge,warningArrow,wrongSquare,hintSquare,focusSquare,moveDuration=190,arrowTheme="stockfish"}:{
   fen:string;info:BoardInfo|null;flipped:boolean;selected:string|null;last:string|null;
   onSelect:(sq:string)=>void;onMove:(from:string,to:string)=>void;arrows:string[];free:boolean;warningArrow?:string|null;badge?:{square:string;label:string}|null;
-  wrongSquare?:string|null;hintSquare?:string|null;focusSquare?:string|null;moveDuration?:number;
+  wrongSquare?:string|null;hintSquare?:string|null;focusSquare?:string|null;moveDuration?:number;arrowTheme?:ArrowTheme;
 }){
   const pieces=squares(fen),ref=useRef<HTMLDivElement>(null),previous=useRef(fen);
   const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
@@ -70,7 +76,7 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
     }))}
     {(!!arrows.length||!!warningArrow)&&<svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
       {warningArrow&&<Arrow move={warningArrow} flipped={flipped} rank={0} warning/>}
-      {arrows.slice(0,3).map((m,i)=><Arrow key={i} move={m} rank={i} flipped={flipped}/>)}
+      {arrows.slice(0,3).map((m,i)=><Arrow key={i} move={m} rank={i} flipped={flipped} theme={arrowTheme}/>)}
     </svg>}
   </div>;
 }
