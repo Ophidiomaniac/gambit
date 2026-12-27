@@ -120,3 +120,10 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
 .daily-rating-chart svg{cursor:default}.daily-rating-chart .rating-svg-tooltip text{fill:#e2eee7;font-size:var(--type-small)}.daily-rating-chart .rating-svg-tooltip .tooltip-date{font-weight:700;fill:#a9d9c5}
 
 .review-view .review-depth{font-size:var(--type-small);color:var(--muted,#a6b9bb);white-space:nowrap}
+
+.review-view .review-table button.review-history-move{display:grid;grid-template-columns:2.5em minmax(0,1fr);align-items:center;column-gap:5px;line-height:1.2}
+.review-view .review-history-move .review-move-san{white-space:nowrap}
+.review-view .review-history-move small{justify-self:start;white-space:nowrap;display:inline-flex;align-items:center;gap:2px}
+.review-view .review-history-move .review-depth{justify-self:start;font-variant-numeric:tabular-nums}
+
+.review-view .review-classification{display:inline-flex;align-items:center;gap:4px;min-width:0}

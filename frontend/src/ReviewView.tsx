@@ -314,8 +314,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             {moveRows(positions).map(row=><div className="table-row" key={row.number}><span className="move-number">{row.number}.</span>
               {(["white","black"] as const).map(c=>{
                 const ply=row[c],m=ply?moves[ply-1]:undefined;
-                return ply?<button key={c} className={!branch&&index===ply?"active":""} onClick={()=>mainGo(ply)}>
-                  {positions[ply]?.san} {m&&<><small className={quality(m.label)}><MoveSymbol label={m.label}/> {m.label}</small>{m.lines?.[0]?.depth ? <span className="review-depth" title="Stockfish search depth">({m.lines[0].depth})</span> : null}</>}</button>:<span key={c} className="blank">—</span>;
+                return ply?<button key={c} className={"review-history-move "+(!branch&&index===ply?"active":"")} onClick={()=>mainGo(ply)}>
+                  <span className="review-move-san">{positions[ply]?.san}</span> {m&&<span className="review-classification"><small className={quality(m.label)}><MoveSymbol label={m.label}/> {m.label}</small>{m.lines?.[0]?.depth ? <span className="review-depth" title="Stockfish search depth">({m.lines[0].depth})</span> : null}</span>}</button>:<span key={c} className="blank">—</span>;
               })}</div>)}
           </div>
         </section>
