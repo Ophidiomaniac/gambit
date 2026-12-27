@@ -19,7 +19,7 @@ def test_sources_are_specific_and_formatter_only_sees_inferences(monkeypatch):
     text, _ = coach_chain.generate("exploration", {"board": {"white": {"pawn": ["e4"]}}})
     assert text == "White has a pawn on e4."
     assert calls[0][1]["reasoning_budget"] == 256
-    assert calls[0][1]["max_tokens"] == 512
+    assert calls[0][1]["max_tokens"] == 1024
     assert calls[1][1]["reasoning_budget"] == 0
     assert calls[1][1]["reasoning_effort"] == "none"
     formatted = json.loads(calls[1][0][-1]["content"])
