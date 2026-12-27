@@ -49,13 +49,13 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
     void evaluate();
     return ()=>c.abort();
   },[fen,result?.correct]);
-  function explain(before:string,uci:string,fallback:string){
+  function explain(before:string,uci:string,fallback:string,hintOnly=false){
     const token=++commentId.current;setComment(fallback);setCommentBusy(true);
-    coachStreamRequest("practice/explain",{fen:before,uci,learner_colour:item?.colour},text=>{
+    coachStreamRequest("practice/explain",{fen:before,uci,learner_colour:item?.colour,hint_only:hintOnly},text=>{
       if(token===commentId.current)setComment(text);
     }).then(text=>{
-      if(token===commentId.current)setComment(text);
-    }).catch(()=>{}).finally(()=>{if(token===commentId.current)setCommentBusy(false)});
+      if(token===commentId.current)setComment(text||(!hintOnly?fallback:"Coach hint is unavailable. Try again shortly."));
+    }).catch(()=>{if(token===commentId.current&&hintOnly)setComment("Coach hint is unavailable. Try again shortly.")}).finally(()=>{if(token===commentId.current)setCommentBusy(false)});
   }
   async function play(uci:string){
     if(!fen||!item||busy||(result&&!result.correct))return;
@@ -67,7 +67,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
         const answer=await coachRequest<Result>("training/"+item.analysis_id+"/"+item.ply,{uci,attempt:attempt.current});
         setResult(answer);
         if(answer.correct)sound("win");
-        explain(fen,uci,answer.explanation);
+        explain(fen,uci,answer.correct?answer.explanation:"",!answer.correct);
       }else explain(fen,uci,"Reviewing this move…");
       const prefix=line.length?line.slice(0,cursor+1):[next.positions[0]];
       setLine([...prefix,next.positions[1]]);setCursor(prefix.length);setSelected(null);setPromotion([]);
@@ -97,8 +97,9 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
   function navigate(n:number){commentId.current++;setCommentBusy(false);setComment("");setCursor(Math.max(0,Math.min(line.length-1,n)))}
   useEffect(()=>{
     function key(e:KeyboardEvent){
-      if(!result?.correct||["INPUT","SELECT","TEXTAREA"].includes((e.target as HTMLElement).tagName))return;
-      if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();navigate(cursor+(e.key==="ArrowLeft"?-1:1))}
+      if(!result||["INPUT","SELECT","TEXTAREA"].includes((e.target as HTMLElement).tagName))return;
+      if(e.key==="ArrowLeft"){e.preventDefault();if(!result.correct)retry();else navigate(cursor-1)}
+      if(e.key==="ArrowRight"&&result.correct){e.preventDefault();navigate(cursor+1)}
     }
     window.addEventListener("keydown",key);return ()=>window.removeEventListener("keydown",key);
   });
@@ -122,8 +123,11 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
           </div>
           {promotion.length>0&&<div className="actions">Promote {promotion.map(m=><button key={m} onClick={()=>void play(m)}>{m[4].toUpperCase()}</button>)}</div>}
           <div className="practice-board-controls">
-            {result?.correct&&<div className="actions"><button aria-label="Previous explored move" disabled={!cursor||busy} onClick={()=>navigate(cursor-1)}>‹</button>
-              <button aria-label="Next explored move" disabled={cursor>=line.length-1||busy} onClick={()=>navigate(cursor+1)}>›</button></div>}
+            <div className="actions"><button aria-label={result&&!result.correct?"Back to retry":"Previous explored move"}
+              title={result&&!result.correct?"Back to retry":"Previous move"} disabled={busy||(!cursor&&(!result||result.correct))}
+              onClick={()=>{if(result&&!result.correct)retry();else navigate(cursor-1)}}>‹</button>
+              <button aria-label="Next explored move" title="Next move" disabled={!result?.correct||cursor>=line.length-1||busy}
+                onClick={()=>navigate(cursor+1)}>›</button></div>
             <div className="actions">{result&&!result.correct&&<button disabled={busy} onClick={retry}>Retry</button>}
               <button className="primary" disabled={!result?.correct||busy} onClick={next}>Next position</button></div>
           </div>

@@ -65,10 +65,13 @@ class PracticeMove(BaseModel):
     fen: str = Field(max_length=200)
     uci: str = Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
     learner_colour: Literal["white", "black"] | None = None
+    hint_only: bool = False
 
 
 @router.post("/practice/explain")
 def explain_practice_move(body: PracticeMove):
     data = call(exploration.context, body.fen, body.uci)
-    return StreamingResponse(exploration.stream_comment(data, body.learner_colour), media_type="text/plain; charset=utf-8",
+    stream = (exploration.stream_hint(data, body.learner_colour) if body.hint_only
+              else exploration.stream_comment(data, body.learner_colour))
+    return StreamingResponse(stream, media_type="text/plain; charset=utf-8",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

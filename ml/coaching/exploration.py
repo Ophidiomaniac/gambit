@@ -128,6 +128,66 @@ def comment(fen, uci):
         _coach_slot.release()
 
 
+def hint_inputs(data, learner_colour=None):
+    """Provide concepts for a retry without sending candidate moves or variations to the model."""
+    before = chess.Board(data["fen_before"])
+    after = chess.Board(data["fen"])
+    best_uci = data["before_lines"][0]["uci"][0] if data["before_lines"] else None
+    cues = []
+    if best_uci:
+        best = chess.Move.from_uci(best_uci)
+        if best in before.legal_moves:
+            best_board = before.copy(stack=False)
+            best_board.push(best)
+            colour = before.turn
+            centre = (chess.D4, chess.E4, chess.D5, chess.E5)
+            if any(best_board.is_attacked_by(colour, sq) and not after.is_attacked_by(colour, sq) for sq in centre):
+                cues.append("Look for stronger central control.")
+            if before.gives_check(best):
+                cues.append("Consider forcing checks.")
+            if before.is_capture(best):
+                cues.append("Inspect available captures and the resulting exchanges.")
+            if before.piece_type_at(best.from_square) in (chess.KNIGHT, chess.BISHOP) and chess.square_rank(best.from_square) == (0 if colour else 7):
+                cues.append("Consider developing a minor piece.")
+            if before.is_castling(best):
+                cues.append("Consider king safety.")
+    facts = {"learner_colour": learner_colour, "side_to_move": chess.COLOR_NAMES[before.turn],
+             "attempt": data["san"], "attempt_effects": data["description"],
+             "conceptual_hints": cues or ["Look for a move that improves piece activity or meets a threat."]}
+    messages = [
+        {"role": "system", "content": (
+            "You are a chess coach helping a learner retry a wrong move. Explain what their attempted move "
+            "accomplishes and why it falls short, using only the supplied facts. Give one short conceptual hint. "
+            "Never reveal the best move, a destination, a move sequence, or an opponent reply. "
+            "Do not write SAN or UCI notation for any alternative. The attempt itself may be named. "
+            "Use two or three encouraging, concrete sentences. Avoid engine scores and generic closing lines.")},
+        {"role": "user", "content": json.dumps(facts)},
+    ]
+    return messages
+
+
+def stream_hint(data, learner_colour=None):
+    messages = hint_inputs(data, learner_colour)
+    # Buffer hints so an accidental move disclosure cannot reach the learner.
+    forbidden = {line["san"][0] for line in data["before_lines"] if line["san"] and line["san"][0] != data["san"]}
+    forbidden.update(line["uci"][0] for line in data["before_lines"] if line["uci"])
+    forbidden.update(line["uci"][0][2:4] for line in data["before_lines"] if line["uci"])
+    forbidden.discard(data["san"])
+    _coach_slot.acquire()
+    try:
+        text = "".join(llm.stream(messages)).strip()
+        import re
+        if any(re.search(r"(?<![A-Za-z0-9])" + re.escape(move) + r"(?![A-Za-z0-9])", text)
+               for move in forbidden):
+            return
+        if text:
+            yield plain_coach_text(text[:1800], "")
+    except llm.CoachUnavailable:
+        return
+    finally:
+        _coach_slot.release()
+
+
 def stream_comment(data, learner_colour=None):
     messages, fallback = comment_inputs(data, learner_colour)
     _coach_slot.acquire()

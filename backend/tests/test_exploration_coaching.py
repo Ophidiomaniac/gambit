@@ -169,3 +169,20 @@ def test_review_preparation_reuses_existing_lines(client, monkeypatch):
         assert db.scalar(select(func.count()).select_from(StudyLine).where(StudyLine.analysis_id == run_id)) == 2
     finally:
         session.close()
+
+
+def test_wrong_move_hint_does_not_send_solution_or_fallback(monkeypatch):
+    from ml.coaching import exploration
+    data = {
+        "fen_before": chess.STARTING_FEN,
+        "fen": chess.Board().fen(),
+        "san": "a3", "description": "a3 moves the pawn.",
+        "before_lines": [{"uci": ["e2e4"], "san": ["e4"]}],
+    }
+    messages = exploration.hint_inputs(data)
+    assert "e2e4" not in str(messages)
+    assert '"e4"' not in str(messages)
+    monkeypatch.setattr(exploration.llm, "stream", lambda _: iter(["Try e4 instead."]))
+    assert list(exploration.stream_hint(data)) == []
+    monkeypatch.setattr(exploration.llm, "stream", lambda _: iter(["Consider central control."]))
+    assert list(exploration.stream_hint(data)) == ["Consider central control."]

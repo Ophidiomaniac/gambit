@@ -67,7 +67,8 @@ def test_game_puzzle_completion_counts_unique_positions_after_retry(client, monk
     attempt = "a" * 32
     wrong = client.post(url, json={"uci": "e2e4", "attempt": attempt}).json()
     assert not wrong["correct"]
-    assert "Stockfish prefers d4 compared to e4." in wrong["explanation"]
+    assert wrong["explanation"] == ""
+    assert "best" not in wrong and "line" not in wrong and "punishment" not in wrong
     assert client.get("/api/coach/training").json() == items
     assert client.post(url, json={"uci": "d2d4", "attempt": attempt}).json()["correct"]
     assert not client.get("/api/coach/training").json()

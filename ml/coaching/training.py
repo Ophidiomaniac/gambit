@@ -145,7 +145,7 @@ def answer(db, analysis_id, ply, uci, attempt):
             correct = loss <= 35
     chosen_facts = describe_move(board, chosen)
     best_facts = describe_move(board, chess.Move.from_uci(best["uci"][0]))
-    explanation = choice_explanation(chosen_facts, best_facts, correct, punishment)
+    explanation = choice_explanation(chosen_facts, best_facts, True, []) if correct else ""
     rating_update(db, move, correct, attempt)
     if correct:
         key = f"game-puzzle-solved:{analysis_id}:{ply}"
@@ -153,5 +153,7 @@ def answer(db, analysis_id, ply, uci, attempt):
             db.add(Activity(event_key=key, kind="game_puzzle_solved", count=1,
                             details={"analysis_id": analysis_id, "ply": ply}))
     db.commit()
-    return {"correct": correct, "best": best["san"][0], "line": best["san"], "punishment": punishment,
-            "best_uci": best["uci"], "punishment_uci": punishment_uci, "explanation": explanation}
+    if not correct:
+        return {"correct": False, "explanation": ""}
+    return {"correct": True, "best": best["san"][0], "line": best["san"], "punishment": [],
+            "best_uci": best["uci"], "punishment_uci": [], "explanation": explanation}
