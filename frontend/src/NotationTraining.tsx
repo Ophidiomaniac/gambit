@@ -121,7 +121,7 @@ export function NotationTraining(){
     {error&&<p className="error" role="alert">{error}</p>}
     <div className="notation-layout">
       <section className="notation-board">
-        {exercise?<><div className="puzzle-board-wrap"><Board fen={preview?.fen??exercise.fen} info={preview?null:info} flipped={false} selected={selected}
+        {exercise?<><div className="puzzle-board-wrap"><Board fen={exercise.kind==="square"?"8/8/8/8/8/8/8/8 w - - 0 1":preview?.fen??exercise.fen} info={preview||exercise.kind==="square"?null:info} flipped={false} selected={selected}
           last={preview?.uci??exercise.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
           {celebrate&&<PuzzleSuccess label="Correct notation"/>}</div>
           {promotion&&<div className="actions">Promote to {["q","r","b","n"].map(p=>
@@ -143,7 +143,7 @@ export function NotationTraining(){
           <p className="hint">Starts at 0. Speed, difficulty and repeat exposure affect small rating changes.</p></section>}
         {exercise&&<section className="card notation-task">
           <span className="pill">{names[exercise.kind]}</span>
-          <h2>{instruction[exercise.kind]}</h2><p className="notation-turn">{exercise.fen.split(" ")[1]==="w"?"White":"Black"} to move</p><div className="notation-prompt">{exercise.kind==="sequence"?
+          <h2>{instruction[exercise.kind]}</h2>{exercise.kind!=="square"&&<p className="notation-turn">White to move</p>}<div className="notation-prompt">{exercise.kind==="sequence"?
             <div className="notation-sequence" aria-label={"Full sequence: "+exercise.sans.join(" ")}>
               {exercise.sans.map((san,i)=><span key={i} className={i===Math.floor(exercise.ply/2)&&active?"current":i<Math.floor(exercise.ply/2)?"played":""}>{san}</span>)}
             </div>:exercise.prompt}</div>
