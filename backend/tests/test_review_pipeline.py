@@ -50,3 +50,33 @@ def test_deep_baseline_requires_depth_23():
     baseline = pipeline.adaptive.baseline({"mode": "deep"})
     assert baseline["seconds"] is None
     assert baseline["depth"] == 23
+
+
+def test_pipeline_passes_evaluator_and_remaining_to_refinement(monkeypatch):
+    monkeypatch.setenv("GAMBIT_STOCKFISH_WORKERS", "2")
+    class Engine:
+        id = {"name": "Test Stockfish"}
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+        def configure(self, options):
+            pass
+    monkeypatch.setattr(pipeline.chess.engine.SimpleEngine, "popen_uci", lambda *a, **k: Engine())
+    monkeypatch.setattr(pipeline.syzygy, "engine_options", lambda *a: {})
+    monkeypatch.setattr(pipeline.adaptive, "deep_target", lambda *a: (28, "test"))
+    monkeypatch.setattr(pipeline, "classify", lambda *a: ("Good", 0, False))
+    calls = []
+    def evaluate(engine, board, settings, run_id):
+        return {"numeric": 0}, [{"uci": ["e2e4"], "depth": 23}]
+    def refine(engine, evaluator, board, move, before, after, lines, settings, run_id, remaining):
+        assert evaluator is evaluate
+        assert remaining >= 0
+        calls.append(move.uci())
+        return None, 0
+    monkeypatch.setattr(pipeline.adaptive, "refine", refine)
+    moves = [chess.Move.from_uci("e2e4"), chess.Move.from_uci("e7e5")]
+    rows, _ = pipeline.analyse_game(chess.Board(), moves, {"mode": "deep", "multipv": 3},
+                                    1, evaluate, lambda *a: None)
+    assert sorted(calls) == ["e2e4", "e7e5"]
+    assert len(rows) == 2

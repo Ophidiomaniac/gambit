@@ -65,7 +65,7 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move):
                 move, desc = moves[i], descriptions[i]
                 refined = False
                 if budget is not None:
-                    result, _ = with_engine(adaptive.refine, positions[i], move, before, after,
+                    result, _ = with_engine(adaptive.refine, evaluate, positions[i], move, before, after,
                                             lines, settings, run_id, budget)
                     if result:
                         before, lines, after, next_lines = result
