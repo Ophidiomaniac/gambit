@@ -15,6 +15,7 @@ import { CoachPractice } from "./CoachPractice";
 import { BotPlayView } from "./BotPlayView";
 import { LearningsView } from "./LearningsView";
 import { GeneralPuzzles } from "./GeneralPuzzles";
+import { NotationTraining } from "./NotationTraining";
 import { recordAnalysis } from "./libraryApi";
 import { MoveTable } from "./MoveTable";
 import { streamAnalysis } from "./engine";
@@ -41,7 +42,7 @@ function lineGroups(fen:string,moves:string[]){
   return groups;
 }
 function App(){
-  const [view,setView]=useTabState<"analysis"|"games"|"activity"|"review"|"coach"|"openings"|"bot"|"puzzles">("workspace-page","analysis",true);
+  const [view,setView]=useTabState<"analysis"|"games"|"activity"|"review"|"coach"|"openings"|"bot"|"puzzles"|"notation">("workspace-page","analysis",true);
   const [practiceTag,setPracticeTag]=useTabState<string|null>("practice-tag",null,true);
   const [reviewId,setReviewId]=useTabState<number|null>("review-id",null,true);
   const [reviewTarget,setReviewTarget]=useTabState<{analysisId:number;ply:number}|null>("review-target",null,true);
@@ -228,8 +229,8 @@ function App(){
   return <div className="shell">
     <header className="topbar"><div className="brand"><span className="brand-icon">♞</span>Gambit</div>
       <span className="divider"/><nav className="main-nav" aria-label="Workspace">
-        {(["analysis","games","bot","openings","puzzles"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
-          {v==="games"?"Game library":v==="analysis"?"Board analysis":v==="bot"?"Play bot":v==="puzzles"?"Puzzles":"Learnings"}</button>)}
+        {(["analysis","games","bot","openings","puzzles","notation"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
+          {v==="games"?"Game library":v==="analysis"?"Board analysis":v==="bot"?"Play bot":v==="puzzles"?"Puzzles":v==="notation"?"Notation":"Learnings"}</button>)}
       </nav><div className="account-nav"><button className={"profile-link "+(view==="activity"?"current":"")} onClick={()=>setView("activity")}>Profile</button><button className={"profile-link "+(view==="coach"?"current":"")} onClick={()=>{setPracticeTag(null);setView("coach")}}>Coach</button><button className="logout" onClick={()=>{clearTab();window.dispatchEvent(new Event("gambit-logout"))}}>Sign out</button></div>
     </header>
     <main>
@@ -351,6 +352,7 @@ function App(){
       <div hidden={view!=="activity"}><ActivityView active={view==="activity"}/></div>
       {view==="openings"&&<LearningsView/>}
       {view==="puzzles"&&<GeneralPuzzles/>}
+      {view==="notation"&&<NotationTraining/>}
       {view==="bot"&&<BotPlayView/>}
       {view==="coach"&&(practiceTag!==null
         ? <div><div className="heading"><div><div className="eyebrow">COACH / PRACTICE</div><h1>Game practice</h1><p>Find the strongest move in positions from your games.</p></div></div>

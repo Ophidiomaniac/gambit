@@ -1,6 +1,6 @@
 from alembic import context
 from app.database import Base, engine
-from app import models, study_models, puzzle_models
+from app import models, study_models, puzzle_models, notation_models
 from ml.coaching import models as coach_models
 
 if context.is_offline_mode():

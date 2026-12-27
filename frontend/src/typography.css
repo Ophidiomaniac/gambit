@@ -71,3 +71,41 @@ h4 { font-size: var(--type-compact); line-height: 1.35; }
 .history-move .history-quality{display:inline-grid;place-items:center;flex:none;width:19px;height:19px;
   padding:0;border-radius:50%;font-size:11px;font-weight:800;line-height:1}
 .history-quality .move-thumb{width:12px;height:12px}
+
+.notation-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(260px,.75fr);gap:20px;align-items:start}
+.notation-board{min-width:0;max-width:650px}
+.notation-board .board{width:100%;max-width:650px}
+.notation-start-board{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border:1px solid #34474a;border-radius:12px;background:#1b292c;text-align:center;padding:20px}
+.notation-start-board span{font-size:var(--type-heading);font-weight:700}
+.notation-panel{display:grid;gap:12px;min-width:0}
+.notation-panel .card,.notation-tutorial{padding:16px 18px}
+.notation-rating{font-size:var(--type-title);font-weight:700;color:#e5a75a;line-height:1.2;margin:6px 0}
+.notation-task .notation-prompt{font-size:clamp(24px,3vw,36px);font-weight:750;color:#e5a75a;margin:8px 0}
+.notation-task h2{margin-top:10px}
+.notation-clock{font-size:var(--type-compact);color:#b5c9c4;font-variant-numeric:tabular-nums}
+.notation-clock.overtime,.notation-result.wrong{color:#f2a29a}
+.notation-result.correct{color:#83ddb6}
+.notation-result{padding:8px 0}
+.notation-result p{color:#d1dedb;margin:4px 0}
+.notation-tutorial{margin-bottom:16px}
+.notation-tutorial h3{margin:12px 0 4px;color:#a5d5c4}
+.notation-tutorial p{margin:4px 0 8px;line-height:1.5}
+@media(max-width:760px){
+  .notation-layout{grid-template-columns:minmax(0,1fr);gap:10px}
+  .notation-board{max-width:100%}
+  .notation-panel{gap:8px}
+  .notation-panel .card,.notation-tutorial{padding:12px}
+}
+
+@media(max-width:760px){
+  .notation-layout{display:flex;flex-direction:column}
+  .notation-panel{display:contents}
+  .notation-task{order:0;width:100%}
+  .notation-board{order:1;width:100%}
+  .notation-panel>.card:not(.notation-task){order:2;width:100%}
+}
+
+@media(max-width:760px){
+  .topbar .main-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+}

@@ -16,7 +16,7 @@ def report(db):
     available = set()
     run_keys = {}
     rating_service.ensure_games(db)
-    ratings = {"chesscom": [], "gambit": [], "coach_practice": [], "general_puzzle": []}
+    ratings = {"chesscom": [], "gambit": [], "coach_practice": [], "general_puzzle": [], "notation": []}
     rows = db.execute(select(Game, AccountGame).join(AccountGame, AccountGame.game_id == Game.id)
                       .where(Game.source == "chesscom").order_by(Game.played_at)).all()
     for game, link in rows:

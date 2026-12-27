@@ -19,7 +19,8 @@ from app.training_api import router as training_router
 from app.learning_api import router as learning_router
 from app.patterns_api import router as patterns_router
 from app.study_courses_api import router as course_study_router
-from app import puzzle_models
+from app import puzzle_models, notation_models
+from app.notation_api import router as notation_router
 
 @asynccontextmanager
 async def lifespan(app):
@@ -47,6 +48,7 @@ app.include_router(training_router)
 app.include_router(learning_router)
 app.include_router(patterns_router)
 app.include_router(course_study_router)
+app.include_router(notation_router)
 
 
 @app.get("/api/health")

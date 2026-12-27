@@ -1,0 +1,142 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Board, squares } from "./Board";
+import { post, type BoardInfo } from "./api";
+
+type Kind="square"|"move"|"capture"|"check"|"mate"|"disambiguation"|"castle"|"promotion"|"en_passant";
+type Exercise={id:number;kind:Kind;fen:string;prompt:string;status:"active"|"correct"|"wrong";
+  rating:number;rating_before:number;rating_change:number|null;time_limit:number|null;elapsed_ms:number;
+  repeat_count:number;answer:string|null;explanation:string|null};
+type Stats={rating:number;completed:number;correct:number;active:Exercise|null};
+const names:Record<Kind,string>={square:"Find a square",move:"Read a move",capture:"Read a capture",
+  check:"Find a check",mate:"Find a mate",disambiguation:"Identify the right piece",
+  castle:"Read castling",promotion:"Read a promotion",en_passant:"Read en passant"};
+const instruction:Record<Kind,string>={square:"Click the square named below.",move:"Play the move written below.",
+  capture:"Play the capture written below.",check:"Play the checking move written below.",
+  mate:"Play the checkmating move written below.",disambiguation:"Use the extra letter or number to choose the right piece.",
+  castle:"Play the king’s castling move.",promotion:"Play the pawn move and choose its promotion piece.",
+  en_passant:"Play the pawn capture written below."};
+
+async function api<T>(path:string,body?:unknown):Promise<T>{
+  const r=await fetch("/api/notation/"+path,body===undefined?undefined:{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof data.detail==="string"?data.detail:"Notation training failed");
+  return data as T;
+}
+
+export function NotationTraining(){
+  const [stats,setStats]=useState<Stats|null>(null),[exercise,setExercise]=useState<Exercise|null>(null);
+  const [tutorial,setTutorial]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [selected,setSelected]=useState<string|null>(null),[info,setInfo]=useState<BoardInfo|null>(null);
+  const [promotion,setPromotion]=useState<{from:string;to:string}|null>(null);
+  const [clock,setClock]=useState(0);
+  const anchor=useRef({at:0,ms:0});
+  function accept(ex:Exercise|null){
+    setExercise(ex);setSelected(null);setPromotion(null);
+    anchor.current={at:performance.now(),ms:ex?.elapsed_ms??0};setClock(ex?.elapsed_ms??0);
+  }
+  useEffect(()=>{
+    let live=true;
+    api<Stats>("stats").then(s=>{if(live){setStats(s);accept(s.active)}})
+      .catch(e=>{if(live)setError(e.message)});
+    return ()=>{live=false};
+  },[]);
+  useEffect(()=>{
+    if(exercise?.status!=="active")return;
+    const id=window.setInterval(()=>setClock(anchor.current.ms+performance.now()-anchor.current.at),100);
+    return ()=>window.clearInterval(id);
+  },[exercise?.id,exercise?.status]);
+  useEffect(()=>{
+    setInfo(null);
+    if(!exercise||exercise.status!=="active"||exercise.kind==="square")return;
+    const c=new AbortController();
+    post<BoardInfo>("position",{fen:exercise.fen},c.signal).then(setInfo).catch(()=>{});
+    return ()=>c.abort();
+  },[exercise?.id,exercise?.status]);
+  async function next(){
+    setBusy(true);setError("");
+    try{accept(await api<Exercise>("next",{}))}
+    catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
+  async function answer(response?:string,give_up=false){
+    if(!exercise||exercise.status!=="active"||busy)return;
+    setBusy(true);setError("");setPromotion(null);setSelected(null);
+    try{
+      const result=await api<Exercise>(exercise.id+"/answer",{response,give_up});
+      accept(result);
+      setStats(old=>old?{...old,rating:result.rating,completed:old.completed+1,
+        correct:old.correct+Number(result.status==="correct"),active:null}:old);
+    }catch(e){setError((e as Error).message)}
+    finally{setBusy(false)}
+  }
+  function move(from:string,to:string){
+    if(!exercise||exercise.status!=="active"||busy||from===to)return;
+    const p=squares(exercise.fen)[from];
+    if(p?.toLowerCase()==="p"&&(to[1]==="8"||to[1]==="1")){
+      setPromotion({from,to});return;
+    }
+    void answer(from+to);
+  }
+  function select(sq:string){
+    if(!exercise||exercise.status!=="active"||busy)return;
+    if(exercise.kind==="square"){void answer(sq);return}
+    if(selected===sq){setSelected(null);return}
+    const pieces=squares(exercise.fen),p=pieces[sq],from=selected?pieces[selected]:null;
+    if(p&&(!selected||!from||(p===p.toUpperCase())===(from===from.toUpperCase()))){
+      setSelected(sq);return;
+    }
+    if(selected)move(selected,sq);
+  }
+  const active=exercise?.status==="active";
+  const limit=exercise?.time_limit??null;
+  const seconds=clock/1000;
+  return <div className="notation-view">
+    <div className="heading"><div><div className="eyebrow">TRAINING / BOARD SKILLS</div>
+      <h1>Notation training</h1><p>Learn to read squares and moves, one small exercise at a time.</p></div>
+      <button onClick={()=>setTutorial(!tutorial)} aria-expanded={tutorial}>{tutorial?"Close tutorial":"Tutorial"}</button>
+    </div>
+    {tutorial&&<section className="card notation-tutorial"><h2>Reading the board</h2>
+      <p>With White at the bottom, files run from a to h, left to right. Ranks run from 1 to 8, bottom to top. The square e4 is where file e meets rank 4.</p>
+      <h3>Reading a move</h3><p>Letters identify pieces. K is king, Q queen, R rook, B bishop and N knight. Pawns have no letter. Nf3 means a knight moves to f3. e4 means a pawn moves to e4.</p>
+      <h3>Special symbols</h3><p>x means capture, + means check, and # means checkmate. O-O is kingside castling and O-O-O queenside castling. e8=Q means a pawn promotes to a queen.</p>
+      <h3>Choosing between pieces</h3><p>When two identical pieces can reach the same square, an extra file or rank identifies the mover. Nbd2 means the knight on the b-file moves to d2. N3d2 means the knight on rank 3 moves to d2.</p>
+      <p className="hint">The notation is always supplied. Your job is to interpret it, not find the strongest move.</p>
+    </section>}
+    {error&&<p className="error" role="alert">{error}</p>}
+    <div className="notation-layout">
+      <section className="notation-board">
+        {exercise?<><Board fen={exercise.fen} info={info} flipped={false} selected={selected}
+          last={null} onSelect={select} onMove={move} arrows={[]} free={false}/>
+          {promotion&&<div className="actions">Promote to {["q","r","b","n"].map(p=>
+            <button key={p} onClick={()=>void answer(promotion.from+promotion.to+p)}>{p.toUpperCase()}</button>)}
+            <button onClick={()=>setPromotion(null)}>Cancel</button></div>}</>:
+          <div className="notation-start-board"><span>Ready to train?</span><p>Start with square names and simple moves.</p>
+            <button className="primary" disabled={busy||!stats} onClick={()=>void next()}>Start training</button></div>}
+      </section>
+      <aside className="notation-panel">
+        <section className="card"><h2>Notation rating</h2><div className="notation-rating">{stats?.rating??"—"}</div>
+          <p className="hint">{stats?.correct??0} correct · {stats?.completed??0} completed</p>
+          <p className="hint">Starts at 0. Speed, difficulty and repeat exposure affect small rating changes.</p></section>
+        {exercise&&<section className="card notation-task">
+          <span className="pill">{names[exercise.kind]}</span>
+          <h2>{instruction[exercise.kind]}</h2><p className="hint">{exercise.fen.split(" ")[1]==="w"?"White":"Black"} to move</p><div className="notation-prompt">{exercise.prompt}</div>
+          {active&&<p className={"notation-clock "+(limit!==null&&seconds>limit?"overtime":"")}>
+            {limit===null?"Untimed · "+seconds.toFixed(1)+"s":seconds<=limit?
+              (limit-seconds).toFixed(1)+"s remaining":"Over time · "+(seconds-limit).toFixed(1)+"s"}</p>}
+          {active&&<p className="hint">{exercise.kind==="square"?"Click the named square.":
+            "Click the starting square, then the destination, or drag the piece."}</p>}
+          {!active&&<div className={"notation-result "+(exercise.status==="correct"?"correct":"wrong")} role="status">
+            <strong>{exercise.status==="correct"?"Correct":"Not quite"} · {exercise.rating_change!>0?"+":""}{exercise.rating_change}</strong>
+            <p>{exercise.explanation}</p></div>}
+          <div className="actions">{active?<button disabled={busy} onClick={()=>void answer(undefined,true)}>Give up</button>:
+            <button className="primary" disabled={busy} onClick={()=>void next()}>Next exercise</button>}</div>
+        </section>}
+        <section className="card"><h2>How difficulty grows</h2>
+          <p className="hint">Boards gradually fill with pieces. Checks, mates, captures and disambiguation become more frequent.</p>
+          <p className="hint">Below 600, there is no deadline. From 600, the limit starts at 10 seconds and gradually falls toward 4 seconds. Going over time or answering incorrectly costs rating. Repeated exercises earn less.</p>
+        </section>
+      </aside>
+    </div>
+  </div>;
+}
