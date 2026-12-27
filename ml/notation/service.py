@@ -9,7 +9,7 @@ from app.models import Activity, utcnow
 from app.notation_models import NotationAttempt
 from app.study_models import RatingEvent
 from ml.notation.builder import build, pool_key
-from ml.notation.exercises import score, time_limit
+from ml.notation.exercises import score, time_limit, density_target, density_weight
 from ml.coaching.service import CoachError
 
 _lock = Lock()
@@ -77,12 +77,15 @@ def select_exercise(db, current_rating, rng):
     for row in rows:
         if successes.get(row.pool_key, 0) < MAX_SOLVES:
             previous.setdefault(row.pool_key, row.exercise)
+    target, spread = density_target(current_rating)
+    def pieces(ex):
+        return sum(c.isalpha() for c in ex["fen"].split()[0])
     repeatable = [ex for key, ex in previous.items() if key != last_key and
+                  abs(pieces(ex) - target) <= max(3, 2.5 * spread) and
                   (ex["kind"] == "square" or ex.get("engine_selected") or
-                   (current_rating < 500 and len(chess.Board(ex["fen"]).piece_map()) <= 5))]
+                   (current_rating < 500 and pieces(ex) <= 5))]
     if repeatable and rng.random() < .4:
-        weights = [1 / (1 + abs(ex.get("difficulty", 0) - max(0, current_rating) * .8) / 400)
-                   for ex in repeatable]
+        weights = [density_weight(pieces(ex), current_rating) for ex in repeatable]
         ex = rng.choices(repeatable, weights=weights, k=1)[0]
         return ex, pool_key(ex), successes.get(pool_key(ex), 0)
     for _ in range(80):

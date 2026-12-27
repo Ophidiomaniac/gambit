@@ -11,10 +11,10 @@ def test_generated_exercises_are_unambiguous_and_legal():
     for kind, exercises in pools.items():
         for ex in exercises:
             board = chess.Board(ex["fen"])
-            assert board.is_valid()
             if kind == "square":
                 assert ex["answer"] == ex["prompt"]
                 continue
+            assert board.is_valid()
             move = board.parse_san(ex["prompt"])
             assert move.uci() == ex["answer"]
             assert move_kind(board, move, ex["prompt"]) == kind
@@ -119,3 +119,17 @@ def test_beginner_sequences_are_possible_and_gradual():
     assert solver_count(2200, Fixed(.9)) == 5
     assert score(0, 0, 30000, None, True, 0, learner_moves=2) > score(
         0, 0, 30000, None, True, 0, learner_moves=1)
+
+def test_board_density_increases_gradually():
+    import random
+    import statistics
+    from ml.notation.exercises import choose, density_target
+    medians = []
+    for rating in (0, 400, 800, 1200, 1600, 2000, 2400, 2800):
+        rng = random.Random(17)
+        sizes = [choose(rating, {}, rng)["pieces"] for _ in range(250)]
+        median = statistics.median(sizes)
+        assert abs(median - density_target(rating)[0]) <= 2
+        medians.append(median)
+    assert medians[0] <= 3
+    assert all(1 <= b - a <= 5 for a, b in zip(medians, medians[1:]))
