@@ -130,7 +130,7 @@ export function NotationTraining(){
               aria-valuemin={0} aria-valuemax={stats.inventory.total||1} aria-valuenow={stats.inventory.solved}>
               <i style={{width:(100*stats.inventory.solved/Math.max(1,stats.inventory.total))+"%"}}/></div>
             <p className="hint">{stats.inventory.solved} / {stats.inventory.total} distinct positions solved</p>
-            <p className="hint">{stats.inventory.seen} / {stats.inventory.total} distinct positions seen</p>
+            <p className="hint">Only the first successful solve counts toward progress.</p>
           </div>}
           <p className="hint">Starts at 0. Speed, difficulty and repeat exposure affect small rating changes.</p></section>
         {exercise&&<section className="card notation-task">

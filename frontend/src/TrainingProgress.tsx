@@ -8,11 +8,10 @@ export function TrainingProgress({progress,notation}:{progress:Progress["trainin
     ["Common patterns","patterns_lessons"],["Gambits","gambits_lessons"],["Traps","traps_lessons"]] as const;
   const rows=[{label:"Game practice",done:progress.game_puzzles.solved,total:progress.game_puzzles.total},
     {label:"General puzzles",done:progress.general_puzzle_bank.solved,total:progress.general_puzzle_bank.total},
-    {label:"Notation seen",done:notation?.seen??0,total:notation?.total??0},
-    {label:"Notation solved",done:notation?.solved??0,total:notation?.total??0},
+    {label:"Notation puzzles",done:notation?.solved??0,total:notation?.total??0},
     ...lessons.map(([label,key])=>({label,done:progress.lesson_stages[key]?.done??0,total:progress.lesson_stages[key]?.total??0}))];
   return <section className="card training-progress"><h2>Training progress</h2>
-    <p className="hint">Solved puzzles and completed lesson stages.</p>
+    <p className="hint">Distinct puzzles solved at least once and completed lesson stages.</p>
     <div className="training-bars">{rows.map(({label,done,total})=><div className="training-bar-row" key={label}>
       <span>{label}</span><div className="report-track" role="progressbar" aria-label={label}
         aria-valuemin={0} aria-valuemax={total||1} aria-valuenow={Math.min(done,total)}>
