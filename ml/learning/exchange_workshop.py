@@ -10,10 +10,44 @@ from threading import Lock
 
 _lock = Lock()
 
+from ml.learning.exchange_theory import THEORY
+
 LESSON_ID = "exchange-workshop"
-MODES = ("read", "guided", "practice", "challenge")
-STAGES = tuple(f"{name} · {label}" for name, _ in MODULES for label in
-               ("Study the decision", "Compare a second position", "Guided practice", "Independent challenge"))
+WORKSHOP_VERSION = 3
+THEORY_COUNT = len(MODULES)
+WORKED_START = THEORY_COUNT
+CHALLENGE_START = WORKED_START + sum(len(cases)-1 for _, cases in MODULES)
+STAGES = (
+    tuple("Theory · " + name for name, _ in MODULES)
+    + tuple("Worked example · " + case[0] for _, cases in MODULES for case in cases[:-1])
+    + tuple("Challenge · " + cases[-1][0] for _, cases in MODULES)
+)
+
+
+def stage_case(stage):
+    if stage < WORKED_START:
+        group, mode, index = stage, "theory", 0
+    elif stage < CHALLENGE_START:
+        group, index = divmod(stage - WORKED_START, 3)
+        mode = "worked"
+    else:
+        group, mode, index = stage - CHALLENGE_START, "challenge", 3
+    return group, mode, MODULES[group][1][index]
+
+
+def upgrade_workshop(details):
+    data = upgrade(details)
+    if details.get("workshop_version") == WORKSHOP_VERSION:
+        return {**data, "workshop_version": WORKSHOP_VERSION}
+    # The original workshop interleaved three examples and a challenge per module.
+    def mapped(old):
+        group, mode = divmod(max(0, min(23, int(old))), 4)
+        return CHALLENGE_START + group if mode == 3 else WORKED_START + group * 3 + mode
+    stages = {str(mapped(k)): dict(v) for k, v in data.get("stages", {}).items()
+              if str(k).isdigit() and 0 <= int(k) < 24}
+    return {"curriculum_version": data["curriculum_version"], "workshop_version": WORKSHOP_VERSION,
+            "stage": mapped(data.get("stage", 0)), "stages": stages}
+
 
 @lru_cache(maxsize=128)
 def positions(setup, line):
@@ -36,39 +70,43 @@ def session(db, action, stage=None, move=None):
         return _session(db, action, stage, move)
 
 def _session(db, action, stage=None, move=None):
+    from ml.learning.exchange_annotations import theory_steps, worked_steps
     key = "learning:" + LESSON_ID
     row = db.scalar(select(Activity).where(Activity.event_key == key).with_for_update())
     if not row:
         row = Activity(event_key=key, kind="learning_progress", count=1,
-                       details={"curriculum_version": 2, "stage": 0, "stages": {}})
+                       details={"curriculum_version": 2, "workshop_version": WORKSHOP_VERSION,
+                                "stage": 0, "stages": {}})
         db.add(row)
         db.flush()
-    data = upgrade(row.details)
+    data = upgrade_workshop(row.details)
     at = data["stage"] if stage is None else stage
     if not 0 <= at < len(STAGES):
         raise CoachError(422, "Invalid workshop stage")
     state = {"done": False, "answered": False, "attempts": 0, **data["stages"].get(str(at), {})}
-    mode = MODES[at % 4]
-    title, setup, main, alt, why, contrast, question, hint = MODULES[at // 4][1][at % 4]
+    group, mode, case = stage_case(at)
+    title, setup, main, alt, why, contrast, question, hint = case
     line, alternative = positions(setup, main), positions(setup, alt)
     root = chess.Board(line[0]["fen"])
     feedback, wrong = "", False
     if action == "reset":
-        state = {"done": False, "answered": False, "attempts": 0}
+        if mode != "challenge":
+            raise CoachError(422, "Only challenges can be restarted")
+        state = {"done": state["done"], "answered": False, "attempts": 0}
     elif action == "next":
-        if mode in ("read", "guided"):
+        if mode in ("theory", "worked"):
             state["done"] = True
         if not state["done"]:
-            raise CoachError(422, "Complete this position first")
+            raise CoachError(422, "Complete this challenge first")
         data["stages"][str(at)] = state
         at = min(at + 1, len(STAGES) - 1)
         state = {"done": False, "answered": False, "attempts": 0, **data["stages"].get(str(at), {})}
-        mode = MODES[at % 4]
-        title, setup, main, alt, why, contrast, question, hint = MODULES[at // 4][1][at % 4]
+        group, mode, case = stage_case(at)
+        title, setup, main, alt, why, contrast, question, hint = case
         line, alternative = positions(setup, main), positions(setup, alt)
         root = chess.Board(line[0]["fen"])
     elif action == "move":
-        if mode not in ("practice", "challenge") or state["answered"] or not move:
+        if mode != "challenge" or state["answered"] or not move:
             raise CoachError(422, "No move is expected")
         try:
             chosen = chess.Move.from_uci(move)
@@ -82,15 +120,14 @@ def _session(db, action, stage=None, move=None):
             feedback = why
         else:
             wrong = True
-            if move == alternative[1]["uci"]:
-                feedback = contrast + " Try the decision requested in this exercise."
-            else:
-                feedback = "That move is legal. Recheck the question and compare the position after the opponent's reply."
+            feedback = (contrast + " Try the decision requested in this challenge."
+                        if move == alternative[1]["uci"] else
+                        "That move is legal. Recheck the question and compare the opponent's forcing replies.")
     elif action != "open":
         raise CoachError(422, "Unknown workshop action")
     data["stages"][str(at)] = state
     data["stage"] = at
-    completed = [int(k) for k, v in data["stages"].items() if v.get("done")]
+    completed = sorted(int(k) for k, v in data["stages"].items() if v.get("done"))
     if len(completed) == len(STAGES):
         event = "learning-complete:" + LESSON_ID
         if not db.scalar(select(Activity.id).where(Activity.event_key == event)):
@@ -98,12 +135,14 @@ def _session(db, action, stage=None, move=None):
                             details={"lesson": LESSON_ID, "category": "midgame"}))
     row.details = data
     db.commit()
-    reveal = mode in ("read", "guided") or state["answered"]
+    reveal = mode != "challenge" or state["answered"]
+    if mode == "theory":
+        steps = theory_steps(group, line)
+        title = MODULES[group][0]
+    else:
+        steps = worked_steps(group, case, line, alternative) if reveal else []
     return {"stage": at, "stages": list(STAGES), "completed": completed, "mode": mode,
-            "title": title, "question": question, "intro": INTRODUCTIONS[at // 4] if mode == "read" else "", "fen": line[0]["fen"],
-            "colour": "white" if root.turn else "black", "line": line if reveal else line[:1],
-            "alternative": alternative if reveal else [], "why": why if reveal else "",
-            "contrast": contrast if reveal else "", "feedback": feedback,
-            "hint": hint if mode == "practice" and not state["answered"] else None,
-            "done": state["done"], "answered": state["answered"], "wrong": wrong,
-            "attempts": state["attempts"]}
+            "group": MODULES[group][0], "title": title, "question": question if mode != "theory" else "",
+            "fen": line[0]["fen"], "colour": "white" if root.turn else "black",
+            "steps": steps, "feedback": feedback, "hint": hint if mode == "challenge" and state["answered"] else None,
+            "done": state["done"], "answered": state["answered"], "wrong": wrong, "attempts": state["attempts"]}

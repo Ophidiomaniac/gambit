@@ -2,17 +2,19 @@ import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo } from "./api";
+import { useTabState } from "./tabState";
 
 type Position = {fen:string; san:string|null; uci:string|null};
-type State = {stage:number;stages:string[];completed:number[];mode:"read"|"guided"|"practice"|"challenge";
-  title:string;question:string;intro:string;fen:string;colour:"white"|"black";line:Position[];alternative:Position[];
-  why:string;contrast:string;feedback:string;hint:string|null;done:boolean;answered:boolean;wrong:boolean;attempts:number};
+type StudyStep = {title:string;body:string;line:Position[]};
+type State = {stage:number;stages:string[];completed:number[];mode:"theory"|"worked"|"challenge";
+  group:string;title:string;question:string;fen:string;colour:"white"|"black";steps:StudyStep[];
+  feedback:string;done:boolean;answered:boolean;wrong:boolean;attempts:number};
 
 export function ExchangeWorkshop({onClose,backLabel="All midgame lessons"}:{onClose:()=>void;backLabel?:string}) {
   const [state,setState]=useState<State|null>(null),[info,setInfo]=useState<BoardInfo|null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[selected,setSelected]=useState<string|null>(null);
-  const [variation,setVariation]=useState<"main"|"alternative">("main"),[ply,setPly]=useState(0);
-  const [hint,setHint]=useState(false),[promotion,setPromotion]=useState<string[]>([]);
+  const [cursor,setCursor]=useTabState("exchange-study-cursor",{stage:-1,step:0}),[ply,setPly]=useState(0);
+  const [promotion,setPromotion]=useState<string[]>([]);
   async function act(action:"open"|"next"|"reset"|"move",stage?:number,move?:string) {
     setBusy(true);setError("");setSelected(null);setPromotion([]);
     try {
@@ -21,12 +23,16 @@ export function ExchangeWorkshop({onClose,backLabel="All midgame lessons"}:{onCl
       if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
       const data=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(typeof data.detail==="string"?data.detail:"Workshop request failed");
-      setState(data);setVariation("main");setPly(0);setHint(false);
+      setState(data);
+      if(cursor.stage!==data.stage)setCursor({stage:data.stage,step:0});
+      setPly(0);
     } catch(e) {setError((e as Error).message)} finally {setBusy(false)}
   }
   useEffect(()=>{void act("open")},[]);
-  const playable=!!state && (state.mode==="practice"||state.mode==="challenge") && !state.answered;
-  const line=state ? (variation==="main"?state.line:state.alternative) : [];
+  const playable=!!state && state.mode==="challenge" && !state.answered;
+  const index=Math.max(0,Math.min(cursor.stage===state?.stage?cursor.step:0,(state?.steps.length??1)-1));
+  const study=state?.steps[index];
+  const line=study?.line??[];
   const position=line[Math.min(ply,Math.max(0,line.length-1))];
   const fen=position?.fen ?? state?.fen;
   useEffect(()=>{
@@ -47,8 +53,15 @@ export function ExchangeWorkshop({onClose,backLabel="All midgame lessons"}:{onCl
     if(selected&&info?.legal.some(m=>m.uci.slice(0,2)===selected&&m.uci.slice(2,4)===sq)){move(selected,sq);return}
     setSelected(info?.legal.some(m=>m.uci.slice(0,2)===sq)&&selected!==sq?sq:null);
   }
-  if(!state)return <section className="card"><button onClick={onClose}>Back to courses</button><p>{error||"Loading workshop…"}</p></section>;
-  const canReplay=!playable&&line.length>1;
+  function nextStep(){
+    if(!state)return;
+    if(index+1<state.steps.length){setCursor({stage:state.stage,step:index+1});setPly(0);return}
+    if(state.stage===state.stages.length-1){onClose();return}
+    void act("next",state.stage);
+  }
+  if(!state)return <section className="card"><button onClick={onClose}>Back to courses</button><p>{error||"Loading masterclass…"}</p></section>;
+  const groups=[{name:"1 · Theory",start:0,end:6},{name:"2 · Worked positions",start:6,end:24},
+    {name:"3 · Challenges",start:24,end:30}];
   return <div className="course-view">
     <div className="course-title"><div><div className="eyebrow">MIDGAME STRATEGIES / MASTERCLASS</div>
       <h2>Exchange decisions masterclass</h2></div><button onClick={onClose}>← {backLabel}</button></div>
@@ -59,38 +72,33 @@ export function ExchangeWorkshop({onClose,backLabel="All midgame lessons"}:{onCl
         {fen&&<Board fen={fen} info={playable?info:null} flipped={state.colour==="black"} selected={selected}
           last={position?.uci??null} onSelect={select} onMove={move} arrows={[]} free={false}/>}
         {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void act("move",state.stage,m)}>{m[4].toUpperCase()}</button>)}</div>}
-        {canReplay&&<div className="course-controls">
-          <div className="actions">{(["main","alternative"] as const).map(v=><button key={v} className={variation===v?"primary":""}
-            onClick={()=>{setVariation(v);setPly(0)}}>{v==="main"?"Study line":"Comparison"}</button>)}</div>
-          <div className="actions"><button disabled={!ply} onClick={()=>setPly(p=>p-1)}>← Previous</button>
-            <span className="hint">{ply?position?.san:"Start"} · {ply}/{line.length-1}</span>
-            <button disabled={ply>=line.length-1} onClick={()=>setPly(p=>p+1)}>Next →</button></div>
-        </div>}
-        {playable&&<div className="actions course-controls">{state.hint&&<button onClick={()=>setHint(!hint)}>{hint?"Hide hint":"Show hint"}</button>}
-          {hint&&state.hint&&<span className="hint">{state.hint}</span>}</div>}
+        {line.length>1&&<div className="actions course-controls">
+          <button disabled={!ply} onClick={()=>setPly(p=>p-1)}>← Previous move</button>
+          <span className="hint">{ply?position?.san:"Start"} · {ply}/{line.length-1}</span>
+          <button disabled={ply>=line.length-1} onClick={()=>setPly(p=>p+1)}>Next move →</button></div>}
+        {playable&&<p className="hint">Play your decision on the board. You can retry freely.</p>}
       </section>
       <aside className="course-side">
-        <section className="card course-stages"><h3>Workshop stages</h3>
-          <p className="hint">{state.completed.length} / {state.stages.length} completed</p>
+        <section className="card course-stages"><h3>Masterclass outline</h3>
+          <p className="hint">{state.completed.length} / {state.stages.length} stages completed</p>
           <div className="step-progress"><div style={{width:100*state.completed.length/state.stages.length+"%"}}/></div>
-          {Array.from({length:6},(_,g)=><details key={g} open={Math.floor(state.stage/4)===g}>
-            <summary>{state.stages[g*4].split(" · ")[0]}</summary>
-            <div className="stage-list">{state.stages.slice(g*4,g*4+4).map((s,j)=>{const i=g*4+j;
+          {groups.map(g=><details key={g.name} open={state.stage>=g.start&&state.stage<g.end}>
+            <summary>{g.name}</summary>
+            <div className="stage-list">{state.stages.slice(g.start,g.end).map((s,j)=>{const i=g.start+j;
               return <button key={i} disabled={busy} className={i===state.stage?"active":""} onClick={()=>void act("open",i)}>
-                <span>{state.completed.includes(i)?"✓":i+1}</span>{s.split(" · ")[1]}</button>})}</div>
+                <span>{state.completed.includes(i)?"✓":i+1}</span>{s.split(" · ").slice(1).join(" · ")}</button>})}</div>
           </details>)}
         </section>
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
-          <div className="course-reading"><h4>{state.mode==="challenge"?"Challenge":state.mode==="practice"?"Your practice":"Decision to consider"}</h4>
-            <p>{state.question}</p></div>
-          {state.intro&&<div className="course-reading"><h4>Decision checklist</h4><p>{state.intro}</p></div>}
-          {state.why&&<><div className="course-reading"><h4>Why this works</h4><p>{state.why}</p></div>
-            <div className="course-reading"><h4>Compare the alternative</h4><p>{state.contrast}</p></div></>}
-          {state.feedback&&<p role="status" className={"course-feedback"+(state.wrong?" wrong":"")}>{state.feedback}</p>}
-          {state.mode==="challenge"&&!state.answered&&<p className="hint">No hints in this challenge. You can retry.</p>}
-          {(state.mode==="practice"||state.mode==="challenge")&&<button disabled={busy} onClick={()=>void act("reset",state.stage)}>Restart position</button>}
-          {(state.mode==="read"||state.mode==="guided"||state.done)&&<button className="primary" disabled={busy}
-            onClick={()=>void act("next",state.stage)}>{state.stage===state.stages.length-1?"Finish workshop":"Next stage"}</button>}
+          {study?<><p className="hint">{state.mode==="theory"?"Theory":state.mode==="worked"?"Worked example":"Challenge"} · Step {index+1} / {state.steps.length}</p>
+            <div className="course-reading"><h4>{study.title}</h4><p>{study.body}</p></div>
+            <div className="actions"><button disabled={!index} onClick={()=>{setCursor({stage:state.stage,step:index-1});setPly(0)}}>← Previous step</button>
+              <button className="primary" disabled={busy} onClick={nextStep}>
+                {index+1<state.steps.length?"Next step →":state.stage===state.stages.length-1?"Finish masterclass":"Next stage →"}</button></div>
+          </>:<><div className="course-reading"><h4>Challenge</h4><p>{state.question}</p></div>
+            {state.wrong&&<p role="status" className="course-feedback wrong">{state.feedback}</p>}
+            <p className="hint">No hints in this challenge.</p></>}
+          {state.mode==="challenge"&&<button disabled={busy} onClick={()=>void act("reset",state.stage)}>Restart challenge</button>}
         </section>
       </aside>
     </div>

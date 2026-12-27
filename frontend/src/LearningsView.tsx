@@ -41,8 +41,8 @@ export function LearningsView(){
     ];
   return <div><div className="heading"><div><div className="eyebrow">TRAINING / LEARNINGS</div><h1>Learnings</h1>
     <p>Build your chess skills through guided courses and tactical practice.</p></div></div>
-    <section className="card featured-learning"><div><span className="pill">Midgame masterclass · 24 stages</span>
-      <h2>Exchange decisions masterclass</h2><p className="hint">Study when to trade, retreat, counterattack or keep tension across 24 guided positions and challenges.</p></div>
+    <section className="card featured-learning"><div><span className="pill">Midgame masterclass · 30 stages</span>
+      <h2>Exchange decisions masterclass</h2><p className="hint">Study when to trade, retreat, counterattack or keep tension with theory, 18 worked positions and 6 final challenges.</p></div>
       <button className="primary" onClick={()=>setSection("exchange")}>Open masterclass</button></section>
     <section className="card"><h2>Learning paths</h2><p className="hint">Explore guided courses, practice and challenges. General puzzles are available in the Puzzles tab.</p>
       <div className="opening-grid learning-paths">{paths.map(p=><article className="lesson-item" key={p.id}>
