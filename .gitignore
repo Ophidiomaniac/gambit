@@ -23,3 +23,8 @@ data/
 *.bin
 *.safetensors
 *.gguf
+
+# Benchmark suites can contain private game positions and coach prompts.
+ops/benchmarks/*-suite.json
+ops/benchmarks/*-result.json
+ops/benchmarks/*.jsonl

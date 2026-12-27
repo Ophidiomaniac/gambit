@@ -1,58 +1,79 @@
 # Gambit
 
-A local chess training workspace with game analysis, coaching, practice, opening lessons and bot games.
+A self-hosted chess study workspace for analysing positions, reviewing games and practising with a local coach.
 
-## Requirements
+## Screenshots
+
+### Board analysis
+![Board analysis with a sample opening and Stockfish continuations](docs/screenshots/board-analysis.png)
+
+### Learnings
+![Learning paths in Gambit](docs/screenshots/learnings.png)
+
+### Common patterns
+![Searchable common-pattern studies](docs/screenshots/common-patterns.png)
+
+Screenshots use an isolated demo database and a synthetic study position.
+
+## Features
+
+- **Board analysis** — legal move exploration, FEN/PGN loading, move history, evaluation and live Stockfish continuations.
+- **Game library and review** — import Chess.com Rapid games or PGN, review move classifications, explore and save branches, and read coach explanations.
+- **Coach and practice** — one-way explanations, practice from reviewed games, and separate rated general puzzles with hints, retries and theme statistics.
+- **Learnings** — guided openings, middlegame strategies, calculation, defence, pawn structures, endgames, common patterns, gambits and traps. The exchange decisions masterclass includes theory, worked examples and challenges.
+- **Play bot** — play Maia-style opponents when enabled or strength-limited Stockfish, with completed games saved to the library.
+- **Profile** — rating trends, results, move statistics, training progress and a daily activity calendar.
+- **Endgame tables** — optional Syzygy probing for supported positions. The app also supports a trusted-LAN web app layout.
+
+## How to use Gambit
+
+1. Open the workspace and create the owner account on the first visit. Subsequent visits use the saved browser session.
+2. Use **Board analysis** for temporary positions. Load a FEN or PGN, move pieces legally, or replay an engine line.
+3. In **Game library**, import games and choose **Analyze** or **Review**. Explore variations in the review and save lines you want to keep.
+4. Use **Learnings** for guided courses and **Puzzles** for rated practice. **Coach** offers practice from your reviewed games.
+5. Play a game in **Play bot** and inspect results, ratings and training progress in **Profile**.
+
+## Setup
+
+### Prerequisites
 
 - Docker with Docker Compose
-- A MySQL 8.4 server and a dedicated database and user
-- An OpenAI-compatible chat completions server for LLM coaching
-- An external directory for models and datasets
+- MySQL 8.4 with a dedicated database and restricted user, or the bundled MySQL overlay
+- An OpenAI-compatible chat completions server for local coaching
+- An external assets directory for models and tablebases
 
-The frontend, API and Stockfish run in containers. Maia is an optional CPU model with a larger image and a separate checkpoint.
+The backend includes Stockfish. Maia is optional and requires a larger CPU image and its checkpoint.
 
-## Configure
+### Configure
 
-Copy `.env.example` to `.env` in the project directory. Keep `.env` private and out of Git.
+Copy `.env.example` to `.env` and set the values for your installation. Keep `.env` private and outside Git.
 
-| Variable | Meaning |
+| Variable | Purpose |
 | --- | --- |
 | `GAMBIT_DB_HOST`, `GAMBIT_DB_PORT` | MySQL address reachable from the backend container |
 | `GAMBIT_DB_NAME`, `GAMBIT_DB_USER`, `GAMBIT_DB_PASSWORD` | Dedicated database and account |
-| `GAMBIT_SHARED_NETWORK` | Existing Docker network shared with your services |
-| `GAMBIT_LLM_BASE_URL` | Server base URL reachable from the backend, without `/v1` |
-| `GAMBIT_LLM_MODEL` | Model identifier accepted by that server |
-| `GAMBIT_ASSETS_DIR` | Host directory outside the repository for downloaded assets |
-| `GAMBIT_SYZYGY_PATH` | Optional container path for verified Syzygy tables, default `/assets/Tablebases/Syzygy` |
-| `GAMBIT_SESSION_SECRET` | Long random secret for signed sessions |
+| `GAMBIT_DB_ROOT_PASSWORD` | Root password only when using the bundled MySQL service |
+| `GAMBIT_SHARED_NETWORK` | Docker network shared with your services |
+| `GAMBIT_LLM_BASE_URL`, `GAMBIT_LLM_MODEL` | Reachable LLM base URL and served model identifier |
+| `GAMBIT_ASSETS_DIR` | Host directory outside this repository for downloaded assets |
+| `GAMBIT_SYZYGY_PATH` | Tablebase path inside the container |
+| `GAMBIT_SESSION_SECRET` | Stable, unique session-signing secret |
 
-Use a URL-safe database password. Generate a session secret with `python3 -c 'import secrets; print(secrets.token_hex(32))'`. Keep it stable to retain browser sessions.
+Use a URL-safe database password. Generate a session secret with
 
-Create the shared network if it does not exist.
+```bash
+python3 -c 'import secrets; print(secrets.token_hex(32))'
+```
+
+Create the shared Docker network if it does not exist, or set `GAMBIT_SHARED_NETWORK` to an existing network.
 
 ```bash
 docker network create gambit-services
 ```
 
-Set `GAMBIT_SHARED_NETWORK` to its name. If your services already share a Docker network, use that network instead. Container DNS names work on the shared network. A server on the host can usually be reached through `host.docker.internal`. Check connectivity from the backend container.
+For a separately hosted MySQL or LLM server, configure an address reachable from the backend container. Container DNS names work on a shared Docker network. Host services may be reachable through `host.docker.internal`, depending on the host configuration.
 
-### MySQL
-
-Provision the database and a restricted account on your MySQL server. Alternatively, run the optional bundled MySQL service. Set `GAMBIT_DB_HOST=mysql` and add a strong `GAMBIT_DB_ROOT_PASSWORD` to `.env` first.
-
-```bash
-docker compose -f compose.yaml -f compose.mysql.yaml up -d mysql
-```
-
-The optional service stores data in a Docker named volume. Configure Docker's storage location to suit your machine. It does not publish the database port to the host.
-
-### LLM server
-
-Host an OpenAI-compatible server exposing `/v1/chat/completions`, or use an existing reachable server. Set its base URL and served model name in `.env`. Coaching can fall back to board-derived explanations when the LLM is unavailable.
-
-Coach requests ask for medium reasoning effort. Live explanations use a 512-token reasoning budget and a 1,024-token total generation cap. Saved game-review explanations are refined in the background with a 1,024-token reasoning budget and a 2,048-token total cap. Move-exploration and game-practice explanations stream into the page. The server's model chat template must support reasoning controls for those settings to take effect. Coach prompts are grounded in supplied legal lines and engine evidence.
-
-## Start
+### Start
 
 For an existing MySQL service:
 
@@ -61,103 +82,100 @@ docker compose up -d --build
 docker compose exec -T backend alembic upgrade head
 ```
 
-When using the bundled MySQL overlay, include `-f compose.yaml -f compose.mysql.yaml` in Compose commands. Wait for MySQL to be ready before running migrations.
+For the bundled database, set `GAMBIT_DB_HOST=mysql` and the root password in `.env`, then use
 
-Open http://localhost:5173 and create the owner account. The backend health endpoint is http://localhost:8001/api/health. Sessions last up to 90 days and renew when the workspace opens.
-
-Stop Gambit with `docker compose down`. This does not stop independently hosted services. The bundled database volume persists unless explicitly removed.
-
-## Maia
-
-Download the checkpoint outside the repository. On Windows PowerShell, supply the desired assets directory.
-
-```powershell
-./scripts/download-maia.ps1 -Assets "C:\\path\\to\\gambit-assets"
+```bash
+docker compose -f compose.yaml -f compose.mysql.yaml up -d --build
+docker compose -f compose.yaml -f compose.mysql.yaml exec -T backend alembic upgrade head
 ```
 
-Point `GAMBIT_ASSETS_DIR` to that same directory in the host environment where Compose runs. In WSL, use the corresponding mounted path. See [human context](docs/human-context.md) for the optional build.
+Wait for MySQL to be ready before migrating. Open [localhost:5173](http://localhost:5173) and create the owner account. The health endpoint is [localhost:8001/api/health](http://localhost:8001/api/health).
+
+Stop with `docker compose down`, including any overlays used at startup. The bundled database uses a named volume and persists across ordinary stops. Configure Docker storage location and backups for your environment.
+### Optional models and data
+
+**Maia** runs on CPU when enabled. Download its checkpoint into the external assets directory. On Windows PowerShell
+
+```powershell
+./scripts/download-maia.ps1 -Assets "<host-assets-directory>"
+```
+
+Set `GAMBIT_ASSETS_DIR` to the same directory as seen by Docker Compose. For other systems and licensing details, see [human context](docs/human-context.md).
 
 ```bash
 docker compose -f compose.yaml -f compose.maia.yaml up -d --build
 docker compose -f compose.yaml -f compose.maia.yaml exec -T backend alembic upgrade head
 ```
 
-## LAN access
+Include the MySQL overlay in these commands if you use it.
 
-Create the owner account locally first. To serve the compiled frontend on a trusted network:
-
-```bash
-docker compose -f compose.yaml -f compose.maia.yaml -f compose.lan.yaml --profile lan up -d --build lan-web
-```
-
-Open `http://<host-lan-ip>:8080` on another device. Use your host's current Wi-Fi address and allow the port on the trusted network if needed. LAN HTTP is unencrypted. Stop the service with the same Compose files and `--profile lan stop lan-web`. Omit the Maia overlay if you have not enabled it.
-
-On iPhone, open that LAN address in Chrome, tap **Share**, then **Add to Home Screen**. Enable **Open as Web App** if shown. The home-screen app connects to the same Gambit server, so keep the laptop awake and reachable over Wi-Fi.
-
-## Features
-
-- Temporary board analysis with FEN/PGN loading and Stockfish lines
-- Chess.com Rapid imports and PGN library
-- Saved game reviews, move classifications, coaching and explored branches
-- Personal game practice, opening and endgame courses, and rated general puzzles
-- Resumable bot games with Maia or strength-limited Stockfish
-- Profile activity, rating estimates and game results
-
-## Syzygy endgame tablebases
-
-Syzygy supplies precomputed win/draw/loss and distance-to-zeroing information
-for supported endgames. Gambit supports the complete 3–5 piece set. The pieces
-include both kings. The set uses about 1 GB of external storage.
-
-Install or verify the tables from the backend container
+**Syzygy** tables are optional. The verified 3–5 piece set uses about 1 GB of external storage. Install or verify it with
 
 ```bash
 docker compose exec -T backend python -m ml.endgames.download
 ```
 
-When using a WSL path such as `/mnt/d/...` for the assets mount, run Compose
-from that WSL distribution. Running the Windows Docker CLI with a Linux
-mount path can bind an empty directory in the Docker VM instead.
-
-The downloader verifies each file against a pinned checksum manifest and writes
-to the configured assets mount. It can be rerun to verify existing files and
-replace incomplete downloads. Stockfish uses the tables after installation.
-Board analysis, game review and endgame courses show a tablebase result when
-the position is supported. The 50-move counter can affect the result, and
-castling-rights positions are excluded.
-
-General puzzles use a locally generated, Stockfish-checked bank stored in MySQL. After migrations, generate the initial bank once with the following command. Generation can take several minutes.
-
-```bash
-docker compose exec -T backend python -m ml.puzzles.generate --count 240
-docker compose exec -T backend python -m ml.puzzles.generate --advanced --count 40 --seed 2026 --max-candidates 500
-# Optional longer sequences
-docker compose exec -T backend python -m ml.puzzles.generate --long --count 6 --seed 2048 --max-candidates 150
-
-Import a quality-filtered sample of up to 1,500 Lichess puzzles (compressed data is streamed directly into MySQL):
+**General puzzles** can be imported from the CC0 Lichess puzzle export into MySQL after migrations. The importer streams the download and filters the sample.
 
 ```bash
 docker compose exec -T backend python -m ml.puzzles.import_lichess --limit 1500
 ```
 
-Lichess publishes this export under CC0. Gambit stores source IDs, source-game links, ratings, popularity, and theme metadata with imported puzzles.
+The first ten completed general puzzles calibrate the separate puzzle rating. Hints highlight the starting piece. Incorrect moves can be retried, and game practice does not affect the general-puzzle rating.
 
-General-puzzle hints highlight only the solution piece's starting square. A clean solve earns points based on the puzzle's difficulty relative to your rating. You can undo incorrect moves and retry as often as you like. Solving after a wrong move without a hint is worth 0. Solving with a hint, solving after a wrong move following a hint, and revealing the full solution cost roughly 20%, 40%, and 60% of the clean reward respectively, with minimum penalties of 1, 2, and 3 points before rating limits.
+### Trusted LAN access
+
+Create the owner account locally first. To serve the compiled app on a trusted network
+
+```bash
+docker compose -f compose.yaml -f compose.lan.yaml --profile lan up -d --build lan-web
 ```
 
-These commands add new positions on each run. Use a different seed to expand the bank. Puzzle difficulty is an initial estimate. The first 10 completed general puzzles calibrate the separate puzzle rating. Game practice never changes that rating. Themes can overlap. Profile move statistics cover the owner’s moves in currently retained reviews.
+Open `http://<host-lan-ip>:8080` on another device. Allow the port only on a trusted network. HTTP is unencrypted, so use HTTPS before exposing the app beyond that network. On iPhone, open the address in Chrome and use **Share → Add to Home Screen**. The host must remain awake and reachable.
 
-Ratings are provisional estimates. Maia lines are model predictions. Game reviews retain at most 29 completed games. At 30, the oldest ten are removed together while compact statistics and solved-puzzle counts remain. Saved branches for removed games are also removed.
+Include any other overlays used by your installation. Stop the LAN service with the same Compose files and `--profile lan stop lan-web`.
 
-## Development
+## Technical overview
+
+### Code structure
+
+| Path | Responsibility |
+| --- | --- |
+| `frontend/src/` | React and TypeScript workspace, chessboard, course views and responsive layouts |
+| `backend/app/` | FastAPI routes, authentication, SQLAlchemy models and orchestration |
+| `backend/migrations/` | Alembic database migrations |
+| `ml/coaching/` | LLM prompts, evidence, coaching and retained reports |
+| `ml/openings/`, `ml/endgames/`, `ml/learning/`, `ml/patterns/` | Curriculum, annotated studies and progress |
+| `ml/puzzles/`, `ml/tactics/` | Puzzle import, rating and move themes |
+| `ml/human/`, `ml/bots/` | Maia integration and bot play |
+| `ops/` | LLM configuration and benchmark tools |
+| `docs/` | Screenshots and implementation notes |
+
+### Pipelines
+
+1. **Position analysis** validates the board and streams Stockfish lines as the search deepens.
+2. **Game review** replays the game, evaluates moves, classifies them and prepares coaching from legal lines. Saved reviews and branches are stored in MySQL.
+3. **Coaching** sends structured position evidence to the configured LLM. Live explanations use a 512-token reasoning budget and 1,024-token generation cap. Background review uses 1,024 and 2,048 respectively. The model and chat template must support these controls.
+4. **Learning and practice** use replayable study positions, guided steps, challenges and stored progress. Maia predictions are optional model-generated alternatives.
+5. **Benchmarks** build a temporary suite from local data and measure latency and throughput. Generated prompts stay in the container temporary directory. See [benchmark instructions](ops/benchmarks/README.md) and [tuning results](ops/benchmarks/tuning-results.md).
+
+### Database design
+
+MySQL stores the owner account, imported games, game analyses and moves, saved variations, puzzles, ratings and activity. SQLAlchemy models live in `backend/app/` and schema changes are managed by Alembic. The owner password is salted and hashed. Browser sessions use a signed, HTTP-only cookie.
+
+There is one current review per game. At the retention threshold of 30 completed reviews, the oldest ten are removed together. Compact statistics and solved-puzzle counts remain available after detailed reviews are removed. Reanalysis replaces the existing review and avoids double-counting.
+
+Downloaded models and tablebases belong in the external assets directory. Keep database backups, private exports and generated benchmark prompt suites outside the repository. The checked-in benchmark reports contain aggregate timings and configuration measurements.
+
+### Development
 
 ```bash
 docker compose exec -T frontend npm run build
 docker compose exec -T backend python -m pytest -q
 ```
 
-Keep code in the repository and downloaded models, datasets and tablebases in the configured assets directory. See [implementation status](docs/implementation-status.md) for planned work.
+See [implementation status](docs/implementation-status.md) for scope and follow-up work.
 
-## Artwork
+## Artwork and licensing
 
-Chess piece vectors are adapted from “Chess board with pieces set for strategy games” by Nendra Wahyu on Vecteezy (asset 85633439). Check the applicable license before redistribution.
+Chess piece vectors are adapted from “Chess board with pieces set for strategy games” by Nendra Wahyu on Vecteezy. Verify the applicable asset license before public redistribution. Maia-3 has its own licensing terms, described in [human context](docs/human-context.md).

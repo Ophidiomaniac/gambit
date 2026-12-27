@@ -13,7 +13,7 @@ def test_classification_uses_mover_perspective():
 
 
 def test_hanging_bishop_that_wins_the_queen_is_brilliant():
-    # Rajcapone game, White's 17.Bxg5. The bishop can be taken, but the best
+    # Study position, White's 17.Bxg5. The bishop can be taken, but the best
     # continuation declines it and wins Black's queen with Bxe7+.
     board = chess.Board("rnb2rk1/pp2qp2/2p1pn1p/4N1p1/2BP3B/2Q3R1/PPP2P1P/2KR4 w - - 0 17")
     before = score_data(chess.engine.PovScore(chess.engine.Cp(851), chess.WHITE))
