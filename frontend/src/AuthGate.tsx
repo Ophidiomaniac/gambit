@@ -2,11 +2,18 @@ import React, { useEffect, useState } from "react";
 
 export function AuthGate({children}:{children:React.ReactNode}){
   const [session,setSession]=useState<boolean|null>(null);
+  const [sessionError,setSessionError]=useState(""),[checkAttempt,setCheckAttempt]=useState(0);
   const [signup,setSignup]=useState(false),[username,setUsername]=useState(""),[available,setAvailable]=useState(false);
   const [password,setPassword]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
   useEffect(()=>{
-    fetch("/api/auth/session").then(r=>r.json()).then(d=>{setSession(!!d.authenticated);setAvailable(!!d.signup_available);setSignup(!!d.signup_available)})
-      .catch(()=>{setSession(false);setError("Unable to reach Gambit.")});
+    const controller=new AbortController();let live=true;
+    const timeout=window.setTimeout(()=>controller.abort(),8000);
+    fetch("/api/auth/session",{signal:controller.signal}).then(r=>{
+      if(!r.ok)throw new Error("Session check failed");
+      return r.json();
+    }).then(d=>{if(live){setSession(!!d.authenticated);setAvailable(!!d.signup_available);setSignup(!!d.signup_available)}})
+      .catch(()=>{if(live)setSessionError("Unable to reach Gambit. Check the connection and retry.")})
+      .finally(()=>window.clearTimeout(timeout));
     const expired=()=>{setSession(false);setError("Your session has expired. Please sign in again.")};
     const logout=async()=>{
       await fetch("/api/auth/logout",{method:"POST"}).catch(()=>{});
@@ -14,8 +21,8 @@ export function AuthGate({children}:{children:React.ReactNode}){
     };
     window.addEventListener("gambit-session-expired",expired);
     window.addEventListener("gambit-logout",logout);
-    return ()=>{window.removeEventListener("gambit-session-expired",expired);window.removeEventListener("gambit-logout",logout)};
-  },[]);
+    return ()=>{live=false;controller.abort();window.clearTimeout(timeout);window.removeEventListener("gambit-session-expired",expired);window.removeEventListener("gambit-logout",logout)};
+  },[checkAttempt]);
   async function login(e:React.FormEvent){
     e.preventDefault();setBusy(true);setError("");
     try{
@@ -24,7 +31,9 @@ export function AuthGate({children}:{children:React.ReactNode}){
       setPassword("");setSession(true);setAvailable(false);setSignup(false);
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
-  if(session===null)return <div className="login-shell">Checking session…</div>;
+  if(session===null)return <div className="login-shell">{sessionError?<div className="login-card">
+    <p role="alert">{sessionError}</p><button className="primary" onClick={()=>{setSessionError("");setCheckAttempt(n=>n+1)}}>Retry connection</button>
+  </div>:"Checking session…"}</div>;
   if(session)return <>{children}</>;
   return <div className="login-shell"><form className="login-card" onSubmit={login}>
     <div className="brand"><span className="brand-icon">♞</span>Gambit</div>
