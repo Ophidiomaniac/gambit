@@ -74,6 +74,6 @@ def test_deep_verification_uses_depth_not_time(monkeypatch):
         return score, [{"uci": ["d2d4"], "depth": limits["depth"], **score}]
     result, cost = adaptive.refine(None, evaluate, board, move, before, after, lines,
                                    {"mode": "deep", "multipv": 3}, 1, 0)
-    assert result is not None and cost == 0
-    assert all(c["seconds"] is None and c["depth"] == 28 for c in calls)
+    assert result is not None and cost == 8
+    assert all(c["seconds"] == 4 and c["depth"] == 28 for c in calls)
     assert adaptive.baseline({"mode": "deep"})["depth"] == 23

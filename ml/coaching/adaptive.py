@@ -78,8 +78,12 @@ def refine(engine, evaluate, board, move, before, after, lines, settings, run_id
         depth, why = deep_target(board, move, before, after, lines)
         if not depth:
             return None, 0
-        limits = {"seconds": None, "depth": depth, "multipv": settings["multipv"]}
-        cost = 0
+        # The baseline already reached depth 23. Bound extra work by position
+        # so a difficult MultiPV search cannot monopolize all workers.
+        cost = {"mate change": 12, "possible sacrifice": 10, "evaluation change": 8,
+                "forcing check": 8, "only strong move": 8, "close alternatives": 5,
+                "classification boundary": 6, "tactical move": 6}.get(why, 6)
+        limits = {"seconds": cost / 2, "depth": depth, "multipv": settings["multipv"]}
     else:
         policy = POLICIES.get(settings.get("mode", "standard"), POLICIES["standard"])
         why = reason(board, move, before, after, lines)

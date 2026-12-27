@@ -98,11 +98,16 @@ def run_review(run_id, db_engine):
                             "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")})
                         futures[coaches.submit(study.generate_explanation, snapshot, following, colour)] = row.ply
                     if processed_moves % 4 == 0 or processed_moves == len(moves):
-                        run.completed = processed_moves
-                        run.settings = {**run.settings, "coach_queued": len(futures),
-                                        "coach_finished": sum(f.done() for f in futures)}
+                        run.settings = {**run.settings, "moves_verified": processed_moves,
+                                        "coach_queued": len(futures), "coach_finished": sum(f.done() for f in futures)}
                         db.commit()
-                rows, stats = analyse_game(board, moves, settings, run_id, evaluate, on_move)
+                def on_scan(scanned):
+                    if scanned % 4 == 0 or scanned == len(moves):
+                        run.completed = scanned
+                        run.settings = {**run.settings, "moves_verified": processed_moves,
+                                        "coach_queued": len(futures), "coach_finished": sum(f.done() for f in futures)}
+                        db.commit()
+                rows, stats = analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan)
                 # Keep the previous review intact until the new engine results are ready.
                 clear_generated(db, run_id)
                 db.execute(delete(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id))

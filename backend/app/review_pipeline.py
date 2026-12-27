@@ -1,7 +1,7 @@
 """Bounded, ordered game analysis with independent Stockfish workers."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
-from queue import Queue
+import threading
 from types import SimpleNamespace
 import os
 
@@ -18,7 +18,7 @@ def worker_count(name, default, maximum):
     return max(1, min(maximum, int(os.environ.get(name, str(default)))))
 
 
-def analyse_game(board, moves, settings, run_id, evaluate, on_move):
+def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lambda count: None):
     """Evaluate adjacent positions once, retaining the full move stack for draws."""
     positions = [board.copy(stack=True)]
     descriptions = []
@@ -37,20 +37,36 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move):
     refinements = 0
     count = worker_count("GAMBIT_STOCKFISH_WORKERS", 4, 8)
     with ExitStack() as stack:
-        available = Queue()
+        available = []
+        condition = threading.Condition()
+        waiting_baselines = 0
         for i in range(count):
             engine = stack.enter_context(chess.engine.SimpleEngine.popen_uci(
                 os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=15))
             engine.configure(syzygy.engine_options(engine, {"Threads": 1, "Hash": 64}, positions[0]))
-            available.put(engine)
+            available.append(engine)
         engine_name = engine.id.get("name", "Stockfish")[:128]
-        def with_engine(function, *args):
-            engine = available.get()
+        def with_engine(function, *args, verification=False):
+            nonlocal waiting_baselines
+            with condition:
+                if not verification:
+                    waiting_baselines += 1
+                try:
+                    while not available or (verification and waiting_baselines):
+                        condition.wait()
+                    engine = available.pop()
+                finally:
+                    if not verification:
+                        waiting_baselines -= 1
+                    condition.notify_all()
             try:
                 return function(engine, *args)
             finally:
-                available.put(engine)
-        with ThreadPoolExecutor(max_workers=count, thread_name_prefix="stockfish-review") as pool:
+                with condition:
+                    available.append(engine)
+                    condition.notify_all()
+        with ThreadPoolExecutor(max_workers=count, thread_name_prefix="stockfish-review") as pool, \
+             ThreadPoolExecutor(max_workers=count, thread_name_prefix="stockfish-verify") as verifiers:
             # Keep a bounded look-ahead so verification searches are not stuck behind the whole game.
             pending = {}
             next_position = 0
@@ -66,7 +82,7 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move):
                 refined = False
                 if budget is not None:
                     result, _ = with_engine(adaptive.refine, evaluate, positions[i], move, before, after,
-                                            lines, settings, run_id, budget)
+                                            lines, settings, run_id, budget, verification=True)
                     if result:
                         before, lines, after, next_lines = result
                         refined = True
@@ -88,6 +104,7 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move):
                 if before is None or after is None:
                     raise ValueError("Engine returned no evaluation")
                 fill(i + count + 1)
+                on_scan(i + 1)
                 needs_refinement = (adaptive.deep_target(positions[i], move, before, after, lines)[0]
                     if settings["mode"] == "deep" else adaptive.reason(positions[i], move, before, after, lines))
                 budget = None
@@ -98,7 +115,7 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move):
                 if budget is None:
                     accept(finish_move(i, before, lines, after, next_lines, None))
                 else:
-                    future = pool.submit(finish_move, i, before, lines, after, next_lines, budget)
+                    future = verifiers.submit(finish_move, i, before, lines, after, next_lines, budget)
                     verification[future] = i
                 # Deliver completed verifications without waiting for earlier positions.
                 for future in list(verification):
