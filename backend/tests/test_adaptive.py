@@ -58,3 +58,22 @@ def test_legacy_endgame_paths_keep_their_starting_position():
     state = {"path": [], "unit": 0, **migrated["stages"]["7"]}
     restored, _ = board_for(course, 7, state)
     assert restored.fen() == board.fen()
+
+
+def test_deep_verification_uses_depth_not_time(monkeypatch):
+    from ml.coaching import adaptive
+    board = chess.Board()
+    move = chess.Move.from_uci("e2e4")
+    before = {"numeric": 30, "white_probability": .53}
+    after = {"numeric": -90, "white_probability": .41}
+    lines = [{"uci": ["d2d4"], "depth": 23, **before}]
+    calls = []
+    def evaluate(engine, position, limits, run):
+        calls.append(limits)
+        score = {"numeric": 30, "white_probability": .53}
+        return score, [{"uci": ["d2d4"], "depth": limits["depth"], **score}]
+    result, cost = adaptive.refine(None, evaluate, board, move, before, after, lines,
+                                   {"mode": "deep", "multipv": 3}, 1, 0)
+    assert result is not None and cost == 0
+    assert all(c["seconds"] is None and c["depth"] == 28 for c in calls)
+    assert adaptive.baseline({"mode": "deep"})["depth"] == 23

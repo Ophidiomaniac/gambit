@@ -19,6 +19,7 @@ def test_positions_are_parallel_and_coaching_is_streamed(monkeypatch):
     monkeypatch.setattr(pipeline.chess.engine.SimpleEngine, "popen_uci", lambda *a, **k: Engine())
     monkeypatch.setattr(pipeline.syzygy, "engine_options", lambda *a: {})
     monkeypatch.setattr(pipeline.adaptive, "reason", lambda *a: None)
+    monkeypatch.setattr(pipeline.adaptive, "deep_target", lambda *a: (None, None))
     monkeypatch.setattr(pipeline, "classify", lambda *a: ("Good", 0, False))
     lock = threading.Lock()
     state = {"active": 0, "peak": 0, "searched": []}
@@ -45,7 +46,7 @@ def test_positions_are_parallel_and_coaching_is_streamed(monkeypatch):
     assert all(a.fen_after == b.fen_before for a, b in zip(rows, rows[1:]))
 
 
-def test_deep_baseline_uses_1_2_second_budget():
+def test_deep_baseline_requires_depth_23():
     baseline = pipeline.adaptive.baseline({"mode": "deep"})
-    assert baseline["seconds"] == 1.2
-    assert baseline["depth"] is None
+    assert baseline["seconds"] is None
+    assert baseline["depth"] == 23

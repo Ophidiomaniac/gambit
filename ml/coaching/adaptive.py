@@ -5,7 +5,7 @@ import chess.engine
 POLICIES = {
     "quick": {"base_seconds": .12, "base_depth": 14, "extra_seconds": .6, "game_extra_seconds": 8, "max_depth": 20},
     "standard": {"base_seconds": .35, "base_depth": 17, "extra_seconds": 1.8, "game_extra_seconds": 30, "max_depth": 25},
-    "deep": {"base_seconds": 1.2, "base_depth": None, "extra_seconds": 5, "game_extra_seconds": 90, "max_depth": 32},
+    "deep": {"base_seconds": None, "base_depth": 23, "extra_seconds": 5, "game_extra_seconds": 90, "max_depth": 32},
 }
 
 
@@ -48,29 +48,61 @@ def reason(board, move, before, after, lines):
     return None
 
 
-def refine(engine, evaluate, board, move, before, after, lines, settings, run_id, remaining):
-    policy = POLICIES.get(settings.get("mode", "standard"), POLICIES["standard"])
+def deep_target(board, move, before, after, lines):
+    """Choose a verification depth from tactical and classification uncertainty."""
     why = reason(board, move, before, after, lines)
-    seconds = min(policy["extra_seconds"], remaining)
-    if not why or seconds < .1:
-        return None, 0
-    depth = policy["max_depth"]
-    limits = {"seconds": seconds / 2, "depth": depth, "multipv": settings["multipv"]}
+    if not lines or not lines[0].get("uci") or board.legal_moves.count() == 1:
+        return None, None
+    if why == "mate change":
+        return 32, why
+    if why == "possible sacrifice":
+        return 30, why
+    if why in ("evaluation change", "forcing check"):
+        return 28, why
+    if why == "only strong move":
+        return 28, why
+    if why == "close alternatives":
+        return 26, why
+    if lines[0].get("uci", [None])[0] != move.uci():
+        sign = 1 if board.turn else -1
+        loss = max(0, (before["white_probability"] - after["white_probability"]) * sign)
+        if any(abs(loss - threshold) <= .015 for threshold in (.02, .05, .10, .20)):
+            return 26, "classification boundary"
+    if board.is_capture(move) or board.gives_check(move) or move.promotion:
+        return 26, "tactical move"
+    return None, None
+
+
+def refine(engine, evaluate, board, move, before, after, lines, settings, run_id, remaining):
+    if settings.get("mode") == "deep":
+        depth, why = deep_target(board, move, before, after, lines)
+        if not depth:
+            return None, 0
+        limits = {"seconds": None, "depth": depth, "multipv": settings["multipv"]}
+        cost = 0
+    else:
+        policy = POLICIES.get(settings.get("mode", "standard"), POLICIES["standard"])
+        why = reason(board, move, before, after, lines)
+        seconds = min(policy["extra_seconds"], remaining)
+        if not why or seconds < .1:
+            return None, 0
+        limits = {"seconds": seconds / 2, "depth": policy["max_depth"], "multipv": settings["multipv"]}
+        cost = seconds
     after_board = board.copy(stack=True)
     after_board.push(move)
     try:
         deep_before, deep_lines = evaluate(engine, board, limits, run_id)
         deep_after, next_lines = evaluate(engine, after_board, limits, run_id)
     except (TimeoutError, chess.engine.EngineError):
-        return None, seconds
+        return None, cost
     if not deep_before or not deep_after or not deep_lines:
-        return None, seconds
+        return None, cost
     old_depth = max((line.get("depth") or 0 for line in lines), default=0)
     new_depth = max((line.get("depth") or 0 for line in deep_lines), default=0)
     if new_depth <= old_depth:
-        return None, seconds
+        return None, cost
     after_depth = max((line.get("depth") or 0 for line in next_lines), default=new_depth)
     if after_depth < new_depth - 2:
-        return None, seconds
+        return None, cost
     deep_before = {**deep_before, "adaptive": {"reason": why, "depth": new_depth}}
-    return (deep_before, deep_lines, deep_after, next_lines), seconds
+    return (deep_before, deep_lines, deep_after, next_lines), cost

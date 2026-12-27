@@ -86,16 +86,19 @@ def run_review(run_id, db_engine):
             colour = owner_colour(db, game)
             db.commit()
             futures = {}
+            processed_moves = 0
             coach_workers = worker_count("GAMBIT_COACH_WORKERS", 8, 16)
             with ThreadPoolExecutor(max_workers=coach_workers, thread_name_prefix="pipeline-coach") as coaches:
                 def on_move(row, following):
+                    nonlocal processed_moves
+                    processed_moves += 1
                     if row.label.lower() in study.COACHED_LABELS:
                         snapshot = SimpleNamespace(**{key: getattr(row, key) for key in (
                             "ply", "fen_before", "fen_after", "san", "uci", "colour", "move_number",
                             "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")})
                         futures[coaches.submit(study.generate_explanation, snapshot, following, colour)] = row.ply
-                    if row.ply % 4 == 0 or row.ply == len(moves):
-                        run.completed = row.ply
+                    if processed_moves % 4 == 0 or processed_moves == len(moves):
+                        run.completed = processed_moves
                         run.settings = {**run.settings, "coach_queued": len(futures),
                                         "coach_finished": sum(f.done() for f in futures)}
                         db.commit()

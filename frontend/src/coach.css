@@ -121,9 +121,14 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
 
 .review-view .review-depth{font-size:var(--type-small);color:var(--muted,#a6b9bb);white-space:nowrap}
 
-.review-view .review-table button.review-history-move{display:grid;grid-template-columns:2.5em minmax(0,1fr);align-items:center;column-gap:5px;line-height:1.2}
+.review-view .review-table button.review-history-move{display:grid;grid-template-columns:7.5ch minmax(0,1fr);align-items:center;column-gap:6px;line-height:1.2}
 .review-view .review-history-move .review-move-san{white-space:nowrap}
 .review-view .review-history-move small{justify-self:start;white-space:nowrap;display:inline-flex;align-items:center;gap:2px}
 .review-view .review-history-move .review-depth{justify-self:start;font-variant-numeric:tabular-nums}
 
 .review-view .review-classification{display:inline-flex;align-items:center;gap:4px;min-width:0}
+
+.review-view .review-table{container-type:inline-size}
+@container (max-width: 390px){
+  .review-view .review-table button.review-history-move{grid-template-columns:minmax(0,1fr);row-gap:3px}
+}

@@ -1,5 +1,5 @@
 """Bounded, ordered game analysis with independent Stockfish workers."""
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
 from queue import Queue
 from types import SimpleNamespace
@@ -60,29 +60,53 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move):
                     pending[next_position] = pool.submit(with_engine, evaluate, positions[next_position], baseline, run_id)
                     next_position += 1
             fill(count)
-            rows = []
+            rows, verification = {}, {}
+            def finish_move(i, before, lines, after, next_lines, budget):
+                move, desc = moves[i], descriptions[i]
+                refined = False
+                if budget is not None:
+                    result, _ = with_engine(adaptive.refine, positions[i], move, before, after,
+                                            lines, settings, run_id, budget)
+                    if result:
+                        before, lines, after, next_lines = result
+                        refined = True
+                label, loss, forced = classify(positions[i], move, before, after, lines)
+                row = AnalyzedMove(analysis_id=run_id, ply=i + 1, fen_before=desc.fen_before,
+                    fen_after=positions[i + 1].fen(), san=desc.san, uci=desc.uci, colour=desc.colour,
+                    move_number=desc.move_number, before_score=before, after_score=after,
+                    lines=lines, after_lines=next_lines, label=label, cp_loss=loss, forced=forced)
+                return row, refined
+            def accept(result):
+                nonlocal refinements
+                row, refined = result
+                refinements += int(refined)
+                rows[row.ply] = row
+                on_move(row, descriptions[row.ply] if row.ply < len(moves) else None)
             for i, move in enumerate(moves):
                 before, lines = pending.pop(i).result()
                 after, next_lines = pending[i + 1].result()
                 if before is None or after is None:
                     raise ValueError("Engine returned no evaluation")
                 fill(i + count + 1)
-                # Allocate the game-wide verification budget in game order.
-                if adaptive.reason(positions[i], move, before, after, lines) and remaining >= .1:
-                    refined, cost = pool.submit(with_engine, adaptive.refine, evaluate, positions[i], move,
-                        before, after, lines, settings, run_id, remaining).result()
-                    remaining -= cost
-                    if refined:
-                        before, lines, after, next_lines = refined
-                        refinements += 1
-                desc = descriptions[i]
-                label, loss, forced = classify(positions[i], move, before, after, lines)
-                row = AnalyzedMove(analysis_id=run_id, ply=i + 1, fen_before=desc.fen_before,
-                    fen_after=positions[i + 1].fen(), san=desc.san, uci=desc.uci, colour=desc.colour,
-                    move_number=desc.move_number, before_score=before, after_score=after,
-                    lines=lines, after_lines=next_lines, label=label, cp_loss=loss, forced=forced)
-                rows.append(row)
-                on_move(row, descriptions[i + 1] if i + 1 < len(moves) else None)
-            return rows, {"refined_positions": refinements,
+                needs_refinement = (adaptive.deep_target(positions[i], move, before, after, lines)[0]
+                    if settings["mode"] == "deep" else adaptive.reason(positions[i], move, before, after, lines))
+                budget = None
+                if needs_refinement and (settings["mode"] == "deep" or remaining >= .1):
+                    budget = min(policy["extra_seconds"], remaining) if settings["mode"] != "deep" else remaining
+                    if settings["mode"] != "deep":
+                        remaining -= budget
+                if budget is None:
+                    accept(finish_move(i, before, lines, after, next_lines, None))
+                else:
+                    future = pool.submit(finish_move, i, before, lines, after, next_lines, budget)
+                    verification[future] = i
+                # Deliver completed verifications without waiting for earlier positions.
+                for future in list(verification):
+                    if future.done():
+                        accept(future.result())
+                        del verification[future]
+            for future in as_completed(verification):
+                accept(future.result())
+            return [rows[p] for p in sorted(rows)], {"refined_positions": refinements,
                           "extra_budget_used": round(policy["game_extra_seconds"] - remaining, 2),
                           "stockfish_workers": count, "engine": engine_name}
