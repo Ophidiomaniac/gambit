@@ -97,7 +97,7 @@ def pawn_features(board):
     return result
 
 
-def move_delta(board, move):
+def move_delta(board, move, include_replies=True):
     if move not in board.legal_moves:
         raise ValueError("Expected a legal move")
     mover = board.turn
@@ -109,23 +109,25 @@ def move_delta(board, move):
     new = set(after_influence["controlled_squares"])
     lost, gained = sorted(old - new), sorted(new - old)
     replies = []
-    legal_moves = sorted(after.san(reply) for reply in after.legal_moves)
-    for reply in after.legal_moves:
-        san = after.san(reply)
-        capture, check = after.is_capture(reply), after.gives_check(reply)
-        next_board = after.copy(stack=False)
-        next_board.push(reply)
-        motifs = moved_piece_motifs(next_board, reply.to_square)
-        destination = chess.square_name(reply.to_square)
-        if not (capture or check or motifs or destination in lost):
-            continue
-        victim = chess.PAWN if after.is_en_passant(reply) else after.piece_type_at(reply.to_square)
-        replies.append({"colour": colour_name(not mover), "san": san, "uci": reply.uci(),
-                        "captures": chess.piece_name(victim) if capture and victim else None,
-                        "check": check, "lands_on_lost_control": destination if destination in lost else None,
-                        "attacks_after": influence(next_board, reply.to_square)["attacks"],
-                        "motif_candidates": motifs})
-    replies.sort(key=lambda r: (not r["check"], not bool(r["captures"]), not bool(r["motif_candidates"]), r["san"]))
+    legal_moves = []
+    if include_replies:
+        legal_moves = sorted(after.san(reply) for reply in after.legal_moves)
+        for reply in after.legal_moves:
+            san = after.san(reply)
+            capture, check = after.is_capture(reply), after.gives_check(reply)
+            next_board = after.copy(stack=False)
+            next_board.push(reply)
+            motifs = moved_piece_motifs(next_board, reply.to_square)
+            destination = chess.square_name(reply.to_square)
+            if not (capture or check or motifs or destination in lost):
+                continue
+            victim = chess.PAWN if after.is_en_passant(reply) else after.piece_type_at(reply.to_square)
+            replies.append({"colour": colour_name(not mover), "san": san, "uci": reply.uci(),
+                            "captures": chess.piece_name(victim) if capture and victim else None,
+                            "check": check, "lands_on_lost_control": destination if destination in lost else None,
+                            "attacks_after": influence(next_board, reply.to_square)["attacks"],
+                            "motif_candidates": motifs})
+        replies.sort(key=lambda r: (not r["check"], not bool(r["captures"]), not bool(r["motif_candidates"]), r["san"]))
     old_pins = {(colour_name(c), chess.square_name(s)) for c in (chess.WHITE, chess.BLACK)
                 for s in board.pieces(chess.PAWN, c) | board.pieces(chess.KNIGHT, c) |
                 board.pieces(chess.BISHOP, c) | board.pieces(chess.ROOK, c) | board.pieces(chess.QUEEN, c)

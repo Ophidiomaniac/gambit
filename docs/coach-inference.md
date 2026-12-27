@@ -70,3 +70,25 @@ positions. Engine lines provide additional continuations. Pins, forks and
 skewers can be unsound, and a defended square may still be tactically unsafe.
 The coach should qualify these cases and avoid claiming material is lost without
 a verified sequence.
+
+
+## Compact game-review input
+
+Game-review inference receives named groups under `evidence`. The board fields
+are FEN strings, while `move made now` describes the single recorded move.
+The mover and learner colors are separate. `move effects` contains changed
+control, attack and protection targets, and geometric tactical candidates.
+Lost/gained/retained targets describe the moved piece only. Castling moves
+two pieces and promotion changes the pawn's type.
+
+`alternatives before` contains engine choices for the original mover.
+`main opponent line` and any `opponent lines after` start after the recorded
+move. No legal-move inventory is sent. Lines are suggestions, not game history.
+Cite the exact group name in the inference's evidence list.
+
+SAN (Standard Algebraic Notation) is human chess notation such as Nf7+.
+UCI coordinate notation such as e5f7 is used internally and omitted from
+this input. FEN (Forsyth–Edwards Notation) encodes the complete position,
+turn, castling rights, en passant square and move counters.
+Explored moves use the same compact representation. Other coaching tasks still
+use their existing evidence representation.

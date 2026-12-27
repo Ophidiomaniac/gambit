@@ -78,7 +78,7 @@ def comment_inputs(data, learner_colour=None):
         "learner_colour": learner_colour,
         "position_before": prompts.board_snapshot(data["fen_before"]),
         "position_after": prompts.board_snapshot(data["fen"]),
-        "move_delta": board_tactics.move_delta(before, before.parse_san(data["san"])),
+        "move_delta": board_tactics.move_delta(before, before.parse_san(data["san"]), include_replies=False),
         "played": {"colour": mover, "san": data["san"], "facts": data["description"]},
         "alternatives_to_played_move": [evidence.coloured_line(data["fen_before"], line["uci"])
                                         for line in data["before_lines"]],

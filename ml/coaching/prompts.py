@@ -89,7 +89,7 @@ def review_data(facts):
         "played": {"colour": facts["colour"], "san": facts["move"], "label": facts["label"],
                    "facts": facts.get("played_move_facts")},
         "learner_colour": facts.get("learner_colour"),
-        "move_delta": board_tactics.move_delta(board, played),
+        "move_delta": board_tactics.move_delta(board, played, include_replies=False),
         "alternative_facts": facts.get("best_move_facts"),
         "alternatives_from_before": lines,
         "opponent_options_from_after": [

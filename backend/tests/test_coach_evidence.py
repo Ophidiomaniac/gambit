@@ -143,3 +143,56 @@ def test_review_prompt_contains_full_boards_and_only_hypothetical_lines():
     from ml.coaching.coach_chain import system_prompt
     assert "1–8 short, distinct lines" in system_prompt("format", "review")
     assert "never your private reasoning" in messages[0]["content"]
+
+
+def test_compact_review_input_uses_named_groups_and_engine_replies_only():
+    import json
+    from ml.coaching import coach_chain
+    board = chess.Board()
+    move = sample(board, "a2a3", "e2e4")
+    move.after_lines = [{"uci": ["e7e5", "g1f3"]}, {"uci": ["c7c5"]}]
+    facts = evidence.position_evidence(move, rich=True)
+    data = prompts.review_data(facts)
+    payload = coach_chain.inference_payload("review", data)["evidence"]
+    assert payload["board before"] == board.fen()
+    assert payload["move made now"]["notation"] == "a3"
+    assert payload["move made now"]["from"] == "a2"
+    assert payload["main opponent line"][0]["notation"] == "e5"
+    assert payload["main opponent line"][1]["by"] == "white"
+    assert "legal_opponent_moves" not in json.dumps(payload)
+    assert "moving_piece_before" not in json.dumps(payload)
+    assert all("." not in key for key in payload)
+    assert data["move_delta"]["legal_opponent_moves"] == []
+
+
+def test_compact_review_preserves_fork_targets():
+    from ml.coaching import compact
+    board = chess.Board("3q3k/8/8/4N3/8/8/8/4K3 w - - 0 1")
+    move = sample(board, "e5f7", "e5f7")
+    facts = evidence.position_evidence(move, rich=True)
+    payload = compact.review_evidence(prompts.review_data(facts))
+    motifs = payload["move effects"]["moved piece motifs"]
+    assert any("black king h8" in m.get("targets", []) and
+               "black queen d8" in m.get("targets", []) for m in motifs)
+
+
+def test_compact_exploration_uses_same_board_and_line_format():
+    from ml.coaching import coach_chain, board_tactics
+    board = chess.Board()
+    move = board.parse_san("e4")
+    after = board.copy()
+    after.push(move)
+    data = {
+        "position_before": prompts.board_snapshot(board.fen()),
+        "position_after": prompts.board_snapshot(after.fen()),
+        "played": {"colour": "white", "san": "e4", "facts": "Pawn advances."},
+        "move_delta": board_tactics.move_delta(board, move, include_replies=False),
+        "alternatives_to_played_move": [[{"colour": "white", "san": "d4"}]],
+        "responses_after_played_move": [[{"colour": "black", "san": "e5"}]],
+        "top_response": {"colour": "black", "san": "e5"},
+    }
+    payload = coach_chain.inference_payload("exploration", data)["evidence"]
+    assert payload["move made now"]["notation"] == "e4"
+    assert payload["main opponent line"][0]["by"] == "black"
+    assert payload["main opponent line"][0]["from"] == "e7"
+    assert "legal_opponent_moves" not in str(payload)

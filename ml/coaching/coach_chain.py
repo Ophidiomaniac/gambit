@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-from ml.coaching import llm
+from ml.coaching import llm, compact
 
 _format_slots = BoundedSemaphore(2)
 
@@ -23,10 +23,10 @@ def system_prompt(stage, task):
     config = configuration()
     parts = config[stage]
     extra = []
-    if task in ("review", "exploration", "opening", "human"):
+    if task in ("review", "exploration", "opening", "human") and (stage == "format" or task == "review"):
         extra.append("## Chess examples\n" + config["examples"][stage].strip())
-    if task == "review":
-        extra.append("## Review evidence guide\n" + config["review_evidence_guide"].strip())
+    if task in ("review", "exploration") and stage == "inference":
+        extra.append("## Position evidence guide\n" + config["review_evidence_guide"].strip())
     return "\n\n".join(
         [parts["role"].strip()] +
         [f"## {name.title()}\n{parts[name].strip()}" for name in
@@ -114,7 +114,15 @@ def core_observations(task, data, sources):
 
 
 def inference_payload(task, data):
+    if task == "review" and isinstance(data.get("before"), dict) and isinstance(data.get("played"), dict):
+        return {"task": task, "evidence": compact.review_evidence(data)}
+    if task == "exploration" and isinstance(data.get("position_before"), dict) and isinstance(data.get("played"), dict):
+        return {"task": task, "evidence": compact.exploration_evidence(data)}
     return {"task": task, "evidence": sources_for(data)}
+
+
+def evidence_sources(task, data):
+    return inference_payload(task, data)["evidence"]
 
 
 def inference_messages(task, data):
@@ -125,7 +133,7 @@ def inference_messages(task, data):
 
 
 def infer(task, data):
-    sources = sources_for(data)
+    sources = evidence_sources(task, data)
     messages = inference_messages(task, data)
     try:
         offline = task in ("review", "lesson")
@@ -155,7 +163,22 @@ def infer(task, data):
             expected = set(range(len(data[section_key])))
             if {item.get("section") for item in checked} != expected:
                 raise ValueError("Inference sections are incomplete")
-        return core_observations(task, data, sources) + checked, model
+        core = core_observations(task, data, sources_for(data))
+        if (task == "review" and isinstance(data.get("before"), dict)) or (
+            task == "exploration" and isinstance(data.get("position_before"), dict)):
+            def group(ref):
+                if ref.startswith("played."):
+                    return "move made now" if not ref.endswith("colour") else "current move made by"
+                if ref.startswith("top_response"):
+                    return "main opponent line"
+                if ref.startswith("hypothetical_reply_from_after"):
+                    return "main opponent line"
+                if ref.startswith("move_delta"):
+                    return "move effects"
+                return ref
+            core = [{**item, "evidence": list(dict.fromkeys(group(ref) for ref in item["evidence"]))}
+                    for item in core]
+        return core + checked, model
     except (ValueError, TypeError, KeyError) as exc:
         raise llm.CoachUnavailable("The coach could not produce supported inferences.") from exc
 

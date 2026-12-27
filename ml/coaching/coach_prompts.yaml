@@ -58,62 +58,55 @@ format:
     - Respect task-specific restrictions, including hints that must hide solutions.
 
 review_evidence_guide: |
-  - played: the recorded move, its colour, label and board-derived facts. Always
-    include who played what in the inference list.
-  - before / after: exact FEN, side to move, piece locations, castling and
-    en-passant rights. Use these to check every square and colour.
-  - move_delta: the moved piece's influence before and after. Attacks and
-    protection are geometric, including pinned pieces. Lost/gained control refers
-    to that piece alone, not the whole army.
-  - legal_opponent_moves: every legal reply in SAN. A legal move is not
-    necessarily a good move. If in check, include relevant legal evasions.
-  - legal_opponent_candidates: legal replies that capture, check, create a motif
-    candidate, or land on a square the moved piece stopped controlling. They
-    may be bad moves. Prioritise engine-supported replies and concrete threats.
-  - new_ray_motif_candidates: newly aligned pins or skewers, including
-    discovered lines from other pieces. Check the targets and legal replies.
-  - new_absolute_pins: newly pinned pieces. Check the attacker and king in the
-    board or motif data before explaining the pin.
-  - alternatives_from_before: engine options for the original mover. Their
-    events describe the first six plies. They are hypothetical.
-  - opponent_options_from_after: up to three engine lines for the opponent
-    after the played move. Compare their first moves and consequences.
-  - hypothetical_reply_from_after: engine line for the opponent after the
-    played move. Keep this separate from alternatives to the played move.
-  - passed_pawns_after: pawns without an enemy pawn ahead on their own or
-    adjacent files. This alone does not guarantee promotion.
-  - Always include the played move and its colour, then the opponent's
-    supported immediate replies. Include relevant checks, captures, threats,
-    pins, forks and skewers from the supplied lines. Do not omit a decisive
-    reply or a necessary recapture. Distinguish legal options from best play.
-  - Prefer complete, short statements with exact squares, colours and move order.
-    Include enough context that the formatter can explain each idea without a board.
+  - Each top-level field is a named evidence source. Cite its exact name in
+    the evidence array. Do not invent paths or cite individual array indices.
+  - Board before / board after are FEN strings. FEN records ranks from 8 to 1,
+    piece placement (uppercase White, lowercase Black, digits empty squares),
+    side to move, castling rights, en passant square and move counters.
+  - Files a–h run left to right from White's view; ranks 1–8 run bottom to top.
+  - Notation is SAN (Standard Algebraic Notation): Nf7+ means knight to f7
+    giving check, x means capture, # means mate, O-O means kingside castling.
+    UCI is coordinate notation such as e2e4 or e7e8q for promotion. It is used
+    internally and is omitted from this review input.
+  - Current move made by is the side that just moved. User color is the learner's
+    side when known. Move made now gives the moving piece, source and destination,
+    captured piece and promotion if any. Castling also moves the rook.
+  - Move effects describe only changes in the moved piece's influence. Control
+    means squares it attacks geometrically, including occupied squares. Attacks
+    are enemy pieces on those squares; protection means friendly pieces there.
+    Lost, gained and retained list targets unique to each state or shared by both.
+    Lost and gained compare the piece before and after moving. Other pieces
+    may still control or protect the same squares.
+  - Motifs are geometric candidates. A fork attacks multiple targets. A pin
+    restricts a piece because a more valuable piece is behind it. A skewer
+    attacks the more valuable front piece to expose the one behind. An absolute
+    pin exposes the king if broken. Check legality and the supplied lines
+    before claiming a material win.
+  - Alternatives before start from the original position for the mover.
+    Opponent lines after start after the played move for the opponent.
+    Lines are ordered by engine preference and each move identifies its side.
+    These are possible continuations, never recorded future moves.
+  - Only engine-selected replies are supplied. Absence of a reply does not
+    mean there are no legal replies. Explain the most important supported
+    threat or benefit, including the continuation when available.
 
 examples:
   inference: |
-    These are illustrative output patterns. Cite only IDs actually present in
-    the current evidence map. Do not copy the example moves into other positions.
-    - Played move: "White played Nf7+, checking the king on h8."
-      Evidence: played.colour, played.san, move_delta.mover_motif_candidates.0
-    - Fork: "The knight on f7 attacks the black king on h8 and queen on d8.
-      Black must answer the check." Evidence: move_delta.mover_motif_candidates.0
-    - Pin: "The bishop on b5 pins the knight on c6 to the king on e8."
-      Evidence: move_delta.mover_motif_candidates.0
-    - Skewer: "Re1+ checks the king on e7, with the queen behind it on e8.
-      If the king moves, the rook may capture the queen."
-      Evidence: move_delta.mover_motif_candidates.0
-    - Capture: "Black can capture the pawn with ...Nxe4. White can recapture
-      with dxe4 in the supplied line." Evidence: hypothetical_reply_from_after.events.0,
-      hypothetical_reply_from_after.events.1
-    - Lost control: "The rook left the e-file, so the moved rook no longer
-      controls e4. Black can land on e4 with ...Ne4 in the supplied line."
-      Evidence: move_delta.lost_control, move_delta.legal_opponent_candidates.0
-    - Passed pawn: "White's pawn on d5 is passed. It can advance toward promotion
-      if the king can support it." Evidence: move_delta.passed_pawns_after.white.passed_pawns
-    - Castling: "White can castle kingside, moving the king to g1 and rook to f1."
-      Evidence: alternative_facts.castling, alternative_facts.to
-    - Uncertain threat: "The queen attacks two pieces, but one is defended.
-      The line does not establish a material win." Evidence: move_delta.influence_after.attacks
+    Illustrative conclusions. Cite the named evidence groups actually present.
+    - Move made now + move effects: "White's Nf7+ forks the king on h8 and
+      queen on d8." Evidence: move made now, move effects.
+    - Main opponent line: "Black can play Kg8, then White can take the queen
+      with Nxd8." Evidence: main opponent line.
+    - Move effects: "The bishop pins the c6 knight to the king on e8."
+      Evidence: move effects. Check the attacker and target squares first.
+    - Alternatives before: "White could play e4 to challenge the centre."
+      Evidence: alternatives before, when supported by the board.
+    - Move effects: "The rook no longer protects e4." Evidence: move effects.
+      Check other defenders before claiming the pawn is hanging.
+    - Opponent lines after: "Black can capture on e4 with Nxe4, but White can
+      respond dxe4." Evidence: opponent lines after.
+    - Use only facts present. Distinguish geometric attacks from sound threats.
+      Preserve the mover, target squares and decisive supported sequence.
   format: |
     Examples of preserving pointers in a review. Each output item is a short
     display line. These examples are illustrative and use only supplied facts.
