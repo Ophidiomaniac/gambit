@@ -77,7 +77,7 @@ def test_refined_steps_are_cached_without_chat(client, monkeypatch, review_coach
     study.refine(run, None, bind)
     result = client.get(f"/api/reviews/{run}").json()
     assert result["coaching"]["1"]["model"] == "test-model"
-    assert result["coaching"]["1"]["steps"][0]["body"] == "The move changes the central control."
+    assert "White played e4." in result["coaching"]["1"]["steps"][0]["body"]
     assert client.post(f"/api/coach/reviews/{run}/moves/1/messages", json={"question": "Why?"}).status_code == 404
 
 

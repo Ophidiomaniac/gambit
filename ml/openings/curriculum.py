@@ -13,7 +13,7 @@ from ml.coaching.exploration import move_description
 from ml.coaching.human_steps import current_rating
 from ml.coaching.service import CoachError
 from ml.human import maia
-from ml.coaching import llm, coach_chain
+from ml.coaching import llm, coach_chain, board_tactics
 from ml.coaching.exploration import plain_coach_text
 
 STAGES = ("Introduction", "Compare openings", "Main line", "Main-line practice",
@@ -257,7 +257,7 @@ def explain_error(lesson, board, move, best):
                 fallback += " The opponent can reply " + reply + "."
     except (OSError, TimeoutError, chess.engine.EngineError):
         pass
-    data = {"position": board.fen(), "played": played, "played_facts": move_description(board, move),
+    data = {"position": board.fen(), "move_delta": board_tactics.move_delta(board, move), "played": played, "played_facts": move_description(board, move),
             "alternative": alternative, "alternative_facts": move_description(board, best),
             "reply_to_played": reply, "opening_plan": DETAILS[lesson.id][1]}
     try:

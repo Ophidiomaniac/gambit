@@ -21,11 +21,16 @@ def configuration():
 def system_prompt(stage, task):
     config = configuration()
     parts = config[stage]
+    extra = []
+    if task in ("review", "exploration", "opening", "human"):
+        extra.append("## Chess examples\n" + config["examples"][stage].strip())
+    if task == "review":
+        extra.append("## Review evidence guide\n" + config["review_evidence_guide"].strip())
     return "\n\n".join(
         [parts["role"].strip()] +
         [f"## {name.title()}\n{parts[name].strip()}" for name in
          ("inputs", "method", "rules", "output") if name in parts] +
-        [f"## Task: {task}\n{config['tasks'][task][stage].strip()}"]
+        [f"## Task: {task}\n{config['tasks'][task][stage].strip()}"] + extra
     )
 
 
@@ -39,7 +44,11 @@ def sources_for(data):
                 visit(f"{path}.{key}" if path else str(key), item)
         elif isinstance(value, list) and value and all(isinstance(item, dict) for item in value):
             for index, item in enumerate(value):
-                visit(f"{path}.{index}", item)
+                if path.endswith(("legal_opponent_candidates", "events", "mover_motif_candidates",
+                                  "motif_candidates", "new_ray_motif_candidates", "attacks", "protects")):
+                    result[f"{path}.{index}"] = item
+                else:
+                    visit(f"{path}.{index}", item)
         else:
             result[path] = value
 
@@ -57,12 +66,47 @@ def parse_object(text):
     return value
 
 
+def core_observations(task, data, sources):
+    """Keep the played move and first supported reply in the formatter input."""
+    if task not in ("review", "exploration"):
+        return []
+    played = data.get("played") or {}
+    refs = ["played.colour", "played.san"]
+    if not all(ref in sources for ref in refs):
+        return []
+    result = [{"inference": f"{played['colour'].title()} played {played['san']}.", "evidence": refs}]
+    if task == "review":
+        moves = (data.get("hypothetical_reply_from_after") or {}).get("moves", [])
+        if moves:
+            first = moves[0]
+            refs = ["hypothetical_reply_from_after.moves.0.colour",
+                    "hypothetical_reply_from_after.moves.0.san"]
+            if all(ref in sources for ref in refs):
+                result.append({"inference": f"{first['colour'].title()} can reply with {first['san']} in the engine line.",
+                               "evidence": refs})
+    else:
+        reply = data.get("top_response") or {}
+        refs = ["top_response.colour", "top_response.san"]
+        if all(ref in sources for ref in refs):
+            result.append({"inference": f"{reply['colour'].title()} can reply with {reply['san']} in the engine line.",
+                           "evidence": refs})
+    return result
+
+
+def inference_payload(task, data):
+    return {"task": task, "evidence": sources_for(data)}
+
+
+def inference_messages(task, data):
+    return [
+        {"role": "system", "content": system_prompt("inference", task)},
+        {"role": "user", "content": json.dumps(inference_payload(task, data), separators=(",", ":"))},
+    ]
+
+
 def infer(task, data):
     sources = sources_for(data)
-    messages = [
-        {"role": "system", "content": system_prompt("inference", task)},
-        {"role": "user", "content": json.dumps({"task": task, "evidence": sources}, separators=(",", ":"))},
-    ]
+    messages = inference_messages(task, data)
     try:
         offline = task in ("review", "lesson")
         tokens = 4096 if task == "lesson" else 2048 if offline else 1024
@@ -91,7 +135,7 @@ def infer(task, data):
             expected = set(range(len(data[section_key])))
             if {item.get("section") for item in checked} != expected:
                 raise ValueError("Inference sections are incomplete")
-        return checked, model
+        return core_observations(task, data, sources) + checked, model
     except (ValueError, TypeError, KeyError) as exc:
         raise llm.CoachUnavailable("The coach could not produce supported inferences.") from exc
 

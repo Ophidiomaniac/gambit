@@ -1,4 +1,4 @@
-version: 1
+version: 2
 
 inference:
   role: |
@@ -23,6 +23,16 @@ inference:
     - Label hypothetical replies as possibilities. Never compare moves by different sides.
     - Use the learner's colour only when known. Avoid centipawns and engine scores.
     - Cite exact evidence IDs for every inference. If evidence is insufficient, say less.
+    - Look for captures, checks, threats, forks, pins, skewers, castling,
+      promotion and passed pawns when supported by the position or supplied line.
+    - A threat is a plausible next action. A fork attacks multiple targets.
+      A pin restricts a piece because a more valuable piece is behind it.
+      A skewer attacks the more valuable front piece to expose the one behind.
+    - A passed pawn has no opposing pawn ahead on its file or adjacent files.
+      Promotion changes a pawn reaching the last rank into another piece.
+      Castling moves the king and rook together when legal.
+    - Distinguish legal candidates from engine-supported replies. Never claim
+      a geometric attack or possible fork wins material without checking the line.
   output: |
     Return only JSON: {"inferences":[{"inference":"short supported statement",
     "evidence":["source_id"],"section":0}]}. Section is an optional zero-based
@@ -42,8 +52,79 @@ format:
   rules: |
     - Use only the supplied inferences. Do not infer new chess facts.
     - Do not turn a possible line into a forced outcome.
+    - Preserve the played move and supported opponent reply when supplied.
+      Keep decisive threats, recaptures and qualifications. Merge duplicates.
     - No reasoning trace, scores, filler, generic warnings or invented claims.
     - Respect task-specific restrictions, including hints that must hide solutions.
+
+review_evidence_guide: |
+  - played: the recorded move, its colour, label and board-derived facts. Always
+    include who played what in the inference list.
+  - before / after: exact FEN, side to move, piece locations, castling and
+    en-passant rights. Use these to check every square and colour.
+  - move_delta: the moved piece's influence before and after. Attacks and
+    protection are geometric, including pinned pieces. Lost/gained control refers
+    to that piece alone, not the whole army.
+  - legal_opponent_moves: every legal reply in SAN. A legal move is not
+    necessarily a good move. If in check, include relevant legal evasions.
+  - legal_opponent_candidates: legal replies that capture, check, create a motif
+    candidate, or land on a square the moved piece stopped controlling. They
+    may be bad moves. Prioritise engine-supported replies and concrete threats.
+  - new_ray_motif_candidates: newly aligned pins or skewers, including
+    discovered lines from other pieces. Check the targets and legal replies.
+  - new_absolute_pins: newly pinned pieces. Check the attacker and king in the
+    board or motif data before explaining the pin.
+  - alternatives_from_before: engine options for the original mover. Their
+    events describe the first six plies. They are hypothetical.
+  - opponent_options_from_after: up to three engine lines for the opponent
+    after the played move. Compare their first moves and consequences.
+  - hypothetical_reply_from_after: engine line for the opponent after the
+    played move. Keep this separate from alternatives to the played move.
+  - passed_pawns_after: pawns without an enemy pawn ahead on their own or
+    adjacent files. This alone does not guarantee promotion.
+  - Always include the played move and its colour, then the opponent's
+    supported immediate replies. Include relevant checks, captures, threats,
+    pins, forks and skewers from the supplied lines. Do not omit a decisive
+    reply or a necessary recapture. Distinguish legal options from best play.
+  - Prefer complete, short statements with exact squares, colours and move order.
+    Include enough context that the formatter can explain each idea without a board.
+
+examples:
+  inference: |
+    These are illustrative output patterns. Cite only IDs actually present in
+    the current evidence map. Do not copy the example moves into other positions.
+    - Played move: "White played Nf7+, checking the king on h8."
+      Evidence: played.colour, played.san, move_delta.mover_motif_candidates.0
+    - Fork: "The knight on f7 attacks the black king on h8 and queen on d8.
+      Black must answer the check." Evidence: move_delta.mover_motif_candidates.0
+    - Pin: "The bishop on b5 pins the knight on c6 to the king on e8."
+      Evidence: move_delta.mover_motif_candidates.0
+    - Skewer: "Re1+ checks the king on e7, with the queen behind it on e8.
+      If the king moves, the rook may capture the queen."
+      Evidence: move_delta.mover_motif_candidates.0
+    - Capture: "Black can capture the pawn with ...Nxe4. White can recapture
+      with dxe4 in the supplied line." Evidence: hypothetical_reply_from_after.events.0,
+      hypothetical_reply_from_after.events.1
+    - Lost control: "The rook left the e-file, so the moved rook no longer
+      controls e4. Black can land on e4 with ...Ne4 in the supplied line."
+      Evidence: move_delta.lost_control, move_delta.legal_opponent_candidates.0
+    - Passed pawn: "White's pawn on d5 is passed. It can advance toward promotion
+      if the king can support it." Evidence: move_delta.passed_pawns_after.white.passed_pawns
+    - Castling: "White can castle kingside, moving the king to g1 and rook to f1."
+      Evidence: alternative_facts.castling, alternative_facts.to
+    - Uncertain threat: "The queen attacks two pieces, but one is defended.
+      The line does not establish a material win." Evidence: move_delta.influence_after.attacks
+  format: |
+    - Inference: "White played Nf7+, forking the king on h8 and queen on d8.
+      Black must answer the check." Review output: {"wrong":"Nf7+ checks the king
+      and attacks the queen on d8.","better":"Black must answer the check before
+      dealing with the knight's attack."}
+    - Inference: "Black can play ...Nxe4. White can respond dxe4 in the line."
+      Output: "Black can capture on e4 with ...Nxe4. White can respond with dxe4."
+    - Inference: "White has a passed pawn on d5. Its promotion depends on support."
+      Output: "White's d5 pawn is passed. It still needs support to promote."
+    - Preserve the opponent's key reply and any qualification. Do not turn
+      "can" into "will" or add a threat absent from the inferences.
 
 tasks:
   review:
@@ -53,7 +134,9 @@ tasks:
     format: |
       Return only JSON with strings "wrong" and "better". Each is one short
       sentence. Together give a concise 2–3 line review. For positive moves,
-      describe strengths in both fields. Keep each string below 240 characters.
+      describe strengths in both fields. Preserve the played move, the most
+      important opponent reply or alternatives, and any decisive consequence.
+      Keep each string below 240 characters. Do not add facts while shortening.
   exploration:
     inference: |
       Explain only the selected explored move and its immediate effect.

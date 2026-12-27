@@ -4,7 +4,7 @@ from sqlalchemy import select
 
 from app.study_models import CoachPosition, RatingEvent
 from app.models import AnalyzedMove
-from ml.coaching import ratings, study, llm, evidence, coach_chain
+from ml.coaching import ratings, study, llm, evidence, coach_chain, board_tactics, prompts
 import json
 from ml.coaching.exploration import move_description, plain_coach_text
 from ml.coaching.service import CoachError
@@ -39,10 +39,12 @@ def continuation(fen, first, elo):
 def narrate(board, played, generated, branches):
     line_evidence = [{"step": i, "perspective": step["title"], "facts": step["body"],
                  "line": evidence.variation(
-                     board.fen(), branch["moves"])["san"]}
+                     board.fen(), branch["moves"])["san"],
+                 "events": board_tactics.line_events(board.fen(), branch["moves"])}
                 for i, (step, branch) in enumerate(zip(generated, branches))]
     try:
-        text, _ = coach_chain.generate("human", {"played": played, "lines": line_evidence})
+        text, _ = coach_chain.generate("human", {"position": prompts.board_snapshot(board.fen()),
+                                         "played": played, "lines": line_evidence})
         data = json.loads(text[text.index("{"):text.rindex("}") + 1])
         for i, step in enumerate(generated):
             value = data.get(str(i))

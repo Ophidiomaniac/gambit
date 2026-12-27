@@ -5,6 +5,7 @@ import logging
 import threading
 import time
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import chess
@@ -164,6 +165,28 @@ def infer_explanation(move, learner_colour):
     return inferences, model, facts
 
 
+def preserve_review_context(first, second, facts):
+    """Keep the recorded mover and a supported reply visible after formatting."""
+    colour = (facts.get("colour") or "").title()
+    san = facts.get("move")
+    def contains_move(text, move):
+        return bool(move and re.search(r"(?<![A-Za-z0-9])" + re.escape(move) + r"(?![A-Za-z0-9])", text))
+    combined = first + " " + second
+    if san and not contains_move(combined, san):
+        first = f"{colour} played {san}. " + first
+    elif san and colour and colour.lower() not in combined.lower():
+        if contains_move(first, san):
+            first = first.replace(san, f"{colour}'s {san}", 1)
+        else:
+            second = second.replace(san, f"{colour}'s {san}", 1)
+    reply = facts.get("reply") or {}
+    replies = reply.get("san") or []
+    if replies and not contains_move(first + " " + second, replies[0]):
+        side = "White" if chess.Board(facts["after_fen"]).turn else "Black"
+        second += f" {side} can reply with {replies[0]}."
+    return first, second
+
+
 def format_explanation(payload):
     if not payload:
         return None
@@ -174,8 +197,10 @@ def format_explanation(payload):
         data = coach_chain.parse_object(text)
         if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 300 for k in ("wrong", "better")):
             return None
-        return (prompts.future_wording(plain_coach_text(data["wrong"], ""), facts),
-                prompts.future_wording(plain_coach_text(data["better"], ""), facts), model)
+        first = prompts.future_wording(plain_coach_text(data["wrong"], ""), facts)
+        second = prompts.future_wording(plain_coach_text(data["better"], ""), facts)
+        first, second = preserve_review_context(first, second, facts)
+        return first, second, model
     except (llm.CoachUnavailable, ValueError, KeyError, TypeError) as exc:
         log.warning("Coach formatting failed (%s)", type(exc).__name__)
         return None

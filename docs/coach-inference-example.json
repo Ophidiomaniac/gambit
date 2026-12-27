@@ -1,0 +1,298 @@
+{
+  "task": "review",
+  "evidence": {
+    "before.fen": "3q3k/8/8/4N3/8/8/8/4K3 w - - 0 1",
+    "before.side_to_move": "white",
+    "before.pieces.white.king": [
+      "e1"
+    ],
+    "before.pieces.white.knight": [
+      "e5"
+    ],
+    "before.pieces.black.queen": [
+      "d8"
+    ],
+    "before.pieces.black.king": [
+      "h8"
+    ],
+    "before.castling_rights": "-",
+    "before.en_passant_square": null,
+    "after.fen": "3q3k/5N2/8/8/8/8/8/4K3 b - - 1 1",
+    "after.side_to_move": "black",
+    "after.pieces.white.king": [
+      "e1"
+    ],
+    "after.pieces.white.knight": [
+      "f7"
+    ],
+    "after.pieces.black.queen": [
+      "d8"
+    ],
+    "after.pieces.black.king": [
+      "h8"
+    ],
+    "after.castling_rights": "-",
+    "after.en_passant_square": null,
+    "played.colour": "white",
+    "played.san": "Nf7+",
+    "played.label": "Great",
+    "played.facts.san": "Nf7+",
+    "played.facts.side": "white",
+    "played.facts.piece": "knight",
+    "played.facts.from": "e5",
+    "played.facts.to": "f7",
+    "played.facts.attacks_enemy_pieces_after.0.piece": "queen",
+    "played.facts.attacks_enemy_pieces_after.0.square": "d8",
+    "played.facts.attacks_enemy_pieces_after.0.defenders": [],
+    "played.facts.attacks_enemy_pieces_after.1.piece": "king",
+    "played.facts.attacks_enemy_pieces_after.1.square": "h8",
+    "played.facts.attacks_enemy_pieces_after.1.defenders": [
+      "d8"
+    ],
+    "played.facts.gives_check": true,
+    "played.facts.checkmate": false,
+    "played.facts.material_change_for_mover": 0,
+    "learner_colour": "white",
+    "move_delta.mover": "white",
+    "move_delta.san": "Nf7+",
+    "move_delta.uci": "e5f7",
+    "move_delta.moving_piece_before.colour": "white",
+    "move_delta.moving_piece_before.piece": "knight",
+    "move_delta.moving_piece_before.square": "e5",
+    "move_delta.moving_piece_after.colour": "white",
+    "move_delta.moving_piece_after.piece": "knight",
+    "move_delta.moving_piece_after.square": "f7",
+    "move_delta.influence_before.controlled_squares": [
+      "d3",
+      "f3",
+      "c4",
+      "g4",
+      "c6",
+      "g6",
+      "d7",
+      "f7"
+    ],
+    "move_delta.influence_before.attacks": [],
+    "move_delta.influence_before.protects": [],
+    "move_delta.influence_after.controlled_squares": [
+      "e5",
+      "g5",
+      "d6",
+      "h6",
+      "d8",
+      "h8"
+    ],
+    "move_delta.influence_after.attacks.0": {
+      "colour": "black",
+      "piece": "queen",
+      "square": "d8"
+    },
+    "move_delta.influence_after.attacks.1": {
+      "colour": "black",
+      "piece": "king",
+      "square": "h8"
+    },
+    "move_delta.influence_after.protects": [],
+    "move_delta.lost_control": [
+      "c4",
+      "c6",
+      "d3",
+      "d7",
+      "f3",
+      "f7",
+      "g4",
+      "g6"
+    ],
+    "move_delta.gained_control": [
+      "d6",
+      "d8",
+      "e5",
+      "g5",
+      "h6",
+      "h8"
+    ],
+    "move_delta.new_absolute_pins": [],
+    "move_delta.mover_motif_candidates.0": {
+      "kind": "fork_candidate",
+      "attacker": {
+        "colour": "white",
+        "piece": "knight",
+        "square": "f7"
+      },
+      "targets": [
+        {
+          "colour": "black",
+          "piece": "queen",
+          "square": "d8"
+        },
+        {
+          "colour": "black",
+          "piece": "king",
+          "square": "h8"
+        }
+      ]
+    },
+    "move_delta.new_ray_motif_candidates": [],
+    "move_delta.passed_pawns_after.white.passed_pawns": [],
+    "move_delta.passed_pawns_after.black.passed_pawns": [],
+    "move_delta.legal_opponent_moves": [
+      "Kg7",
+      "Kg8",
+      "Kh7"
+    ],
+    "move_delta.legal_opponent_candidates": [],
+    "move_delta.note": "Control and motifs are geometric clues. Legal replies may be unsound; use engine lines to assess them.",
+    "alternative_facts": null,
+    "alternatives_from_before.0.moves.0.colour": "white",
+    "alternatives_from_before.0.moves.0.san": "Nf7+",
+    "alternatives_from_before.0.moves.1.colour": "black",
+    "alternatives_from_before.0.moves.1.san": "Kg8",
+    "alternatives_from_before.0.moves.2.colour": "white",
+    "alternatives_from_before.0.moves.2.san": "Nxd8",
+    "alternatives_from_before.0.events.0": {
+      "colour": "white",
+      "san": "Nf7+",
+      "piece": {
+        "colour": "white",
+        "piece": "knight",
+        "square": "e5"
+      },
+      "capture": false,
+      "captured_piece": null,
+      "check": true,
+      "castling": false,
+      "promotion": null,
+      "motif_candidates": [
+        {
+          "kind": "fork_candidate",
+          "attacker": {
+            "colour": "white",
+            "piece": "knight",
+            "square": "f7"
+          },
+          "targets": [
+            {
+              "colour": "black",
+              "piece": "queen",
+              "square": "d8"
+            },
+            {
+              "colour": "black",
+              "piece": "king",
+              "square": "h8"
+            }
+          ]
+        }
+      ]
+    },
+    "alternatives_from_before.0.events.1": {
+      "colour": "black",
+      "san": "Kg8",
+      "piece": {
+        "colour": "black",
+        "piece": "king",
+        "square": "h8"
+      },
+      "capture": false,
+      "captured_piece": null,
+      "check": false,
+      "castling": false,
+      "promotion": null,
+      "motif_candidates": []
+    },
+    "alternatives_from_before.0.events.2": {
+      "colour": "white",
+      "san": "Nxd8",
+      "piece": {
+        "colour": "white",
+        "piece": "knight",
+        "square": "f7"
+      },
+      "capture": true,
+      "captured_piece": "queen",
+      "check": false,
+      "castling": false,
+      "promotion": null,
+      "motif_candidates": []
+    },
+    "alternatives_from_before.0.capture_facts.white_captures": [
+      "queen"
+    ],
+    "alternatives_from_before.0.capture_facts.black_captures": [],
+    "alternatives_from_before.0.capture_facts.checks.0.colour": "white",
+    "alternatives_from_before.0.capture_facts.checks.0.move": "Nf7+",
+    "opponent_options_from_after.0.moves.0.colour": "black",
+    "opponent_options_from_after.0.moves.0.san": "Kg8",
+    "opponent_options_from_after.0.moves.1.colour": "white",
+    "opponent_options_from_after.0.moves.1.san": "Nxd8",
+    "opponent_options_from_after.0.events.0": {
+      "colour": "black",
+      "san": "Kg8",
+      "piece": {
+        "colour": "black",
+        "piece": "king",
+        "square": "h8"
+      },
+      "capture": false,
+      "captured_piece": null,
+      "check": false,
+      "castling": false,
+      "promotion": null,
+      "motif_candidates": []
+    },
+    "opponent_options_from_after.0.events.1": {
+      "colour": "white",
+      "san": "Nxd8",
+      "piece": {
+        "colour": "white",
+        "piece": "knight",
+        "square": "f7"
+      },
+      "capture": true,
+      "captured_piece": "queen",
+      "check": false,
+      "castling": false,
+      "promotion": null,
+      "motif_candidates": []
+    },
+    "hypothetical_reply_from_after.moves.0.colour": "black",
+    "hypothetical_reply_from_after.moves.0.san": "Kg8",
+    "hypothetical_reply_from_after.moves.1.colour": "white",
+    "hypothetical_reply_from_after.moves.1.san": "Nxd8",
+    "hypothetical_reply_from_after.capture_facts.white_captures": [
+      "queen"
+    ],
+    "hypothetical_reply_from_after.capture_facts.black_captures": [],
+    "hypothetical_reply_from_after.capture_facts.checks": [],
+    "hypothetical_reply_from_after.events.0": {
+      "colour": "black",
+      "san": "Kg8",
+      "piece": {
+        "colour": "black",
+        "piece": "king",
+        "square": "h8"
+      },
+      "capture": false,
+      "captured_piece": null,
+      "check": false,
+      "castling": false,
+      "promotion": null,
+      "motif_candidates": []
+    },
+    "hypothetical_reply_from_after.events.1": {
+      "colour": "white",
+      "san": "Nxd8",
+      "piece": {
+        "colour": "white",
+        "piece": "knight",
+        "square": "f7"
+      },
+      "capture": true,
+      "captured_piece": "queen",
+      "check": false,
+      "castling": false,
+      "promotion": null,
+      "motif_candidates": []
+    }
+  }
+}

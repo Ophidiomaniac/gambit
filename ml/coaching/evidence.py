@@ -93,7 +93,9 @@ def position_evidence(move, rich=False):
             "played_move_status": "already_played_in_recorded_game",
             "label": move.label, "cp_loss": move.cp_loss, "tags": tags, "clues": hints,
             "before": move.before_score, "after": move.after_score,
-            "lines": lines, "reply": reply}
+            "lines": lines, "reply": reply,
+            "reply_options": [variation(move.fen_after, line.get("uci", []), limit=6)
+                              for line in reply_lines[:3] if line.get("uci")]}
 
     if rich:
         result["played_move_facts"] = describe_move(board, played)

@@ -151,6 +151,8 @@ Include any other overlays used by your installation. Stop the LAN service with 
 | `ops/` | LLM configuration and benchmark tools |
 | `docs/` | Screenshots and implementation notes |
 
+For the coaching payload and tactical evidence fields, see [Coach inference](docs/coach-inference.md).
+
 ### Pipelines
 
 1. **Position analysis** validates the board and streams Stockfish lines as the search deepens.

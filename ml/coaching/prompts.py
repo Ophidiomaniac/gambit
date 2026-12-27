@@ -2,6 +2,7 @@ import json
 import re
 
 from ml.coaching.evidence import coloured_line, capture_facts
+from ml.coaching import board_tactics
 VERSION = "coach-v7"
 
 
@@ -76,7 +77,11 @@ def board_snapshot(fen):
 
 def review_data(facts):
     before, after = facts["fen"], facts["after_fen"]
+    import chess
+    board = chess.Board(before)
+    played = board.parse_san(facts["move"])
     lines = [{"moves": coloured_line(before, line["uci"], limit=6),
+              "events": board_tactics.line_events(before, line["uci"]),
               "capture_facts": line.get("capture_facts")} for line in facts.get("lines", [])[:2]]
     reply = facts.get("reply")
     context = {
@@ -84,11 +89,18 @@ def review_data(facts):
         "played": {"colour": facts["colour"], "san": facts["move"], "label": facts["label"],
                    "facts": facts.get("played_move_facts")},
         "learner_colour": facts.get("learner_colour"),
+        "move_delta": board_tactics.move_delta(board, played),
         "alternative_facts": facts.get("best_move_facts"),
         "alternatives_from_before": lines,
+        "opponent_options_from_after": [
+            {"moves": coloured_line(after, line["uci"], limit=6),
+             "events": board_tactics.line_events(after, line["uci"])}
+            for line in facts.get("reply_options", []) if line.get("uci")
+        ],
         "hypothetical_reply_from_after": {
             "moves": coloured_line(after, reply["uci"], limit=6),
             "capture_facts": capture_facts(after, reply["uci"][:6]),
+            "events": board_tactics.line_events(after, reply["uci"]),
         } if reply else None,
     }
     return context

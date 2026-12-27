@@ -7,7 +7,7 @@ import threading
 import chess
 
 from app.chess_api import AnalysisRequest, analyse
-from ml.coaching import evidence, llm, coach_chain, prompts
+from ml.coaching import evidence, llm, coach_chain, prompts, board_tactics
 from ml.coaching.move_facts import describe_move
 from ml.coaching.service import CoachError
 
@@ -78,6 +78,7 @@ def comment_inputs(data, learner_colour=None):
         "learner_colour": learner_colour,
         "position_before": prompts.board_snapshot(data["fen_before"]),
         "position_after": prompts.board_snapshot(data["fen"]),
+        "move_delta": board_tactics.move_delta(before, before.parse_san(data["san"])),
         "played": {"colour": mover, "san": data["san"], "facts": data["description"]},
         "alternatives_to_played_move": [evidence.coloured_line(data["fen_before"], line["uci"])
                                         for line in data["before_lines"]],
