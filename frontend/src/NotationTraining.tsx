@@ -1,3 +1,4 @@
+import { useAdvanceShortcut } from "./useAdvanceShortcut";
 import React, { useEffect, useRef, useState } from "react";
 import { Board, squares } from "./Board";
 import { PuzzleSuccess } from "./PuzzleSuccess";
@@ -104,6 +105,7 @@ export function NotationTraining(){
     }
     if(selected)move(selected,sq);
   }
+  useAdvanceShortcut(exercise?.status==="correct"&&!tutorial&&!busy,()=>void next());
   const active=exercise?.status==="active";
   const limit=exercise?.time_limit??null;
   const seconds=clock/1000;

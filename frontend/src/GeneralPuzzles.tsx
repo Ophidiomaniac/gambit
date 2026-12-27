@@ -1,3 +1,4 @@
+import { useAdvanceShortcut } from "./useAdvanceShortcut";
 import { useTabState } from "./tabState";
 import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
@@ -95,6 +96,7 @@ export function GeneralPuzzles(){
     try{const h=await api<{square:string}>("puzzles/"+puzzle.id+"/hint",{});setHintSquare(h.square);setPuzzle({...puzzle,hint_used:true})}
     catch(e){setError((e as Error).message)}finally{setHintBusy(false)}
   }
+  useAdvanceShortcut(puzzle?.status==="solved"&&!busy,()=>void next());
   return <div><div className="heading"><div><div className="eyebrow">TRAINING / PUZZLES</div><h1>General puzzles</h1>
     <p>Find the tactical sequence and build a separate puzzle rating.</p></div></div>
     {error&&<p className="error" role="alert">{error}</p>}

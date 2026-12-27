@@ -1,3 +1,4 @@
+import { useAdvanceShortcut } from "./useAdvanceShortcut";
 import React, { useEffect, useRef, useState } from "react";
 import { post, type BoardInfo, type EngineLine, type Position } from "./api";
 import { Board } from "./Board";
@@ -103,6 +104,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
     }
     window.addEventListener("keydown",key);return ()=>window.removeEventListener("keydown",key);
   });
+  useAdvanceShortcut(!!result?.correct&&!busy, next);
   const share=score?.mate!=null?(score.mate>0?100:0):score?.cp!=null?50+50*Math.tanh(score.cp/350):50;
   return <section className="coach-practice practice-workspace">
     <div className="row"><h2>Game practice {tag?"· "+tagName(tag):""}</h2><button onClick={close}>Back to coach</button></div>
