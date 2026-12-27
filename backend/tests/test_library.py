@@ -45,7 +45,7 @@ def test_activity_excludes_imports_and_internal_caches(client):
     dependency = app.dependency_overrides[get_db]()
     db = next(dependency)
     try:
-        for kind in ("import", "pattern_engine_cache", "pattern_progress", "game_review", "pattern_completed"):
+        for kind in ("import", "pattern_engine_cache", "pattern_progress", "general_puzzle_failed", "game_review", "pattern_completed"):
             db.add(Activity(event_key="test:" + kind, kind=kind, count=2))
         db.commit()
     finally:

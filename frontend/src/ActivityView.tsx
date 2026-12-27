@@ -14,7 +14,7 @@ function kindName(kind:string){
     learning_lesson_completed:"Lessons completed",pattern_completed:"Patterns studied",
     opening_lesson_completed:"Opening lessons",opening_challenge_completed:"Opening challenges",
     endgame_lesson_completed:"Endgame lessons",endgame_challenge_completed:"Endgame challenges",
-    general_puzzle_solved:"Puzzles solved",general_puzzle_failed:"Puzzle attempts"} as Record<string,string>)[kind]??kind.replaceAll("_"," ");
+    general_puzzle_solved:"Puzzles solved"} as Record<string,string>)[kind]??kind.replaceAll("_"," ");
 }
 export function ActivityView({active}:{active:boolean}){
   const [days,setDays]=useState<Days>({}),[error,setError]=useState("");

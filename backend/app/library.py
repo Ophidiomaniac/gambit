@@ -317,7 +317,7 @@ def record_activity(body: ActivityRequest, db: Session = Depends(get_db)):
 # remain stored for their respective features.
 ACTIVITY_ACTION_KINDS = (
     "analysis", "game_review", "coach_lesson", "coach_review", "coach_practice",
-    "bot_game", "general_puzzle_solved", "general_puzzle_failed",
+    "bot_game", "general_puzzle_solved",
     "learning_lesson_completed", "opening_lesson_completed", "opening_challenge_completed",
     "endgame_lesson_completed", "endgame_challenge_completed", "pattern_completed",
 )
