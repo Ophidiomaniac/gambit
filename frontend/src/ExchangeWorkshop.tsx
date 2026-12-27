@@ -8,7 +8,7 @@ type State = {stage:number;stages:string[];completed:number[];mode:"read"|"guide
   title:string;question:string;intro:string;fen:string;colour:"white"|"black";line:Position[];alternative:Position[];
   why:string;contrast:string;feedback:string;hint:string|null;done:boolean;answered:boolean;wrong:boolean;attempts:number};
 
-export function ExchangeWorkshop({onClose}:{onClose:()=>void}) {
+export function ExchangeWorkshop({onClose,backLabel="All midgame lessons"}:{onClose:()=>void;backLabel?:string}) {
   const [state,setState]=useState<State|null>(null),[info,setInfo]=useState<BoardInfo|null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[selected,setSelected]=useState<string|null>(null);
   const [variation,setVariation]=useState<"main"|"alternative">("main"),[ply,setPly]=useState(0);
@@ -51,7 +51,7 @@ export function ExchangeWorkshop({onClose}:{onClose:()=>void}) {
   const canReplay=!playable&&line.length>1;
   return <div className="course-view">
     <div className="course-title"><div><div className="eyebrow">MIDGAME STRATEGIES / MASTERCLASS</div>
-      <h2>Exchange decisions</h2></div><button onClick={onClose}>All midgame lessons</button></div>
+      <h2>Exchange decisions masterclass</h2></div><button onClick={onClose}>← {backLabel}</button></div>
     {error&&<p className="error" role="alert">{error}</p>}
     <div className="course-layout">
       <section className="course-board">

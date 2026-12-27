@@ -88,7 +88,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
       <p className="hint">{path.description}</p><div className="opening-grid">{[
         ...catalog.map(l=>({...l, opening:false, parent:""})),
         ...(category==="gambits"?openingGambits.map(l=>({...l, opening:true})):[])
-      ].sort((a,b)=>a.difficulty.level-b.difficulty.level||a.difficulty.order-b.difficulty.order).map(l =>
+      ].sort((a,b)=>Number(b.id==="exchange-workshop")-Number(a.id==="exchange-workshop")||a.difficulty.level-b.difficulty.level||a.difficulty.order-b.difficulty.order).map(l =>
         <article className="lesson-item" key={l.id}><h3>{l.title}</h3>{l.opening&&<span className="pill">{l.parent}</span>}<p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
           <div className="course-card-bottom"><span>{l.completed.length} / {l.opening?10:(l.stage_total??9)} stages</span>
             <button className="primary" disabled={busy} onClick={() => l.opening?onOpenGambit?.(l.id):void action(l, "open", l.completed.length === (l.stage_total??9) ? 0 : undefined)}>

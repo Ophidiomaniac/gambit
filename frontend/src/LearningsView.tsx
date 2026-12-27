@@ -2,13 +2,14 @@ import { useTabState } from "./tabState";
 import React, { useEffect, useState } from "react";
 import type { Difficulty } from "./DifficultyBadge";
 import { OpeningsView } from "./OpeningsView";
+import { ExchangeWorkshop } from "./ExchangeWorkshop";
 import { CommonPatternsView } from "./CommonPatternsView";
 import { EndgamesView } from "./EndgamesView";
 import { ConceptCoursesView, conceptPaths, type ConceptCategory } from "./ConceptCoursesView";
 
 type Gambit = {id:string;title:string;idea:string;started:boolean;stage:number;completed:number[];difficulty:Difficulty;parent:string};
 
-type Section = "openings" | "endgames" | "patterns" | ConceptCategory;
+type Section = "openings" | "endgames" | "patterns" | "exchange" | ConceptCategory;
 
 export function LearningsView(){
   const [section,setSection]=useTabState<Section|null>("learnings-section",null,true);
@@ -30,7 +31,7 @@ export function LearningsView(){
   if(selectedGambit)return <><button className="back-learnings" onClick={()=>setSelectedGambit(null)}>← Gambits</button>
     <OpeningsView initialLessonId={selectedGambit} onExit={()=>setSelectedGambit(null)}/></>;
   if(section)return <><button className="back-learnings" onClick={()=>setSection(null)}>← All learnings</button>
-    {section==="openings"?<OpeningsView/>:section==="endgames"?<EndgamesView/>:section==="patterns"?<CommonPatternsView/>:<ConceptCoursesView category={section} openingGambits={openingGambits}
+    {section==="exchange"?<ExchangeWorkshop onClose={()=>setSection(null)} backLabel="All learnings"/>:section==="openings"?<OpeningsView/>:section==="endgames"?<EndgamesView/>:section==="patterns"?<CommonPatternsView/>:<ConceptCoursesView category={section} openingGambits={openingGambits}
       onOpenGambit={setSelectedGambit}/>}</>;
   const paths:{id:Section;title:string;description:string}[]=[
     {id:"openings",title:"Openings",description:"Practise White and Black repertoires with guided lines and challenges."},
@@ -40,6 +41,9 @@ export function LearningsView(){
     ];
   return <div><div className="heading"><div><div className="eyebrow">TRAINING / LEARNINGS</div><h1>Learnings</h1>
     <p>Build your chess skills through guided courses and tactical practice.</p></div></div>
+    <section className="card featured-learning"><div><span className="pill">Midgame masterclass · 24 stages</span>
+      <h2>Exchange decisions masterclass</h2><p className="hint">Study when to trade, retreat, counterattack or keep tension across 24 guided positions and challenges.</p></div>
+      <button className="primary" onClick={()=>setSection("exchange")}>Open masterclass</button></section>
     <section className="card"><h2>Learning paths</h2><p className="hint">Explore guided courses, practice and challenges. General puzzles are available in the Puzzles tab.</p>
       <div className="opening-grid learning-paths">{paths.map(p=><article className="lesson-item" key={p.id}>
         {counts[p.id]!=null&&<span className="pill">{counts[p.id]} lessons</span>}<h3>{p.title}</h3><p className="hint">{p.description}</p>

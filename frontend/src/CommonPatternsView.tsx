@@ -32,30 +32,39 @@ function MiniBoard({fen}:{fen:string}){
 export function CommonPatternsView(){
   const [selected,setSelected]=useTabState<string|null>("pattern-lesson",null,true);
   const [items,setItems]=useState<Pattern[]>([]),[error,setError]=useState("");
-  const [phase,setPhase]=useState("All"),[search,setSearch]=useState(""),[page,setPage]=useState(0);
+  const [phase,setPhase]=useState("All"),[search,setSearch]=useState("");
   const [refresh,setRefresh]=useState(0);
   useEffect(()=>{request<Pattern[]>("").then(setItems).catch(e=>setError(e.message))},[refresh]);
   const filtered=useMemo(()=>items.filter(p=>(phase==="All"||p.phase===phase)&&
     (p.title+" "+p.context+" "+p.description).toLowerCase().includes(search.toLowerCase().trim()))
     .sort((a,b)=>a.difficulty.level-b.difficulty.level||a.title.localeCompare(b.title)),[items,phase,search]);
   if(selected)return <PatternStudy key={selected} id={selected} onClose={()=>{setSelected(null);setRefresh(v=>v+1)}}/>;
-  const pages=Math.max(1,Math.ceil(filtered.length/12)),current=Math.min(page,pages-1);
   return <div className="course-view"><div className="heading"><div><div className="eyebrow">LEARNINGS / COMMON PATTERNS</div>
-    <h1>Common patterns</h1><p>Study recurring positions one piece at a time, from White's and Black's perspectives.</p></div></div>
-    <section className="card"><div className="pattern-filters">
-      <label>Search<input value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}} placeholder="Position or opening"/></label>
-      <label>Phase<select value={phase} onChange={e=>{setPhase(e.target.value);setPage(0)}}>
-        {["All","Opening","Middlegame","Endgame"].map(x=><option key={x}>{x}</option>)}</select></label>
-    </div>{error&&<p className="error">{error}</p>}
-      <p className="hint">{filtered.length} positions · easiest first</p>
-      <div className="pattern-grid">{filtered.slice(current*12,current*12+12).map(p=><article className="lesson-item pattern-card" key={p.id}>
-        <MiniBoard fen={p.fen}/><div><span className="pill">{p.phase}</span><h3>{p.title}</h3>
-          <p className="hint">{p.context}</p><DifficultyBadge difficulty={p.difficulty}/>
-          <p className="hint">{p.completed.length} / {p.stage_total} stages</p>
+    <h1>Common patterns</h1><p>Study recurring positions across openings, middlegames and endgames.</p></div></div>
+    <section className="card pattern-catalog">
+      <div className="pattern-filters">
+        <div className="pattern-search"><label htmlFor="pattern-search">Search positions</label><div className="pattern-search-field">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+          <input id="pattern-search" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search a position or opening"/>
+          {search&&<button type="button" aria-label="Clear search" onClick={()=>setSearch("")}>×</button>}
+        </div></div>
+        <label className="pattern-phase"><span>Game phase</span><select value={phase} onChange={e=>setPhase(e.target.value)}>
+          {["All","Opening","Middlegame","Endgame"].map(x=><option key={x} value={x}>{x==="All"?"All phases":x}</option>)}
+        </select></label>
+      </div>
+      {error&&<p className="error" role="alert">{error}</p>}
+      <p className="pattern-count" aria-live="polite">{filtered.length} {filtered.length===1?"position":"positions"} · easiest first</p>
+      <div className="pattern-grid">{filtered.map(p=><article className="pattern-card" key={p.id}>
+        <div className="pattern-card-main"><MiniBoard fen={p.fen}/><div className="pattern-card-title">
+          <span className="pill">{p.phase}</span><h3>{p.title}</h3><p>{p.context}</p>
+        </div></div>
+        <DifficultyBadge difficulty={p.difficulty}/>
+        <div className="pattern-card-footer"><span>{p.completed.length} / {p.stage_total} stages</span>
           <button className="primary" onClick={()=>setSelected(p.id)}>{p.completed.length===p.stage_total?"Revisit":p.completed.length?"Resume":"Study pattern"}</button>
-        </div></article>)}</div>
-      <div className="actions pattern-pages"><button disabled={!current} onClick={()=>setPage(current-1)}>← Previous</button>
-        <span>{current+1} / {pages}</span><button disabled={current+1>=pages} onClick={()=>setPage(current+1)}>Next →</button></div>
+        </div>
+      </article>)}</div>
+      {!filtered.length&&!error&&<div className="pattern-empty"><p>No positions match your filters.</p>
+        <button onClick={()=>{setSearch("");setPhase("All")}}>Clear filters</button></div>}
     </section></div>;
 }
 
