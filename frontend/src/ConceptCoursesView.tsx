@@ -89,7 +89,10 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
         ...catalog.map(l=>({...l, opening:false, parent:""})),
         ...(category==="gambits"?openingGambits.map(l=>({...l, opening:true})):[])
       ].sort((a,b)=>Number(b.id==="exchange-workshop")-Number(a.id==="exchange-workshop")||a.difficulty.level-b.difficulty.level||a.difficulty.order-b.difficulty.order).map(l =>
-        <article className="lesson-item" key={l.id}><h3>{l.title}</h3>{l.opening&&<span className="pill">{l.parent}</span>}<p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
+        <article className={"lesson-item"+(l.id==="exchange-workshop"?" pinned-lesson":"")} key={l.id}>
+          <div className="lesson-title-row"><h3>{l.title}</h3>{l.id==="exchange-workshop"&&<span className="pin-indicator" title="Pinned masterclass">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l5 5-3 1-4 5v3l-2 2-3-5-5-3 2-2h3l5-4 1-2zM9 15l-5 6"/></svg>
+            <span>Pinned</span></span>}</div>{l.opening&&<span className="pill">{l.parent}</span>}<p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
           <div className="course-card-bottom"><span>{l.completed.length} / {l.opening?10:(l.stage_total??9)} stages</span>
             <button className="primary" disabled={busy} onClick={() => l.opening?onOpenGambit?.(l.id):void action(l, "open", l.completed.length === (l.stage_total??9) ? 0 : undefined)}>
               {l.completed.length === (l.opening?10:(l.stage_total??9)) ? "Revisit" : l.started ? "Resume" : "Start"}</button></div>

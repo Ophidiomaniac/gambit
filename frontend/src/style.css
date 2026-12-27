@@ -216,10 +216,6 @@ main,.topbar{padding-inline:15vw}
 .board .square.focus-piece,.board .square.focus-piece:hover{background:#a57ac9;box-shadow:inset 0 0 0 3px #7844a8}
 
 /* Common Patterns catalogue */
-.featured-learning{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:18px;
-  border:1px solid #467367;background:linear-gradient(115deg,#223b35,#1b292c)}
-.featured-learning h2{margin:8px 0 3px}.featured-learning .hint{margin:0}
-.featured-learning button{flex-shrink:0}
 .pattern-catalog{border:1px solid #35454a;background:#192427}
 .pattern-filters{display:flex;gap:14px;align-items:end;flex-wrap:wrap;padding:16px;
   border:1px solid #34474b;border-radius:12px;background:#202e31}
@@ -258,4 +254,10 @@ main,.topbar{padding-inline:15vw}
 @media(max-width:1100px){.pattern-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.pattern-grid{grid-template-columns:minmax(0,1fr)}.pattern-filters{padding:12px}
   .pattern-search,.pattern-phase{width:100%;max-width:none;min-width:0}.pattern-card{padding:12px}
-  .pattern-mini{width:88px;height:88px;flex-basis:88px}.featured-learning{align-items:flex-start;flex-direction:column}}
+  .pattern-mini{width:88px;height:88px;flex-basis:88px}}
+
+.concept-catalog .pinned-lesson{border-color:#4c796b;box-shadow:0 0 14px #63caa51c,inset 0 1px 0 #85d8b51f}
+.lesson-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;width:100%}
+.lesson-title-row h3{margin:0;min-width:0}
+.pin-indicator{display:inline-flex;align-items:center;gap:3px;flex:none;color:#91d7bb;font-size:var(--type-small)}
+.pin-indicator svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
