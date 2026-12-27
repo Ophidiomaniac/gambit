@@ -156,7 +156,8 @@ def finish_coaching(run_id, bind, record_review=False):
             study.refine(run_id, finished_at, bind, strict=True)
             with Session(bind) as db:
                 pending = db.scalar(select(func.count()).select_from(CoachPosition).where(
-                    CoachPosition.analysis_id == run_id, CoachPosition.model == "board-rules"))
+                    CoachPosition.analysis_id == run_id, CoachPosition.model == "board-rules",
+                    CoachPosition.ply.in_(study.coached_plies(run_id))))
             if not pending:
                 break
         with Session(bind) as db:
@@ -296,7 +297,7 @@ def coaching_progress(db, run_id):
     total, completed = db.execute(select(
         func.count(CoachPosition.ply),
         func.count(case((CoachPosition.model.notin_(("board-rules", "verified-line")), 1)))
-    ).where(CoachPosition.analysis_id == run_id)).one()
+    ).where(CoachPosition.analysis_id == run_id, CoachPosition.ply.in_(study.coached_plies(run_id)))).one()
     return {"completed": completed, "total": total}
 
 
@@ -324,7 +325,8 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
         from ml.coaching.exploration import plain_coach_text
         result["coaching"] = {str(p.ply): {"steps": [{**step, "body": "" if p.model == "board-rules" else plain_coach_text(step["body"],
             "Compare the moves and their continuations on the board.")} for step in p.steps], "model": p.model}
-            for p in db.scalars(select(CoachPosition).where(CoachPosition.analysis_id == run_id))}
+            for p in db.scalars(select(CoachPosition).where(CoachPosition.analysis_id == run_id,
+                CoachPosition.ply.in_(study.coached_plies(run_id))))}
         moves = db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id).order_by(AnalyzedMove.ply))
         from ml.tactics.traits import stored_traits
         result["moves"] = [{**{k: getattr(m, k) for k in ("ply", "fen_before", "fen_after", "san", "uci", "colour",

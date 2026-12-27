@@ -24,7 +24,13 @@ workers = set()
 processed = {}
 attempts = {}
 build_lock = threading.Lock()
-COACHED_LABELS = {"book", "best", "excellent", "good", "inaccuracy", "mistake", "miss", "blunder", "great", "brilliant", "tricky"}
+COACHED_LABELS = {"good", "inaccuracy", "mistake", "miss", "blunder", "great", "brilliant", "tricky"}
+
+
+def coached_plies(analysis_id):
+    from sqlalchemy import func
+    return select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == analysis_id,
+                                         func.lower(AnalyzedMove.label).in_(COACHED_LABELS))
 
 
 def line_key(root, moves, kind):
@@ -247,7 +253,8 @@ def refine(analysis_id, finished_at, bind, strict=False):
     try:
         with Session(bind) as db:
             plies = list(db.scalars(select(CoachPosition.ply).where(
-                CoachPosition.analysis_id == analysis_id, CoachPosition.model == "board-rules")))
+                CoachPosition.analysis_id == analysis_id, CoachPosition.model == "board-rules",
+                CoachPosition.ply.in_(coached_plies(analysis_id)))))
         if strict:
             workers_count = max(1, min(16, int(os.environ.get("GAMBIT_COACH_WORKERS", "8"))))
             with ThreadPoolExecutor(max_workers=workers_count, thread_name_prefix="saved-coach") as pool:
@@ -272,7 +279,8 @@ def refine(analysis_id, finished_at, bind, strict=False):
                 try:
                     with Session(bind) as db:
                         pending = db.scalar(select(CoachPosition.ply).where(
-                            CoachPosition.analysis_id == analysis_id, CoachPosition.model == "board-rules").limit(1))
+                            CoachPosition.analysis_id == analysis_id, CoachPosition.model == "board-rules",
+                            CoachPosition.ply.in_(coached_plies(analysis_id))).limit(1))
                     processed[(analysis_id, finished_at)] = time.monotonic() + 120 if pending is not None else float("inf")
                 except Exception:
                     processed[(analysis_id, finished_at)] = time.monotonic() + 120

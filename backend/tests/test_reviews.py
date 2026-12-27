@@ -132,3 +132,9 @@ def test_coaching_progress_counts_saved_moves(client):
         assert coaching_progress(db, 42) == {"completed": 2, "total": 3}
     finally:
         session.close()
+
+
+def test_coach_only_covers_standout_issues_and_good():
+    from ml.coaching.study import COACHED_LABELS
+    assert COACHED_LABELS == {"brilliant", "great", "tricky", "good", "inaccuracy", "mistake", "miss", "blunder"}
+    assert not COACHED_LABELS.intersection({"book", "excellent", "best"})
