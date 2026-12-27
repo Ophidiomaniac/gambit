@@ -118,3 +118,5 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
 @media(max-width:850px){.review-view .workspace{grid-template-columns:1fr}}
 
 .daily-rating-chart svg{cursor:default}.daily-rating-chart .rating-svg-tooltip text{fill:#e2eee7;font-size:var(--type-small)}.daily-rating-chart .rating-svg-tooltip .tooltip-date{font-weight:700;fill:#a9d9c5}
+
+.review-view .review-depth{font-size:var(--type-small);color:var(--muted,#a6b9bb);white-space:nowrap}

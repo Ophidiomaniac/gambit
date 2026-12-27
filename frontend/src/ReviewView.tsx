@@ -315,7 +315,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
               {(["white","black"] as const).map(c=>{
                 const ply=row[c],m=ply?moves[ply-1]:undefined;
                 return ply?<button key={c} className={!branch&&index===ply?"active":""} onClick={()=>mainGo(ply)}>
-                  {positions[ply]?.san} {m&&<small className={quality(m.label)} title={m.lines?.[0]?.depth ? `${m.label} · Stockfish depth ${m.lines[0].depth}` : m.label}><MoveSymbol label={m.label}/> {m.label}{m.lines?.[0]?.depth ? ` (${m.lines[0].depth})` : ""}</small>}</button>:<span key={c} className="blank">—</span>;
+                  {positions[ply]?.san} {m&&<><small className={quality(m.label)}><MoveSymbol label={m.label}/> {m.label}</small>{m.lines?.[0]?.depth ? <span className="review-depth" title="Stockfish search depth">({m.lines[0].depth})</span> : null}</>}</button>:<span key={c} className="blank">—</span>;
               })}</div>)}
           </div>
         </section>
