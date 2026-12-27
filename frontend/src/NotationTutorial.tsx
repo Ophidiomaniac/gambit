@@ -7,7 +7,6 @@ type Section={title:string;examples:Example[]};
 
 export function NotationTutorial(){
   const [sections,setSections]=useState<Section[]>([]),[error,setError]=useState("");
-  const [guides,setGuides]=useState(false);
   const [section,setSection]=useState(0),[example,setExample]=useState(0),[step,setStep]=useState(0);
   useEffect(()=>{
     const c=new AbortController();
@@ -45,8 +44,8 @@ export function NotationTutorial(){
     </div>
     <div className="notation-layout">
       <div className="notation-board"><Board fen={current.fen} info={null} flipped={false} selected={null}
-        last={null} onSelect={()=>{}} onMove={()=>{}} arrows={guides&&current.arrow?[current.arrow]:[]}
-        focusSquare={guides?current.focus:null} free={false}/></div>
+        last={null} onSelect={()=>{}} onMove={()=>{}} arrows={[]}
+        focusSquare={current.focus} free={false}/></div>
       <div className="notation-panel">
         <section className="card guide-coach"><span className="pill">Gambit Coach</span>
           <h2>{group.title}</h2>
@@ -61,8 +60,7 @@ export function NotationTutorial(){
           <div className="actions"><button disabled={first} onClick={previous}>Previous</button>
             <button className="primary" disabled={last} onClick={next}>Next</button></div>
         </section>
-        <label className="switch"><input type="checkbox" checked={guides} onChange={e=>setGuides(e.target.checked)}/>Show visual guides</label>
-        <p className="hint">Guides highlight squares and move direction in this tutorial. Exercises use notation without arrows.</p>
+        <p className="hint">Purple highlights mark the square being discussed.</p>
       </div>
     </div>
   </section>;
