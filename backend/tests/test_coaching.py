@@ -151,7 +151,7 @@ def test_saved_coaching_runs_in_parallel(monkeypatch):
     study.refine(1, None, None, strict=True)
     assert counts["finished"] == 8 and counts["peak"] == 4
 
-def test_review_pages_preserve_tactic_and_gate_board_lines():
+def test_review_sections_are_single_paragraphs_and_preserve_tactic():
     from types import SimpleNamespace
     board = chess.Board("3q3k/8/8/4N3/8/8/8/4K3 w - - 0 1")
     move = board.parse_san("Nf7+")
@@ -170,7 +170,7 @@ def test_review_pages_preserve_tactic_and_gate_board_lines():
     position = SimpleNamespace(steps=[{"line_id": 10}, {"line_id": 20}], model="board-rules")
     assert study.apply_explanation(position, SimpleNamespace(label="Great"),
                                    ([str(i) for i in range(6)], ["Alternative"], "test"))
-    assert len(position.steps) == 3
-    assert [s["line_ready"] for s in position.steps] == [False, True, True]
-    assert [s["line_id"] for s in position.steps] == [10, 10, 20]
-    assert [len(s["lines"]) for s in position.steps] == [4, 2, 1]
+    assert len(position.steps) == 2
+    assert [s["line_ready"] for s in position.steps] == [True, True]
+    assert [s["line_id"] for s in position.steps] == [10, 20]
+    assert all(len(s["lines"]) == 1 and s["body"] for s in position.steps)

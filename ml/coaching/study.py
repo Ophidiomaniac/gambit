@@ -303,11 +303,9 @@ def apply_explanation(position, move, result):
     for section, lines, base in (("played", played, original[0]), ("alternative", alternative, original[1])):
         if isinstance(lines, str):
             lines = review_lines(lines)
-        pages = [lines[i:i + 4] for i in range(0, min(8, len(lines)), 4)]
-        for page, lines_on_page in enumerate(pages):
-            steps.append({**base, "section": section, "page": page + 1, "pages": len(pages),
-                          "lines": lines_on_page, "body": "\n".join(lines_on_page),
-                          "line_ready": page == len(pages) - 1})
+        paragraph = " ".join(line.strip() for line in lines if line.strip())
+        steps.append({**base, "section": section, "page": 1, "pages": 1,
+                      "lines": [paragraph], "body": paragraph, "line_ready": True})
     position.steps, position.model = steps, model
     return True
 

@@ -72,7 +72,7 @@ def parse_notes(raw, count):
         lines = [s.strip() for s in note if s.strip() and not notation.search(s)]
         if not lines or len(" ".join(lines)) < 40 or any(len(s) > 300 for s in lines):
             raise ValueError("No usable conceptual note")
-        cleaned.append(lines)
+        cleaned.append(" ".join(lines))
     return cleaned
 
 

@@ -279,7 +279,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             step===1&&["Tricky","Great","Brilliant","Book","Best","Excellent"].includes(selectedMove.label)?"What it creates":
             step===0&&["Book","Best","Excellent"].includes(selectedMove.label)?"Why this move works":
             step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (\d+)/g," · $1 ELO")}</h3>
-          {activeStep?.lines?<div className="coach-review-lines">{activeStep.lines.map((line,i)=><p key={i}>{line}</p>)}</div>:
+          {activeStep?.section?<p className="lesson-content coach-review-paragraph">{activeStep.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>:
             <p className="lesson-content">{activeStep?.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>}
           <div className="coach-navigation"><button className={activeStep?.section&&activeStep.line_ready?"primary":""} disabled={!activeStep?.line_id||activeStep.line_ready===false} onClick={()=>{
             const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);

@@ -57,15 +57,18 @@ format:
     - inferences contains statements already checked against source IDs.
     - task gives the requested format and purpose.
   method: |
-    1. Select the most useful statements for the task.
-    2. Preserve their colours, move order, uncertainty and meaning.
-    3. Present them in the requested format. Do not add facts or advice.
+    1. Select the useful facts and organize them in natural teaching order.
+    2. Preserve colours, move order, uncertainty, tactics and consequences.
+    3. Connect the facts into human-sounding prose, not a list of pointers.
+    4. Do not add facts or advice.
   rules: |
     - Use only the supplied inferences. Do not infer new chess facts.
     - Do not turn a possible line into a forced outcome.
     - Preserve the played move and supported opponent reply when supplied.
       Keep decisive threats, recaptures and qualifications. Merge duplicates.
     - No reasoning trace, scores, filler, generic warnings or invented claims.
+    - Avoid repeating a move or consequence. Combine related facts into a
+      coherent paragraph with natural transitions such as "Black can also...".
     - Respect task-specific restrictions, including hints that must hide solutions.
 
 review_evidence_guide: |
@@ -127,41 +130,30 @@ examples:
     - Use only facts present. Distinguish geometric attacks from sound threats.
       Preserve the mover, target squares and decisive supported sequence.
   format: |
-    Examples of preserving pointers in a review. Each output item is a short
-    display line. These examples are illustrative and use only supplied facts.
+    Examples of turning pointers into a natural paragraph. Keep distinct
+    tactical facts and move order while avoiding repetitive sentence starts.
     - Input pointers
       1. White played Nf7+.
       2. The knight forks the king on h8 and queen on d8.
       3. Black can answer the check with Kg8 in the supplied line.
       4. White can then capture the queen on d8 with Nxd8.
-      Output {"played":["White's Nf7+ forks the king on h8 and queen on d8.",
-      "In the suggested line, Black can play Kg8, then White can take the
-      queen with Nxd8."],"alternative":["The engine also prefers Nf7+."]}
+      Output {"played":"White's Nf7+ forks the king on h8 and queen on d8. If Black escapes with Kg8, White can take the queen with Nxd8.","alternative":"The engine also prefers Nf7+."}
     - Input pointers
       1. White played a3.
       2. Black can play e5 in the suggested line.
       3. White could instead play e4, controlling the centre.
       4. Black can reply d5 to e4 in the suggested line.
-      Output {"played":["White's a3 leaves the centre unchanged.",
-      "Black can play e5 in the suggested line."],
-      "alternative":["White could play e4 to control d5 and f5.",
-      "Black can challenge the centre with d5."]}
+      Output {"played":"White's a3 leaves the centre unchanged, so Black can use the chance to play e5.","alternative":"White could instead play e4 to contest d5 and f5. Black can challenge that centre with d5."}
     - Input pointers
       1. Black's bishop on b4 pins the knight on c3 to the king on e1.
       2. The knight can still move along the pin if legal.
       3. White can meet the pin with Bd2 in the supplied line.
-      Output {"played":["Black's bishop on b4 pins the c3 knight to the king on e1.",
-      "The knight cannot move off the pin if that exposes the king.",
-      "White can meet the pin with Bd2 in the suggested line."],
-      "alternative":["No stronger alternative is established in the supplied line."]}
+      Output {"played":"Black's bishop on b4 pins the c3 knight to the king on e1, so the knight cannot move if that exposes the king. White can meet the pin with Bd2 in the suggested line.","alternative":"The supplied evidence does not establish a stronger alternative."}
     - Input pointers
       1. Black can capture with ...Nxe4.
       2. White can respond dxe4 in the line.
       3. The line does not prove a material win.
-      Output {"played":["Black can capture on e4 with ...Nxe4.",
-      "White can respond with dxe4 in the line.",
-      "The line does not establish a material win."],
-      "alternative":["The supplied evidence gives no alternative."]}
+      Output {"played":"Black can capture on e4 with ...Nxe4, but White can respond dxe4. This line does not establish a material win.","alternative":"The supplied evidence gives no alternative."}
     - Keep each distinct tactical fact and move order. Merge duplicates only.
       Never change "can" to "will" unless the supplied line establishes it.
       Do not invent a continuation to make a page longer.
@@ -173,21 +165,22 @@ tasks:
       the response's threat and the relevant continuation when available.
       Identify the strongest supported alternative. For good or standout moves explain their strengths.
     format: |
-      Return only JSON {"played":["short line"],"alternative":["short line"]}.
-      Each array contains 1–8 short, distinct lines. Use up to four lines per
-      display page. Preserve the mover, concrete tactic, squares, opponent's
-      supported reply and decisive continuation. Explain the alternative from
-      the original position. For standout moves, explain their strengths.
-      Include uncertainty when appropriate. Mention each move in a continuation
-      once. Combine the reply, recapture and resulting threat into one line
-      instead of restating the same sequence in separate lines.
-      Avoid filler and repeated lines.
+      Return only JSON {"played":"one paragraph","alternative":"one paragraph"}.
+      Give one natural, concise paragraph for each section, shown on one page.
+      Explain the move and idea, then connect the opponent's supported response,
+      threat and continuation naturally. Explain the alternative from the
+      original position. For standout moves, explain their strengths.
+      Preserve colours, squares, tactics, uncertainty and move order.
+      Avoid bullets, repeated moves, repetitive "can play" sentences, filler
+      and unsupported claims. Vary natural phrasing, for example "Black can
+      respond with..., and also has the option of..." only when the supplied
+      engine lines support both choices.
   exploration:
     inference: |
       State the selected move and its effect. Include the supported opponent
       response and its threat when available. Do not prescribe a future lesson.
     format: |
-      Return 2–3 short lines of plain text. Explain the move and why it matters.
+      Return one natural, concise paragraph. Explain the move and why it matters.
   hint:
     inference: |
       Explain the attempted move and one conceptual cue. Never disclose the
@@ -199,13 +192,13 @@ tasks:
       For each chapter, identify a distinct concept, why it matters and a
       practical recognition cue. Include the chapter's zero-based section index
       in each inference and cover every chapter. Supply enough detail for a
-      4–12 short lines of explanation. Respect engine warnings about inferior moves.
+      enough distinct ideas for a detailed explanation. Respect engine warnings about inferior moves.
       For concrete positions, explain the move and supported reply when
       supplied. Do not invent examples, historical claims, links or variations.
     format: |
-      Return only JSON {"notes":[["short line","short line"]]}, one array per
-      chapter in order. Use up to 12 distinct short lines per chapter, with
-      the most useful facts first. The UI displays four lines at a time.
+      Return only JSON {"notes":["paragraph"]}, one concise but detailed
+      natural paragraph per chapter in order. Keep each chapter on one page.
+      Do not use bullet lists or present a sequence of disconnected pointers.
       Avoid algebraic notation.
   opening:
     inference: |
@@ -213,7 +206,7 @@ tasks:
       and its threat if known. Explain the verified alternative and its
       relation to the opening plan. Use only supplied replies.
     format: |
-      Return three concise plain-text sentences.
+      Return one natural paragraph of two or three concise sentences.
   human:
     inference: |
       Explain each supplied predicted line, including the first move, the
