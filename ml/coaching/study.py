@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.models import AnalyzedMove, Game, GameAnalysis
 from app.study_models import CoachPosition, StudyLine
-from ml.coaching import evidence, llm, prompts
+from ml.coaching import evidence, llm, prompts, coach_chain
 from ml.coaching.learner import owner_colour
 from ml.coaching.move_facts import describe_move
 from ml.coaching.service import CoachError
@@ -156,22 +156,37 @@ def build_positions(db, analysis_id):
         db.flush()
 
 
-def generate_explanation(move, learner_colour):
-    """Generate a coach response from a completed engine result, without a database connection."""
+def infer_explanation(move, learner_colour):
+    """Produce cited candidate inferences from the completed engine position."""
     facts = evidence.position_evidence(move, rich=True)
     facts["learner_colour"] = learner_colour
+    inferences, model = coach_chain.infer("review", prompts.review_data(facts))
+    return inferences, model, facts
+
+
+def format_explanation(payload):
+    if not payload:
+        return None
+    inferences, model, facts = payload
     from ml.coaching.exploration import plain_coach_text
-    prompt = prompts.review_messages(facts)
     try:
-        text, model = llm.complete(prompt, reasoning_budget=1024, max_tokens=2048, visible_limit=4000)
-        start, end = text.find("{"), text.rfind("}")
-        data = json.loads(text[start:end + 1]) if start >= 0 else {}
+        text, _ = coach_chain.present("review", inferences)
+        data = coach_chain.parse_object(text)
         if not all(isinstance(data.get(k), str) and 0 < len(data[k]) <= 300 for k in ("wrong", "better")):
             return None
         return (prompts.future_wording(plain_coach_text(data["wrong"], ""), facts),
                 prompts.future_wording(plain_coach_text(data["better"], ""), facts), model)
     except (llm.CoachUnavailable, ValueError, KeyError, TypeError) as exc:
-        log.warning("Coach generation failed (%s)", type(exc).__name__)
+        log.warning("Coach formatting failed (%s)", type(exc).__name__)
+        return None
+
+
+def generate_explanation(move, learner_colour):
+    """Sequential retry path for a saved review position."""
+    try:
+        return format_explanation(infer_explanation(move, learner_colour))
+    except (llm.CoachUnavailable, ValueError, KeyError, TypeError) as exc:
+        log.warning("Coach inference failed (%s)", type(exc).__name__)
         return None
 
 
@@ -191,7 +206,7 @@ def apply_explanation(position, move, result):
     return True
 
 
-def refine_position(analysis_id, finished_at, bind, ply, strict=False):
+def refine_position(analysis_id, finished_at, bind, ply, strict=False, progress=None):
     with Session(bind) as db:
         run = db.get(GameAnalysis, analysis_id)
         if not run or run.finished_at != finished_at or not (
@@ -201,7 +216,15 @@ def refine_position(analysis_id, finished_at, bind, ply, strict=False):
         move = db.get(AnalyzedMove, (analysis_id, ply))
         game = db.get(Game, run.game_id)
         colour = owner_colour(db, game) if game else None
-    result = generate_explanation(move, colour)
+    try:
+        payload = infer_explanation(move, colour)
+        if progress:
+            progress.finish_inference()
+        result = format_explanation(payload)
+        if result and progress:
+            progress.finish_coach()
+    except (llm.CoachUnavailable, ValueError, KeyError, TypeError):
+        return
     if not result:
         return
     with Session(bind) as db:
@@ -215,7 +238,7 @@ def refine_position(analysis_id, finished_at, bind, ply, strict=False):
             db.commit()
 
 
-def refine(analysis_id, finished_at, bind, strict=False):
+def refine(analysis_id, finished_at, bind, strict=False, progress=None):
     """Generate saved explanations concurrently. Verified lines remain engine-owned."""
     try:
         with Session(bind) as db:
@@ -225,7 +248,7 @@ def refine(analysis_id, finished_at, bind, strict=False):
         if strict:
             workers_count = max(1, min(16, int(os.environ.get("GAMBIT_COACH_WORKERS", "8"))))
             with ThreadPoolExecutor(max_workers=workers_count, thread_name_prefix="saved-coach") as pool:
-                futures = {pool.submit(refine_position, analysis_id, finished_at, bind, ply, True): ply for ply in plies}
+                futures = {pool.submit(refine_position, analysis_id, finished_at, bind, ply, True, progress): ply for ply in plies}
                 for future in as_completed(futures):
                     try:
                         future.result()

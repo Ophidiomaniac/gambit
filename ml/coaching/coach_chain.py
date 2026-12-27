@@ -1,0 +1,123 @@
+"""Two-stage coaching: evidence-grounded inference followed by presentation."""
+import json
+from threading import BoundedSemaphore
+from functools import lru_cache
+from pathlib import Path
+
+import yaml
+
+from ml.coaching import llm
+
+_format_slots = BoundedSemaphore(2)
+
+PROMPT_FILE = Path(__file__).with_name("coach_prompts.yaml")
+
+
+@lru_cache(maxsize=1)
+def configuration():
+    return yaml.safe_load(PROMPT_FILE.read_text(encoding="utf-8"))
+
+
+def system_prompt(stage, task):
+    config = configuration()
+    parts = config[stage]
+    return "\n\n".join(
+        [parts["role"].strip()] +
+        [f"## {name.title()}\n{parts[name].strip()}" for name in
+         ("inputs", "method", "rules", "output") if name in parts] +
+        [f"## Task: {task}\n{config['tasks'][task][stage].strip()}"]
+    )
+
+
+def sources_for(data):
+    """Assign precise source IDs to fields while keeping square lists together."""
+    result = {}
+
+    def visit(path, value):
+        if isinstance(value, dict) and value:
+            for key, item in value.items():
+                visit(f"{path}.{key}" if path else str(key), item)
+        elif isinstance(value, list) and value and all(isinstance(item, dict) for item in value):
+            for index, item in enumerate(value):
+                visit(f"{path}.{index}", item)
+        else:
+            result[path] = value
+
+    visit("", data)
+    return result
+
+
+def parse_object(text):
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        raise ValueError("Missing JSON object")
+    value = json.loads(text[start:end + 1])
+    if not isinstance(value, dict):
+        raise ValueError("Expected an object")
+    return value
+
+
+def infer(task, data):
+    sources = sources_for(data)
+    messages = [
+        {"role": "system", "content": system_prompt("inference", task)},
+        {"role": "user", "content": json.dumps({"task": task, "evidence": sources}, separators=(",", ":"))},
+    ]
+    try:
+        offline = task in ("review", "lesson")
+        tokens = 4096 if task == "lesson" else 2048 if offline else 1024
+        text, model = llm.complete(messages, max_tokens=tokens,
+                                   reasoning_budget=1024 if offline else 512,
+                                   visible_limit=16000 if task == "lesson" else 6000,
+                                   reasoning_effort="medium")
+        items = parse_object(text).get("inferences")
+        if not isinstance(items, list) or not 1 <= len(items) <= 100:
+            raise ValueError("Invalid inference list")
+        checked = []
+        for item in items:
+            if not isinstance(item, dict):
+                raise ValueError("Invalid inference")
+            statement, refs = item.get("inference"), item.get("evidence")
+            if (not isinstance(statement, str) or not 1 <= len(statement.strip()) <= 600
+                or not isinstance(refs, list) or not refs
+                or any(not isinstance(ref, str) or ref not in sources for ref in refs)):
+                raise ValueError("Inference has invalid evidence references")
+            entry = {"inference": statement.strip(), "evidence": refs}
+            if isinstance(item.get("section"), int) and item["section"] >= 0:
+                entry["section"] = item["section"]
+            checked.append(entry)
+        section_key = {"lesson": "chapters", "human": "lines"}.get(task)
+        if section_key and isinstance(data.get(section_key), list):
+            expected = set(range(len(data[section_key])))
+            if {item.get("section") for item in checked} != expected:
+                raise ValueError("Inference sections are incomplete")
+        return checked, model
+    except (ValueError, TypeError, KeyError) as exc:
+        raise llm.CoachUnavailable("The coach could not produce supported inferences.") from exc
+
+
+def format_messages(task, inferences):
+    return [
+        {"role": "system", "content": system_prompt("format", task)},
+        {"role": "user", "content": json.dumps({"task": task, "inferences": inferences},
+                                               separators=(",", ":"))},
+    ]
+
+
+def present(task, inferences):
+    with _format_slots:
+        return llm.complete(format_messages(task, inferences), max_tokens=4096 if task == "lesson" else 1024,
+                            reasoning_budget=0, reasoning_effort="none",
+                            visible_limit=16000 if task == "lesson" else 6000)
+
+
+def generate(task, data):
+    inferences, model = infer(task, data)
+    text, _ = present(task, inferences)
+    return text, model
+
+
+def stream(task, data):
+    inferences, _ = infer(task, data)
+    yield from llm.stream(format_messages(task, inferences), max_tokens=1024,
+                          reasoning_budget=0, reasoning_effort="none", visible_limit=6000)

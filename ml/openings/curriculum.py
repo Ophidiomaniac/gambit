@@ -13,7 +13,7 @@ from ml.coaching.exploration import move_description
 from ml.coaching.human_steps import current_rating
 from ml.coaching.service import CoachError
 from ml.human import maia
-from ml.coaching import llm
+from ml.coaching import llm, coach_chain
 from ml.coaching.exploration import plain_coach_text
 
 STAGES = ("Introduction", "Compare openings", "Main line", "Main-line practice",
@@ -257,14 +257,11 @@ def explain_error(lesson, board, move, best):
                 fallback += " The opponent can reply " + reply + "."
     except (OSError, TimeoutError, chess.engine.EngineError):
         pass
-    import json
-    messages = [{"role": "system", "content": "You are a chess teacher. Explain briefly why the played move is less useful and why the alternative fits the opening. Use only the supplied position facts and reply. Avoid numeric evaluations and invented tactics. Give three concise sentences."},
-                {"role": "user", "content": json.dumps({"fen": board.fen(), "played": played,
-                    "played_facts": move_description(board, move), "alternative": alternative,
-                    "alternative_facts": move_description(board, best), "reply_to_played": reply,
-                    "opening_plan": DETAILS[lesson.id][1]})}]
+    data = {"position": board.fen(), "played": played, "played_facts": move_description(board, move),
+            "alternative": alternative, "alternative_facts": move_description(board, best),
+            "reply_to_played": reply, "opening_plan": DETAILS[lesson.id][1]}
     try:
-        body, _ = llm.complete(messages)
+        body, _ = coach_chain.generate("opening", data)
         return plain_coach_text(body[:1800], fallback)
     except llm.CoachUnavailable:
         return fallback

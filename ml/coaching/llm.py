@@ -8,12 +8,12 @@ class CoachUnavailable(Exception):
     pass
 
 
-def _payload(messages, max_tokens, reasoning_budget, stream=False):
+def _payload(messages, max_tokens, reasoning_budget, stream=False, reasoning_effort="medium"):
     return {"model": os.environ.get("LLM_MODEL", "local-model"), "messages": messages,
             "temperature": 0.2, "max_tokens": max_tokens,
             "reasoning_budget_tokens": reasoning_budget,
-            "reasoning_effort": "medium",
-            "chat_template_kwargs": {"enable_thinking": True, "reasoning_effort": "medium"},
+            "reasoning_effort": reasoning_effort,
+            "chat_template_kwargs": {"enable_thinking": reasoning_effort != "none", "reasoning_effort": reasoning_effort},
             "stream": stream}
 
 
@@ -25,12 +25,12 @@ def _visible(text, limit=1100):
     return clipped + "…"
 
 
-def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100):
+def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100, reasoning_effort="medium"):
     base = os.environ.get("LLM_BASE_URL", "http://llm-server:8000").rstrip("/")
     model = os.environ.get("LLM_MODEL", "local-model")
     try:
         response = httpx.post(base + "/v1/chat/completions",
-                              json=_payload(messages, max_tokens, reasoning_budget),
+                              json=_payload(messages, max_tokens, reasoning_budget, reasoning_effort=reasoning_effort),
                               timeout=httpx.Timeout(timeout, connect=5))
         response.raise_for_status()
         choice = response.json()["choices"][0]
@@ -42,13 +42,13 @@ def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visib
         raise CoachUnavailable("The local coaching model could not finish its answer. Try again later.") from exc
 
 
-def stream(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100):
+def stream(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100, reasoning_effort="medium"):
     """Yield only user-facing content deltas. Private reasoning stays server-side."""
     base = os.environ.get("LLM_BASE_URL", "http://llm-server:8000").rstrip("/")
     sent = 0
     try:
         with httpx.stream("POST", base + "/v1/chat/completions",
-                          json=_payload(messages, max_tokens, reasoning_budget, stream=True),
+                          json=_payload(messages, max_tokens, reasoning_budget, stream=True, reasoning_effort=reasoning_effort),
                           timeout=httpx.Timeout(timeout, connect=5)) as response:
             response.raise_for_status()
             for line in response.iter_lines():

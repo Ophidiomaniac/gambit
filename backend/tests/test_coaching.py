@@ -65,7 +65,7 @@ def test_variations_stop_at_illegal_moves():
     assert evidence.variation(chess.STARTING_FEN, ["e2e4", "e2e3", "e7e5"]) == {"san": ["e4"], "uci": ["e2e4"]}
 
 
-def test_refined_steps_are_cached_without_chat(client, monkeypatch):
+def test_refined_steps_are_cached_without_chat(client, monkeypatch, review_coach_model):
     run = seed(client)
     review = client.get(f"/api/reviews/{run}").json()
     gen = app.dependency_overrides[get_db]()
@@ -74,15 +74,10 @@ def test_refined_steps_are_cached_without_chat(client, monkeypatch):
         bind = db.get_bind()
     finally:
         gen.close()
-    def complete(_, *, reasoning_budget, max_tokens, **kwargs):
-        assert (reasoning_budget, max_tokens) == (1024, 2048)
-        return '{"wrong":"The reply creates a threat.","better":"The alternative improves the position."}', "test-model"
-
-    monkeypatch.setattr(study.llm, "complete", complete)
     study.refine(run, None, bind)
     result = client.get(f"/api/reviews/{run}").json()
     assert result["coaching"]["1"]["model"] == "test-model"
-    assert result["coaching"]["1"]["steps"][0]["body"] == "The reply creates a threat."
+    assert result["coaching"]["1"]["steps"][0]["body"] == "The move changes the central control."
     assert client.post(f"/api/coach/reviews/{run}/moves/1/messages", json={"question": "Why?"}).status_code == 404
 
 
@@ -118,8 +113,14 @@ def test_coaching_must_finish_before_review_is_published(client, monkeypatch, re
     failed = client.get(f"/api/reviews/{run}").json()
     assert failed["status"] == "coach_failed"
     assert failed["moves"] == [] and "Retry coaching" in failed["error"]
-    monkeypatch.setattr(llm, "complete", lambda *args, **kwargs: (
-        '{"wrong":"The move weakens the centre.","better":"The alternative develops a piece."}', "test-model"))
+    # Restore the two-stage model fixture after simulating the outage.
+    import json
+    def restored(messages, **kwargs):
+        if kwargs.get("reasoning_effort") == "medium":
+            refs = json.loads(messages[-1]["content"])["evidence"]
+            return json.dumps({"inferences": [{"inference": "The centre changes.", "evidence": [next(iter(refs))]}]}), "test-model"
+        return '{"wrong":"The move weakens the centre.","better":"The alternative develops a piece."}', "test-model"
+    monkeypatch.setattr(llm, "complete", restored)
     assert client.post(f"/api/reviews/{run}/coach/prepare", json={}).status_code == 202
     ready = client.get(f"/api/reviews/{run}").json()
     assert ready["status"] == "complete" and len(ready["moves"]) == 2

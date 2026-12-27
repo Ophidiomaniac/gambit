@@ -7,7 +7,7 @@ import threading
 import chess
 
 from app.chess_api import AnalysisRequest, analyse
-from ml.coaching import evidence, llm
+from ml.coaching import evidence, llm, coach_chain, prompts
 from ml.coaching.move_facts import describe_move
 from ml.coaching.service import CoachError
 
@@ -76,7 +76,8 @@ def comment_inputs(data, learner_colour=None):
     responder = chess.COLOR_NAMES[after.turn]
     facts = {
         "learner_colour": learner_colour,
-        "position_before": data["fen_before"],
+        "position_before": prompts.board_snapshot(data["fen_before"]),
+        "position_after": prompts.board_snapshot(data["fen"]),
         "played": {"colour": mover, "san": data["san"], "facts": data["description"]},
         "alternatives_to_played_move": [evidence.coloured_line(data["fen_before"], line["uci"])
                                         for line in data["before_lines"]],
@@ -94,25 +95,11 @@ def comment_inputs(data, learner_colour=None):
         reply_description = move_description(after, reply)
         facts["top_response"] = {"colour": responder, "san": after.san(reply), "facts": reply_description}
         fallback += f" {responder.title()} can reply with {after.san(reply)}. {reply_description}"
-    messages = [
-        {"role": "system", "content": (
-            "You are Gambit, a practical chess teacher. Lead with the concrete reason the played move helps or hurts. "
-            "Explain what it changes and why that matters now, using a supplied square, piece, or legal reply as evidence. "
-            "Use the supplied colour labels. Say 'you' only for the learner's colour. If the learner's colour is unknown, "
-            "name White or Black. For a Stockfish preference comparison, X must be the first move in top_alternative "
-            "and Y must be played. They share the same side and starting position. Say 'Stockfish prefers X compared to Y.' "
-            "A response after the played move is by the other colour. Introduce it separately, such as 'Black can reply with X.' "
-            "Never compare a reply or a later move in a continuation with the played move. "
-            "End when the reason is clear. Add a final sentence only if it gives a concrete consequence backed by the position, "
-            "such as what a specific reply threatens, which square becomes available, or what the alternative protects. "
-            "Avoid generic warnings such as 'watch out for how the opponent moves their piece' and skip routine closing tips. "
-            "Avoid restating notation, piece travel, or engine rankings as the whole explanation. "
-            "Use only supplied facts and legal lines. Qualify uncertain ideas and avoid invented tactics, forced claims, "
-            "centipawns, and numerical evaluations. Use up to three short sentences."
-        )},
-        {"role": "user", "content": json.dumps(facts)},
-    ]
+    messages = [{"role": "system", "content": coach_chain.system_prompt("inference", "exploration")},
+                {"role": "user", "content": json.dumps(facts)}]
     return messages, fallback
+
+
 
 
 @lru_cache(maxsize=256)
@@ -120,7 +107,7 @@ def comment(fen, uci):
     messages, fallback = comment_inputs(context(fen, uci))
     _coach_slot.acquire()
     try:
-        body, model = llm.complete(messages)
+        body, model = coach_chain.generate("exploration", json.loads(messages[-1]["content"]))
         return {"body": plain_coach_text(body[:1800], fallback), "model": model}
     except llm.CoachUnavailable:
         return {"body": fallback, "model": "board-rules"}
@@ -154,15 +141,8 @@ def hint_inputs(data, learner_colour=None):
     facts = {"learner_colour": learner_colour, "side_to_move": chess.COLOR_NAMES[before.turn],
              "attempt": data["san"], "attempt_effects": data["description"],
              "conceptual_hints": cues or ["Look for a move that improves piece activity or meets a threat."]}
-    messages = [
-        {"role": "system", "content": (
-            "You are a chess coach helping a learner retry a wrong move. Explain what their attempted move "
-            "accomplishes and why it falls short, using only the supplied facts. Give one short conceptual hint. "
-            "Never reveal the best move, a destination, a move sequence, or an opponent reply. "
-            "Do not write SAN or UCI notation for any alternative. The attempt itself may be named. "
-            "Use two or three encouraging, concrete sentences. Avoid engine scores and generic closing lines.")},
-        {"role": "user", "content": json.dumps(facts)},
-    ]
+    messages = [{"role": "system", "content": coach_chain.system_prompt("inference", "hint")},
+                {"role": "user", "content": json.dumps(facts)}]
     return messages
 
 
@@ -175,7 +155,7 @@ def stream_hint(data, learner_colour=None):
     forbidden.discard(data["san"])
     _coach_slot.acquire()
     try:
-        text = "".join(llm.stream(messages)).strip()
+        text, _ = coach_chain.generate("hint", json.loads(messages[-1]["content"]))
         import re
         if any(re.search(r"(?<![A-Za-z0-9])" + re.escape(move) + r"(?![A-Za-z0-9])", text)
                for move in forbidden):
@@ -193,7 +173,7 @@ def stream_comment(data, learner_colour=None):
     _coach_slot.acquire()
     sent = False
     try:
-        for chunk in llm.stream(messages):
+        for chunk in coach_chain.stream("exploration", json.loads(messages[-1]["content"])):
             sent = True
             yield chunk
         if not sent:

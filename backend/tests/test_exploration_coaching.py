@@ -92,14 +92,18 @@ def test_exploration_comment_and_saved_annotation(client, monkeypatch):
     monkeypatch.setattr(exploration, "analyse", analyse)
     prompts = []
 
-    def stream(messages):
-        import json
-        facts = json.loads(messages[-1]["content"])
+    def infer(task, facts):
+        assert task == "exploration"
         prompts.append(facts)
-        assert "why that matters" in messages[0]["content"]
-        assert "Stockfish prefers X compared to Y." in messages[0]["content"]
+        return [{"inference": "The pawn controls the centre.", "evidence": ["played"]}], "test-model"
+
+    def stream(messages, **kwargs):
+        assert kwargs["reasoning_effort"] == "none"
+        import json
+        assert json.loads(messages[-1]["content"])["inferences"][0]["evidence"] == ["played"]
         return iter(("The pawn ", "controls the centre."))
 
+    monkeypatch.setattr(exploration.coach_chain, "infer", infer)
     monkeypatch.setattr(llm, "stream", stream)
     exploration.context.cache_clear()
     payload = {"root_ply": 0, "moves": ["e2e4"]}
@@ -182,7 +186,9 @@ def test_wrong_move_hint_does_not_send_solution_or_fallback(monkeypatch):
     messages = exploration.hint_inputs(data)
     assert "e2e4" not in str(messages)
     assert '"e4"' not in str(messages)
-    monkeypatch.setattr(exploration.llm, "stream", lambda _: iter(["Try e4 instead."]))
+    monkeypatch.setattr(exploration.coach_chain, "infer", lambda *args: (
+        [{"inference": "Consider central control.", "evidence": ["conceptual_hints"]}], "test"))
+    monkeypatch.setattr(exploration.llm, "complete", lambda *args, **kwargs: ("Try e4 instead.", "test"))
     assert list(exploration.stream_hint(data)) == []
-    monkeypatch.setattr(exploration.llm, "stream", lambda _: iter(["Consider central control."]))
+    monkeypatch.setattr(exploration.llm, "complete", lambda *args, **kwargs: ("Consider central control.", "test"))
     assert list(exploration.stream_hint(data)) == ["Consider central control."]

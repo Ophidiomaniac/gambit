@@ -140,5 +140,6 @@ def test_review_prompt_contains_full_boards_and_only_hypothetical_lines():
     assert context["before"]["pieces"]["white"]["king"] == ["e1"]
     assert "a3" in context["after"]["pieces"]["white"]["pawn"]
     assert context["alternatives_from_before"][0]["moves"][0] == {"colour": "white", "san": "e4"}
-    assert "2–3 line" in messages[0]["content"]
-    assert "Do not output this checklist" in messages[0]["content"]
+    from ml.coaching.coach_chain import system_prompt
+    assert "2–3 line" in system_prompt("format", "review")
+    assert "never your private reasoning" in messages[0]["content"]

@@ -155,7 +155,9 @@ Include any other overlays used by your installation. Stop the LAN service with 
 
 1. **Position analysis** validates the board and streams Stockfish lines as the search deepens.
 2. **Game review** replays the game, evaluates moves, classifies them and prepares coaching from legal lines. Saved reviews and branches are stored in MySQL.
-3. **Coaching** sends structured position evidence to the configured LLM. Live explanations use a 512-token reasoning budget and 1,024-token generation cap. Background review uses 1,024 and 2,048 respectively. The model and chat template must support these controls.
+3. **Coaching** uses two model calls. The inference stage receives structured board and move evidence and returns short statements with source IDs. The presentation stage receives only those statements and formats them for the learner. Source IDs are checked, although this cannot prove every inference is correct. Live responses stream the presentation stage. Saved reviews store the completed text.
+4. **Prompts** live in `ml/coaching/coach_prompts.yaml`. The file contains shared instructions and task-specific rules for reviews, exploration, hints, lessons, opening practice, human lines and questions. Course supplements use the same pipeline.
+5. **Concurrency** defaults to four Stockfish workers, eight inference workers and two presentation workers for game reviews. Each eligible move enters coaching as soon as its engine analysis is ready. The review screen shows separate inference and formatting counts. The inference stage uses medium reasoning, with a 512-token budget for live requests and 1,024 for reviews and lessons. Presentation disables reasoning. The model and chat template must support these controls.
 4. **Learning and practice** use replayable study positions, guided steps, challenges and stored progress. Maia predictions are optional model-generated alternatives.
 5. **Benchmarks** build a temporary suite from local data and measure latency and throughput. Generated prompts stay in the container temporary directory. See [benchmark instructions](ops/benchmarks/README.md) and [tuning results](ops/benchmarks/tuning-results.md).
 

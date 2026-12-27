@@ -42,5 +42,11 @@ def client():
 @pytest.fixture
 def review_coach_model(monkeypatch):
     from ml.coaching import llm
-    monkeypatch.setattr(llm, "complete", lambda *args, **kwargs: (
-        '{"wrong":"The move changes the central control.","better":"The alternative develops a piece."}', "test-model"))
+    import json
+    def complete(messages, **kwargs):
+        if kwargs.get("reasoning_effort") == "medium":
+            evidence = json.loads(messages[-1]["content"])["evidence"]
+            return json.dumps({"inferences": [{"inference": "The alternative develops a piece.",
+                                                "evidence": [next(iter(evidence))]}]}), "test-model"
+        return '{"wrong":"The move changes the central control.","better":"The alternative develops a piece."}', "test-model"
+    monkeypatch.setattr(llm, "complete", complete)

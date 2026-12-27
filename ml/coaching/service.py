@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import AccountGame, Activity, AnalyzedMove, Game, GameAnalysis, utcnow
-from ml.coaching import evidence, learner, llm, prompts
+from ml.coaching import evidence, learner, llm, prompts, coach_chain
 from ml.coaching.models import CoachLesson, CoachMessage, CoachThread
 
 generation_lock = threading.Lock()
@@ -61,7 +61,11 @@ def ask(db, analysis_id, ply, question):
         history = history_for(db, thread)
         facts["learner_context"] = learner.context(db, analysis_id, facts)
         try:
-            answer, model = llm.complete(prompts.messages(facts, history, question))
+            answer, model = coach_chain.generate("question", {
+                "position": prompts.review_data(facts), "question": question,
+                "learner_context": facts.get("learner_context"),
+                "history": [{"role": item.role, "content": item.content[:1400]} for item in history[-4:]],
+            })
         except llm.CoachUnavailable as exc:
             raise CoachError(503, str(exc)) from exc
         if not thread:

@@ -9,6 +9,7 @@ class ReviewProgress:
         self.verified = 0
         self.queued = 0
         self.finished = 0
+        self.inferred = 0
 
     def scan(self, count):
         with self.lock:
@@ -22,6 +23,15 @@ class ReviewProgress:
         with self.lock:
             self.queued += 1
 
+    def restart_coaching(self, total, completed):
+        with self.lock:
+            self.queued = total
+            self.inferred = self.finished = completed
+
+    def finish_inference(self):
+        with self.lock:
+            self.inferred += 1
+
     def finish_coach(self):
         with self.lock:
             self.finished += 1
@@ -29,7 +39,7 @@ class ReviewProgress:
     def snapshot(self):
         with self.lock:
             return {"scanned": self.scanned, "moves_verified": self.verified,
-                    "coach_queued": self.queued, "coach_finished": self.finished}
+                    "coach_queued": self.queued, "coach_inferred": self.inferred, "coach_finished": self.finished}
 
 
 _lock = threading.Lock()
@@ -52,3 +62,8 @@ def get(run_id):
 def remove(run_id):
     with _lock:
         _active.pop(run_id, None)
+
+
+def current(run_id):
+    with _lock:
+        return _active.get(run_id)

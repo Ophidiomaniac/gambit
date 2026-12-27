@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.models import Activity
-from ml.coaching import llm
+from ml.coaching import llm, coach_chain
 from ml.curriculum import verify
 import chess.engine
 from ml.curriculum.study import REVISION, chapters
@@ -85,22 +85,11 @@ def generate(bind, kind, lesson_id, key):
             with Session(bind) as db:
                 _, warnings = verify.status(db, kind, lesson_id)
                 checks = verify.evidence(db, kind, lesson_id)
-        prompt = [
-            {"role": "system", "content":
-             "You are a chess teacher. Expand each supplied chapter with one useful conceptual paragraph. "
-             "Explain a causal connection between the position and the plan, and give a concrete way to "
-             "recognise or test it. Add insight instead of repeating the chapter or using generic advice. "
-             "Use only the supplied material. Each paragraph should be distinct, around 45 to 75 words. "
-             "Stockfish warnings identify teaching moves that may be inferior. Describe those as alternatives or mistakes, never as best play. "
-              "Do not invent moves, variations, historical claims, evaluations or links. Do not use algebraic move notation. "
-             "Return only JSON in the form {\"notes\":[\"paragraph for chapter 1\"]}, one entry per chapter."},
-            {"role": "user", "content": json.dumps({
-                "chapters": [{"title": c["title"], "paragraphs": c["paragraphs"], "question": c["question"],
-                              "answer": c["answer"]} for c in material],
-                "stockfish_warnings": warnings[:24], "stockfish_checks": checks[:24]})},
-        ]
+        data = {"chapters": [{"title": c["title"], "paragraphs": c["paragraphs"],
+                              "question": c["question"], "answer": c["answer"]} for c in material],
+                "stockfish_warnings": warnings[:24], "stockfish_checks": checks[:24]}
         with _worker:
-            raw, model = llm.complete(prompt, max_tokens=3072, reasoning_budget=1024, visible_limit=6000)
+            raw, model = coach_chain.generate("lesson", data)
         notes = parse_notes(raw, len(material))
         with Session(bind) as db:
             if not db.scalar(select(Activity.id).where(Activity.event_key == key)):

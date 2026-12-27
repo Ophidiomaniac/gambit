@@ -92,7 +92,23 @@ def run_review(run_id, db_engine):
             futures = {}
             progress = review_progress.start(run_id)
             coach_workers = worker_count("GAMBIT_COACH_WORKERS", 8, 16)
-            with ThreadPoolExecutor(max_workers=coach_workers, thread_name_prefix="pipeline-coach") as coaches:
+            with ThreadPoolExecutor(max_workers=coach_workers, thread_name_prefix="coach-inference") as coaches, \
+                 ThreadPoolExecutor(max_workers=2, thread_name_prefix="coach-format") as formatters:
+                def formatted(future):
+                    try:
+                        if future.result():
+                            progress.finish_coach()
+                    except Exception:
+                        logging.getLogger(__name__).exception("Coach formatting failed for review %s", run_id)
+                def inferred(future, ply):
+                    try:
+                        payload = future.result()
+                        progress.finish_inference()
+                        output = formatters.submit(study.format_explanation, payload)
+                        futures[output] = ply
+                        output.add_done_callback(formatted)
+                    except Exception:
+                        logging.getLogger(__name__).exception("Coach inference failed for review %s ply %s", run_id, ply)
                 def on_move(row, following):
                     progress.verify()
                     if row.label.lower() in study.COACHED_LABELS:
@@ -100,9 +116,8 @@ def run_review(run_id, db_engine):
                             "ply", "fen_before", "fen_after", "san", "uci", "colour", "move_number",
                             "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")})
                         progress.queue_coach()
-                        future = coaches.submit(study.generate_explanation, snapshot, colour)
-                        futures[future] = row.ply
-                        future.add_done_callback(lambda _: progress.finish_coach())
+                        future = coaches.submit(study.infer_explanation, snapshot, colour)
+                        future.add_done_callback(lambda f, ply=row.ply: inferred(f, ply))
                 rows, stats = analyse_game(board, moves, settings, run_id, evaluate, on_move, progress.scan)
                 # Keep the previous review intact until the new engine results are ready.
                 clear_generated(db, run_id)
@@ -118,7 +133,8 @@ def run_review(run_id, db_engine):
                 study.build_positions(db, run_id)
                 run.settings = {**run.settings, "study_built": True}
                 db.commit()
-                # Responses may already be ready while the remaining engine work is running.
+                # Drain inference callbacks before taking the final set of formatting futures.
+                coaches.shutdown(wait=True)
                 for future in as_completed(futures):
                     ply = futures[future]
                     try:
@@ -156,7 +172,12 @@ def finish_coaching(run_id, bind, record_review=False):
             db.commit()
             finished_at = run.finished_at
         for _ in range(2):
-            study.refine(run_id, finished_at, bind, strict=True)
+            with Session(bind) as db:
+                counts = coaching_progress(db, run_id)
+            live = review_progress.current(run_id)
+            if live:
+                live.restart_coaching(counts["total"], counts["completed"])
+            study.refine(run_id, finished_at, bind, strict=True, progress=live)
             with Session(bind) as db:
                 pending = db.scalar(select(func.count()).select_from(CoachPosition).where(
                     CoachPosition.analysis_id == run_id, CoachPosition.model == "board-rules",
@@ -190,9 +211,11 @@ def finish_coaching(run_id, bind, record_review=False):
 
 
 def retry_coaching_task(run_id, bind):
+    review_progress.start(run_id)
     try:
         finish_coaching(run_id, bind)
     finally:
+        review_progress.remove(run_id)
         review_lock.release()
 
 
