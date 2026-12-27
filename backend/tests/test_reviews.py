@@ -3,6 +3,32 @@ import chess.engine
 from app.classification import classify, score_data
 
 
+def test_review_deduplicates_reply_recapture_and_threat_description():
+    from types import SimpleNamespace
+    from ml.coaching import evidence
+    from ml.coaching.study import preserve_review_lines
+    board = chess.Board()
+    board.push_san("e4")
+    board.push_san("e5")
+    move = chess.Move.from_uci("d2d4")
+    after = board.copy()
+    after.push(move)
+    score = {"cp": 0, "mate": None, "numeric": 0, "white_probability": .5}
+    row = SimpleNamespace(fen_before=board.fen(), fen_after=after.fen(), uci=move.uci(),
+        san=board.san(move), colour="white", move_number=2, label="Good", cp_loss=0,
+        forced=False, lines=[{"uci": [move.uci()]}],
+        after_lines=[{"uci": ["e5d4", "d1d4"]}], before_score=score, after_score=score)
+    facts = evidence.position_evidence(row, rich=True)
+    played = ["White played d4, attacking the black pawn on e5.",
+              "Black can reply with exd4.",
+              "In the suggested line, Black can play exd4, then White can capture the pawn on d4 with Qxd4.",
+              "After Black captures with exd4, White can recapture with Qxd4, attacking a7, d7 and g7."]
+    kept, _ = preserve_review_lines(played, ["White could improve with Nf3."], facts)
+    assert "Black can reply with exd4." not in kept
+    assert sum("exd4" in line and "Qxd4" in line for line in kept) == 1
+    assert any("a7, d7 and g7" in line for line in kept)
+
+
 def test_classification_uses_mover_perspective():
     board = chess.Board()
     before = score_data(chess.engine.PovScore(chess.engine.Cp(350), chess.WHITE))

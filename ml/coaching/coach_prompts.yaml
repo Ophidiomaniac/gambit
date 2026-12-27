@@ -178,7 +178,10 @@ tasks:
       display page. Preserve the mover, concrete tactic, squares, opponent's
       supported reply and decisive continuation. Explain the alternative from
       the original position. For standout moves, explain their strengths.
-      Include uncertainty when appropriate. Avoid filler and repeated lines.
+      Include uncertainty when appropriate. Mention each move in a continuation
+      once. Combine the reply, recapture and resulting threat into one line
+      instead of restating the same sequence in separate lines.
+      Avoid filler and repeated lines.
   exploration:
     inference: |
       State the selected move and its effect. Include the supported opponent

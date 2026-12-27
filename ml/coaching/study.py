@@ -226,6 +226,37 @@ def preserve_review_lines(played, alternative, facts):
                             f"the {chess.piece_name(victim)} on {chess.square_name(second.to_square)} with {board.san(second)}.")
             if first_san not in " ".join(played) or ("capture" in line and board.san(second) not in " ".join(played)):
                 played.insert(min(1, len(played)), line)
+    # A formatter may repeat the same engine sequence as a reply, a recapture,
+    # and then a separate paraphrase. Keep its most informative sentence once.
+    reply_sans = []
+    if moves:
+        cursor = chess.Board(facts["after_fen"])
+        for raw in moves[:6]:
+            candidate = chess.Move.from_uci(raw)
+            if candidate not in cursor.legal_moves:
+                break
+            reply_sans.append(cursor.san(candidate))
+            cursor.push(candidate)
+    if reply_sans:
+        hits = []
+        for line in played:
+            hits.append([san for san in reply_sans if re.search(
+                r"(?<![A-Za-z0-9])" + re.escape(san) + r"(?![A-Za-z0-9])", line)])
+        remove = set()
+        for i, current in enumerate(hits):
+            if not current:
+                continue
+            for j, other in enumerate(hits):
+                if i == j or not set(current).issubset(other):
+                    continue
+                current_detail = len(set(re.findall(r"(?<![A-Za-z])[a-h][1-8](?![A-Za-z])", played[i])))
+                other_detail = len(set(re.findall(r"(?<![A-Za-z])[a-h][1-8](?![A-Za-z])", played[j])))
+                if (len(other) > len(current) or
+                    (other == current and (other_detail, len(played[j])) >
+                     (current_detail, len(played[i])))):
+                    remove.add(i)
+                    break
+        played = [line for i, line in enumerate(played) if i not in remove]
     if facts.get("played_is_top_engine_move"):
         alternative = [f"The engine also prefers {san}."]
     best = (facts.get("best_move_facts") or {}).get("san")
