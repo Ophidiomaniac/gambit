@@ -28,3 +28,6 @@ data/
 ops/benchmarks/*-suite.json
 ops/benchmarks/*-result.json
 ops/benchmarks/*.jsonl
+
+# LLM serving and benchmarks are managed in ml_env
+/ops/llm_lab/
