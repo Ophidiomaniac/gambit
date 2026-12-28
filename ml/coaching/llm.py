@@ -9,7 +9,7 @@ class CoachUnavailable(Exception):
 
 
 def _payload(messages, max_tokens, reasoning_budget, stream=False, reasoning_effort="medium"):
-    return {"model": os.environ.get("LLM_MODEL", "local-model"), "messages": messages,
+    return {"identifier": "gambit", "model": os.environ.get("LLM_MODEL", "local-model"), "messages": messages,
             "temperature": 0.2, "max_tokens": max_tokens,
             "reasoning_budget_tokens": reasoning_budget,
             "reasoning_effort": reasoning_effort,
