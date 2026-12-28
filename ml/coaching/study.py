@@ -350,7 +350,7 @@ def refine(analysis_id, finished_at, bind, strict=False, progress=None, cancel=N
                 CoachPosition.analysis_id == analysis_id, CoachPosition.model == "board-rules",
                 CoachPosition.ply.in_(coached_plies(analysis_id)))))
         if strict:
-            workers_count = max(1, min(16, int(os.environ.get("GAMBIT_COACH_WORKERS", "8"))))
+            workers_count = max(1, min(24, int(os.environ.get("GAMBIT_COACH_WORKERS", "16"))))
             with ThreadPoolExecutor(max_workers=workers_count, thread_name_prefix="saved-coach") as pool:
                 def work(ply):
                     if cancel: cancel.check()

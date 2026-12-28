@@ -1,5 +1,6 @@
 """Two-stage coaching: evidence-grounded inference followed by presentation."""
 import json
+import os
 import re
 from threading import BoundedSemaphore
 from functools import lru_cache
@@ -9,7 +10,7 @@ import yaml
 
 from ml.coaching import llm, compact
 
-_format_slots = BoundedSemaphore(2)
+_format_slots = BoundedSemaphore(max(1, min(24, int(os.environ.get("GAMBIT_FORMAT_WORKERS", "4")))))
 
 PROMPT_FILE = Path(__file__).with_name("coach_prompts.yaml")
 

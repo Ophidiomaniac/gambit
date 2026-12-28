@@ -26,7 +26,7 @@ def _visible(text, limit=1100):
 
 
 def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100, reasoning_effort="medium"):
-    base = os.environ.get("LLM_BASE_URL", "http://llm-server:8000").rstrip("/")
+    base = os.environ.get("LLM_BASE_URL", "http://llm-gateway:8000").rstrip("/")
     model = os.environ.get("LLM_MODEL", "local-model")
     try:
         response = httpx.post(base + "/v1/chat/completions",
@@ -44,7 +44,7 @@ def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visib
 
 def stream(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100, reasoning_effort="medium"):
     """Yield only user-facing content deltas. Private reasoning stays server-side."""
-    base = os.environ.get("LLM_BASE_URL", "http://llm-server:8000").rstrip("/")
+    base = os.environ.get("LLM_BASE_URL", "http://llm-gateway:8000").rstrip("/")
     sent = 0
     try:
         with httpx.stream("POST", base + "/v1/chat/completions",

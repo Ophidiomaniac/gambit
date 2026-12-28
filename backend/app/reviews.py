@@ -104,9 +104,10 @@ def run_review(run_id, db_engine):
             db.commit()
             futures = {}
             progress = review_progress.start(run_id)
-            coach_workers = worker_count("GAMBIT_COACH_WORKERS", 8, 16)
+            coach_workers = worker_count("GAMBIT_COACH_WORKERS", 16, 24)
+            format_workers = worker_count("GAMBIT_FORMAT_WORKERS", 4, 24)
             with ThreadPoolExecutor(max_workers=coach_workers, thread_name_prefix="coach-inference") as coaches, \
-                 ThreadPoolExecutor(max_workers=2, thread_name_prefix="coach-format") as formatters:
+                 ThreadPoolExecutor(max_workers=format_workers, thread_name_prefix="coach-format") as formatters:
                 def formatted(future):
                     try:
                         if future.result():
