@@ -1,10 +1,11 @@
-fastapi==0.115.12
+fastapi==0.169.1
+starlette==1.11.2
 uvicorn[standard]==0.34.2
 python-chess==1.999
 SQLAlchemy==2.0.40
 PyMySQL[rsa]==1.1.1
 alembic==1.15.2
-pytest==8.3.5
+pytest==9.2.0
 httpx==0.28.1
 
 zstandard==0.24.0

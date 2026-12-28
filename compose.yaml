@@ -7,6 +7,7 @@ services:
     environment:
       DATABASE_URL: mysql+pymysql://${GAMBIT_DB_USER:-gambit}:${GAMBIT_DB_PASSWORD:?Set GAMBIT_DB_PASSWORD in .env}@${GAMBIT_DB_HOST:-mysql}:${GAMBIT_DB_PORT:-3306}/${GAMBIT_DB_NAME:-gambit}
       GAMBIT_SESSION_SECRET: ${GAMBIT_SESSION_SECRET:?Set GAMBIT_SESSION_SECRET in .env}
+      GAMBIT_SECURE_COOKIE: ${GAMBIT_SECURE_COOKIE:-false}
       STOCKFISH_PATH: /usr/games/stockfish
       SYZYGY_PATH: ${GAMBIT_SYZYGY_PATH:-/assets/Tablebases/Syzygy}
       LLM_BASE_URL: ${GAMBIT_LLM_BASE_URL:-http://llm-gateway:8000}

@@ -58,6 +58,7 @@ Copy `.env.example` to `.env` and set the values for your installation. Keep `.e
 | `GAMBIT_ASSETS_DIR` | Host directory outside this repository for downloaded assets |
 | `GAMBIT_SYZYGY_PATH` | Tablebase path inside the container |
 | `GAMBIT_SESSION_SECRET` | Stable, unique session-signing secret |
+| `GAMBIT_SECURE_COOKIE` | Set to `true` when serving over HTTPS |
 
 Use a URL-safe database password. Generate a session secret with
 
@@ -139,6 +140,10 @@ docker compose -f compose.yaml -f compose.lan.yaml --profile lan up -d --build l
 ```
 
 Open `http://<host-lan-ip>:8080` on another device. Allow the port only on a trusted network. HTTP is unencrypted, so use HTTPS before exposing the app beyond that network. On iPhone, open the address in Chrome and use **Share → Add to Home Screen**. The host must remain awake and reachable.
+
+Create the owner account locally before enabling LAN access. For HTTPS, set
+`GAMBIT_SECURE_COOKIE=true` in `.env`. Keep the database and LLM gateway on
+private networks and never commit `.env`, model files or exported games.
 
 Include any other overlays used by your installation. Stop the LAN service with the same Compose files and `--profile lan stop lan-web`.
 
