@@ -65,9 +65,11 @@ def exercise(lesson, stage, state):
 def catalog(db, category=None):
     from ml.learning.exchange_workshop import STAGES as WORKSHOP_STAGES, upgrade_workshop
     from ml.learning.calculation_masterclass import STAGES as CALCULATION_STAGES
+    from ml.learning.self_analysis import STAGES as SELF_ANALYSIS_STAGES
     progress = {row.event_key.removeprefix("learning:"): (upgrade_workshop(row.details) if row.event_key == "learning:exchange-workshop" else upgrade(row.details)) for row in
                 db.scalars(select(Activity).where(Activity.kind == "learning_progress"))}
-    totals = {"exchange-workshop": len(WORKSHOP_STAGES), "strong-moves-masterclass": len(CALCULATION_STAGES)}
+    totals = {"exchange-workshop": len(WORKSHOP_STAGES), "strong-moves-masterclass": len(CALCULATION_STAGES),
+              "self-analysis-masterclass": len(SELF_ANALYSIS_STAGES)}
     return easiest_first([{"stage_total": totals.get(lesson.id, 9), "id": lesson.id, "category": lesson.category, "title": lesson.title, "idea": lesson.idea, "difficulty": difficulty(lesson.id),
              "started": lesson.id in progress, "stage": progress.get(lesson.id, {}).get("stage", 0),
              "completed": [int(k) for k, v in progress.get(lesson.id, {}).get("stages", {}).items() if v.get("done")]}
@@ -106,7 +108,10 @@ def view(lesson, at, state, data, feedback="", wrong=False):
             "wrong": wrong or state.get("wrong", False)}
 
 
-def session(db, lesson_id, action, stage=None, move=None):
+def session(db, lesson_id, action, stage=None, move=None, reflection=None):
+    if lesson_id == "self-analysis-masterclass":
+        from ml.learning import self_analysis
+        return self_analysis.session(db, action, stage, reflection)
     if lesson_id == "strong-moves-masterclass":
         from ml.learning import calculation_masterclass
         return calculation_masterclass.session(db, action, stage, move)

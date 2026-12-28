@@ -26,6 +26,9 @@ log = logging.getLogger(__name__)
 
 
 def lines(kind, ident):
+    if kind == "concept" and ident == "self-analysis-masterclass":
+        from ml.learning.self_analysis_lines import LINES
+        return [(fen, tuple(line.split())) for fen, _, main, alt in LINES.values() for line in (main, alt)]
     if kind == "opening":
         from ml.openings.course import BY_ID
         from ml.openings.details import DETAILS

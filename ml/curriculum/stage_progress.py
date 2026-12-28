@@ -11,7 +11,9 @@ from ml.learning.catalog import LESSONS, CATEGORIES
 def stage_progress(db):
     from ml.learning.exchange_workshop import STAGES as WORKSHOP_STAGES, upgrade_workshop
     from ml.learning.calculation_masterclass import STAGES as CALCULATION_STAGES
-    totals = {"exchange-workshop": len(WORKSHOP_STAGES), "strong-moves-masterclass": len(CALCULATION_STAGES)}
+    from ml.learning.self_analysis import STAGES as SELF_ANALYSIS_STAGES
+    totals = {"exchange-workshop": len(WORKSHOP_STAGES), "strong-moves-masterclass": len(CALCULATION_STAGES),
+              "self-analysis-masterclass": len(SELF_ANALYSIS_STAGES)}
     groups = {
         "opening_lessons": ("course_progress", "course:", set(OPENINGS) - set(GAMBIT_PARENTS), 10),
         "endgame_lessons": ("endgame_progress", "endgame-course:", set(ENDGAMES), 9),

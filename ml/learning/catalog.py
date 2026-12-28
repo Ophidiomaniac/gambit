@@ -194,5 +194,12 @@ LESSONS += (Lesson("strong-moves-masterclass", "calculation", "Finding best and 
      ex("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5", "Nxf7 Kxf7",
         "Nxf7 forks the queen and rook. Check the king's replies before judging the sacrifice.",
         "Look for a knight capture on f7."))),)
+LESSONS += (Lesson("self-analysis-masterclass", "calculation", "Self-analysis masterclass",
+    "Assess positions independently, calculate candidates and annotate your own games before checking a reference.",
+    "Treat your first assessment as a hypothesis. Test it against the opponent's strongest reply.",
+    (ex("e4 e5 Nf3 Nc6 Bc4 Bc5 d3 Nf6 O-O d6", "c3 O-O Re1",
+        "Compare central plans and king safety before choosing a move.", "Assess development and central tension."),
+     ex("e4 e5 Bc4 d6 Nf3 Bg4 Nc3 g6", "Nxe5 Bxd1 Bxf7+ Ke7 Nd5#",
+        "Calculate the forcing sequence before evaluating the sacrifice.", "Look for checks."))),)
 BY_ID = {lesson.id: lesson for lesson in LESSONS}
 CATEGORIES = ("gambits", "traps", "midgame", "calculation", "defense", "structures")

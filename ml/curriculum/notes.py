@@ -99,6 +99,10 @@ MIDDLEGAMES = {
 
 # Recognition, practical plan and defensive test for the other concept courses.
 CONCEPT_NOTES = {
+    "self-analysis-masterclass": ("Assess material, king safety, activity and pawn structure before consulting an engine.",
+        "Compare candidate moves against the opponent's strongest replies.",
+        "Verify your assessment with a reference line and record where your reasoning changed.",
+        "Turn recurring mistakes in your own games into specific study questions."),
     "strong-moves-masterclass": ("A strong candidate answers the opponent's threats while improving the position.",
         "List forcing and quiet candidates, then calculate the strongest reply to each.",
         "A sacrifice needs concrete compensation. Check acceptance, refusal and counterchecks before committing.",

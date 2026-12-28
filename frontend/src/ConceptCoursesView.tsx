@@ -22,7 +22,7 @@ type CourseState = { stage: number; stages: string[]; completed: number[]; fen: 
   colour: "white" | "black"; done: boolean; cursor: number; line_length: number; attempts: number; correct: number;
   coach: string; reading: { title: string; body: string }[]; hint: string | null; wrong: boolean; unit: number; unit_count: number };
 type Action = "open" | "reset" | "next" | "move" | "forward" | "back";
-const masterclasses = new Set(["exchange-workshop", "strong-moves-masterclass"]);
+const masterclasses = new Set(["exchange-workshop", "strong-moves-masterclass", "self-analysis-masterclass"]);
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch("/api/learning" + path, body === undefined ? undefined :
@@ -81,6 +81,9 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
   }
   function close() { setRemembered(null);setLesson(null); setState(null); setError(""); refresh(); }
   if(lesson?.id==="exchange-workshop") return <ExchangeWorkshop onClose={close}/>;
+  if(lesson?.id==="self-analysis-masterclass") return <ExchangeWorkshop onClose={close}
+    lessonId={lesson.id} title={lesson.title} eyebrow="CALCULATION AND VISUALIZATION / MASTERCLASS"
+    backLabel="All calculation lessons" reflectionMode/>;
   if(lesson?.id==="strong-moves-masterclass") return <ExchangeWorkshop onClose={close}
     lessonId={lesson.id} title={lesson.title} eyebrow="CALCULATION AND VISUALIZATION / MASTERCLASS"
     backLabel="All calculation lessons"/>;

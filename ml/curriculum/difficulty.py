@@ -126,6 +126,7 @@ danish-defence|Compare declining a gambit with accepting the material.
 positional-sacrifices|Assess lasting compensation without a forced tactical payoff.
 reply-tree|Compare several defensive replies and their consequences.
 strong-moves-masterclass|Calculate competing candidates, quiet ideas and sacrifices against strong defences.
+self-analysis-masterclass|Assess unfamiliar positions and test independent annotations against reference lines.
 benko-gambit|Evaluate long-term queenside pressure for a pawn.
 albin-gambit|Calculate a sharp central counterattack and promotion threats.
 blackmar-diemer|Judge sustained initiative against a developed defence.
