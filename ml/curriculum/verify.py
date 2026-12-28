@@ -32,6 +32,9 @@ def lines(kind, ident):
         lesson = BY_ID[ident]
         return [(chess.STARTING_FEN, tuple(line.split())) for line in
                 lesson.lines + DETAILS[ident][3] + DETAILS[ident][4]]
+    if kind == "concept" and ident == "strong-moves-masterclass":
+        from ml.learning.calculation_masterclass_lines import LINES
+        return [(fen, tuple(line.split())) for fen, main, alt in LINES.values() for line in (main, alt)]
     if kind == "concept" and ident == "exchange-workshop":
         from ml.learning.exchange_data import MODULES
         from ml.learning.exchange_workshop import positions

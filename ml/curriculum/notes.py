@@ -99,6 +99,10 @@ MIDDLEGAMES = {
 
 # Recognition, practical plan and defensive test for the other concept courses.
 CONCEPT_NOTES = {
+    "strong-moves-masterclass": ("A strong candidate answers the opponent's threats while improving the position.",
+        "List forcing and quiet candidates, then calculate the strongest reply to each.",
+        "A sacrifice needs concrete compensation. Check acceptance, refusal and counterchecks before committing.",
+        "Compare the final positions and repeat the same routine in a new position."),
     "kings-gambit": ("The f-pawn offer draws Black's e-pawn away from the centre and opens the f-file.", "Develop Nf3 and prepare d4 while checking the safety of the king on e1.", "Black can hold the pawn with ...g5 or return it to develop. Calculate the central reply before chasing the pawn."),
     "queens-gambit": ("The c-pawn challenges d5 and can be recovered when Black spends time holding it.", "Develop while preparing to take on c4, or support the centre if Black declines.", "Compare ...dxc4, ...e6 and ...c6. Each changes which central break is available."),
     "evans-gambit": ("The b-pawn drives the bishop away and buys time for c3 and d4.", "Use the open lines to develop and castle. The centre is the main compensation for the pawn.", "Black can decline or return material to challenge d4. Check the resulting central exchanges."),

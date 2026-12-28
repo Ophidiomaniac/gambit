@@ -22,6 +22,7 @@ type CourseState = { stage: number; stages: string[]; completed: number[]; fen: 
   colour: "white" | "black"; done: boolean; cursor: number; line_length: number; attempts: number; correct: number;
   coach: string; reading: { title: string; body: string }[]; hint: string | null; wrong: boolean; unit: number; unit_count: number };
 type Action = "open" | "reset" | "next" | "move" | "forward" | "back";
+const masterclasses = new Set(["exchange-workshop", "strong-moves-masterclass"]);
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch("/api/learning" + path, body === undefined ? undefined :
@@ -61,7 +62,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
   }, [state?.fen]);
   async function action(l: Lesson, act: Action, stage?: number, move?: string) {
     if (busy) return;
-    if(l.id==="exchange-workshop"){attempted.current=l.id;setLesson(l);setRemembered(l.id);setState(null);return}
+    if(masterclasses.has(l.id)){attempted.current=l.id;setLesson(l);setRemembered(l.id);setState(null);return}
     attempted.current=l.id;setBusy(true); setError(""); setHint(false); setSelected(null); setPromotion([]);
     try { setState(await request<CourseState>("/" + l.id + "/session", { action: act, stage, move })); setLesson(l);setRemembered(l.id); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -80,6 +81,9 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
   }
   function close() { setRemembered(null);setLesson(null); setState(null); setError(""); refresh(); }
   if(lesson?.id==="exchange-workshop") return <ExchangeWorkshop onClose={close}/>;
+  if(lesson?.id==="strong-moves-masterclass") return <ExchangeWorkshop onClose={close}
+    lessonId={lesson.id} title={lesson.title} eyebrow="CALCULATION AND VISUALIZATION / MASTERCLASS"
+    backLabel="All calculation lessons"/>;
   return <div className="course-view">
     <div className="heading"><div><div className="eyebrow">TRAINING / LEARNINGS</div><h1>{path.title}</h1>
       <p>{path.description}</p></div></div>
@@ -88,9 +92,9 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
       <p className="hint">{path.description}</p><div className="opening-grid">{[
         ...catalog.map(l=>({...l, opening:false, parent:""})),
         ...(category==="gambits"?openingGambits.map(l=>({...l, opening:true})):[])
-      ].sort((a,b)=>Number(b.id==="exchange-workshop")-Number(a.id==="exchange-workshop")||a.difficulty.level-b.difficulty.level||a.difficulty.order-b.difficulty.order).map(l =>
-        <article className={"lesson-item"+(l.id==="exchange-workshop"?" pinned-lesson":"")} key={l.id}>
-          <div className="lesson-title-row"><h3>{l.title}</h3>{l.id==="exchange-workshop"&&<span className="pin-indicator" title="Pinned masterclass">
+      ].sort((a,b)=>Number(masterclasses.has(b.id))-Number(masterclasses.has(a.id))||a.difficulty.level-b.difficulty.level||a.difficulty.order-b.difficulty.order).map(l =>
+        <article className={"lesson-item"+(masterclasses.has(l.id)?" pinned-lesson":"")} key={l.id}>
+          <div className="lesson-title-row"><h3>{l.title}</h3>{masterclasses.has(l.id)&&<span className="pin-indicator" title="Pinned masterclass">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l5 5-3 1-4 5v3l-2 2-3-5-5-3 2-2h3l5-4 1-2zM9 15l-5 6"/></svg>
             <span>Pinned</span></span>}</div>{l.opening&&<span className="pill">{l.parent}</span>}<p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
           <div className="course-card-bottom"><span>{l.completed.length} / {l.opening?10:(l.stage_total??9)} stages</span>

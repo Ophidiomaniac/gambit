@@ -186,5 +186,13 @@ LESSONS += (Lesson("exchange-workshop", "midgame", "Exchange decisions mastercla
         "The pawn advance attacks the knight.", "Look for a move that attacks f6."),
      ex("e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", "dxc6 d4 exd4 Nxd4",
         "The d-pawn recapture opens the bishop's diagonal.", "Compare the two pawn recaptures."))),)
+LESSONS += (Lesson("strong-moves-masterclass", "calculation", "Finding best and brilliant moves",
+    "Build a repeatable calculation routine with candidate moves, quiet ideas, sacrifices and defensive tests.",
+    "A brilliant label is not proof. Calculate the opponent's best defence and compare the final position.",
+    (ex("e4 e5 Bc4 d6 Nf3 Bg4 Nc3 g6", "Nxe5 Bxd1 Bxf7+ Ke7 Nd5#",
+        "The apparent pin can be challenged with a forcing mating idea.", "Calculate the checks after ...Bxd1."),
+     ex("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5", "Nxf7 Kxf7",
+        "Nxf7 forks the queen and rook. Check the king's replies before judging the sacrifice.",
+        "Look for a knight capture on f7."))),)
 BY_ID = {lesson.id: lesson for lesson in LESSONS}
 CATEGORIES = ("gambits", "traps", "midgame", "calculation", "defense", "structures")

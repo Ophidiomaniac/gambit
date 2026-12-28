@@ -26,7 +26,7 @@ def catalog(category: Category | None = None, db: Session = Depends(get_db)):
 @router.post("/{lesson_id}/session")
 def session(lesson_id: str, body: LearningAction, tasks: BackgroundTasks, db: Session = Depends(get_db)):
     result = call(courses.session, db, lesson_id, body.action, body.stage, body.move)
-    if lesson_id == "exchange-workshop" and body.action == "open":
+    if lesson_id in ("exchange-workshop", "strong-moves-masterclass") and body.action == "open":
         from ml.curriculum import verify
         verify.schedule(tasks, db, "concept", lesson_id)
     return result

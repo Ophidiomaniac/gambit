@@ -10,6 +10,8 @@ from ml.learning.catalog import LESSONS, CATEGORIES
 
 def stage_progress(db):
     from ml.learning.exchange_workshop import STAGES as WORKSHOP_STAGES, upgrade_workshop
+    from ml.learning.calculation_masterclass import STAGES as CALCULATION_STAGES
+    totals = {"exchange-workshop": len(WORKSHOP_STAGES), "strong-moves-masterclass": len(CALCULATION_STAGES)}
     groups = {
         "opening_lessons": ("course_progress", "course:", set(OPENINGS) - set(GAMBIT_PARENTS), 10),
         "endgame_lessons": ("endgame_progress", "endgame-course:", set(ENDGAMES), 9),
@@ -30,10 +32,10 @@ def stage_progress(db):
             data = row.details or {}
             if kind != "course_progress":
                 data = upgrade_workshop(data) if ident == "exchange-workshop" else upgrade(data, endgame=kind == "endgame_progress")
-            limit = len(WORKSHOP_STAGES) if ident == "exchange-workshop" else stage_count
+            limit = totals.get(ident, stage_count)
             completed[ident] = sum(1 for k, state in data.get("stages", {}).items()
                                    if k.isdigit() and 0 <= int(k) < limit and state.get("done"))
-        result[name] = {"done": sum(completed.values()), "total": sum(len(WORKSHOP_STAGES) if i == "exchange-workshop" else stage_count for i in ids)}
+        result[name] = {"done": sum(completed.values()), "total": sum(totals.get(i, stage_count) for i in ids)}
     gambits = result["gambits_lessons"]
     gambits["total"] += 10 * len(GAMBIT_PARENTS)
     for row in rows:

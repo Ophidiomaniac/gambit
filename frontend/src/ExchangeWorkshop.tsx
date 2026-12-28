@@ -10,15 +10,17 @@ type State = {stage:number;stages:string[];completed:number[];mode:"theory"|"wor
   group:string;title:string;question:string;fen:string;colour:"white"|"black";steps:StudyStep[];
   feedback:string;done:boolean;answered:boolean;wrong:boolean;attempts:number};
 
-export function ExchangeWorkshop({onClose,backLabel="All midgame lessons"}:{onClose:()=>void;backLabel?:string}) {
+export function ExchangeWorkshop({onClose,backLabel="All midgame lessons",
+  lessonId="exchange-workshop",title="Exchange decisions masterclass",eyebrow="MIDGAME STRATEGIES / MASTERCLASS"}:
+  {onClose:()=>void;backLabel?:string;lessonId?:string;title?:string;eyebrow?:string}) {
   const [state,setState]=useState<State|null>(null),[info,setInfo]=useState<BoardInfo|null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[selected,setSelected]=useState<string|null>(null);
-  const [cursor,setCursor]=useTabState("exchange-study-cursor",{stage:-1,step:0}),[ply,setPly]=useState(0);
+  const [cursor,setCursor]=useTabState(lessonId+"-study-cursor",{stage:-1,step:0}),[ply,setPly]=useState(0);
   const [promotion,setPromotion]=useState<string[]>([]);
   async function act(action:"open"|"next"|"reset"|"move",stage?:number,move?:string) {
     setBusy(true);setError("");setSelected(null);setPromotion([]);
     try {
-      const r=await fetch("/api/learning/exchange-workshop/session",{method:"POST",headers:{"Content-Type":"application/json"},
+      const r=await fetch("/api/learning/"+lessonId+"/session",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action,stage,move})});
       if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
       const data=await r.json().catch(()=>({}));
@@ -63,8 +65,8 @@ export function ExchangeWorkshop({onClose,backLabel="All midgame lessons"}:{onCl
   const groups=[{name:"1 · Theory",start:0,end:6},{name:"2 · Worked positions",start:6,end:24},
     {name:"3 · Challenges",start:24,end:30}];
   return <div className="course-view">
-    <div className="course-title"><div><div className="eyebrow">MIDGAME STRATEGIES / MASTERCLASS</div>
-      <h2>Exchange decisions masterclass</h2></div><button onClick={onClose}>← {backLabel}</button></div>
+    <div className="course-title"><div><div className="eyebrow">{eyebrow}</div>
+      <h2>{title}</h2></div><button onClick={onClose}>← {backLabel}</button></div>
     {error&&<p className="error" role="alert">{error}</p>}
     <div className="course-layout">
       <section className="course-board">
