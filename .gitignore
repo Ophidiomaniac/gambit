@@ -24,10 +24,5 @@ data/
 *.safetensors
 *.gguf
 
-# Benchmark suites can contain private game positions and coach prompts.
-ops/benchmarks/*-suite.json
-ops/benchmarks/*-result.json
-ops/benchmarks/*.jsonl
-
-# LLM serving and benchmarks are managed in ml_env
-/ops/llm_lab/
+# Shared LLM serving and benchmarks are managed in ml_env.
+/ops/

@@ -73,6 +73,11 @@ docker network create gambit-services
 
 For a separately hosted MySQL or LLM server, configure an address reachable from the backend container. Container DNS names work on a shared Docker network. Host services may be reachable through `host.docker.internal`, depending on the host configuration.
 
+For the shared `ml_env` MySQL deployment, set `GAMBIT_SHARED_NETWORK` to the
+network containing MySQL, `GAMBIT_DB_HOST` to its network alias (usually
+`mysql`), and supply the database name, user and password in `.env`.
+The backend connects using `DATABASE_URL` assembled from these settings.
+
 ### Start
 
 For an existing MySQL service:
@@ -82,7 +87,9 @@ docker compose up -d --build
 docker compose exec -T backend alembic upgrade head
 ```
 
-For the bundled database, set `GAMBIT_DB_HOST=mysql` and the root password in `.env`, then use
+The optional `compose.mysql.yaml` starts a separate MySQL container for standalone
+installations. It is unnecessary when using the shared `ml_env` MySQL service.
+For a standalone database, set `GAMBIT_DB_HOST=mysql` and the root password in `.env`, then use
 
 ```bash
 docker compose -f compose.yaml -f compose.mysql.yaml up -d --build
@@ -148,7 +155,6 @@ Include any other overlays used by your installation. Stop the LAN service with 
 | `ml/openings/`, `ml/endgames/`, `ml/learning/`, `ml/patterns/` | Curriculum, annotated studies and progress |
 | `ml/puzzles/`, `ml/tactics/` | Puzzle import, rating and move themes |
 | `ml/human/`, `ml/bots/` | Maia integration and bot play |
-| `ops/` | LLM configuration and benchmark tools |
 | `docs/` | Screenshots and implementation notes |
 
 For the coaching payload and tactical evidence fields, see [Coach inference](docs/coach-inference.md).
@@ -160,8 +166,7 @@ For the coaching payload and tactical evidence fields, see [Coach inference](doc
 3. **Coaching** uses two model calls. The inference stage receives structured board and move evidence and returns short statements with source IDs. The presentation stage receives only those statements and formats them for the learner. Source IDs are checked, although this cannot prove every inference is correct. Live responses stream the presentation stage. Saved reviews store the completed text.
 4. **Prompts** live in `ml/coaching/coach_prompts.yaml`. The file contains shared instructions and task-specific rules for reviews, exploration, hints, lessons, opening practice, human lines and questions. Course supplements use the same pipeline.
 5. **Concurrency** defaults to four Stockfish workers, eight inference workers and two presentation workers for game reviews. Each eligible move enters coaching as soon as its engine analysis is ready. The review screen shows separate inference and formatting counts. The inference stage uses medium reasoning, with a 512-token budget for live requests and 1,024 for reviews and lessons. Presentation disables reasoning. The model and chat template must support these controls.
-4. **Learning and practice** use replayable study positions, guided steps, challenges and stored progress. Maia predictions are optional model-generated alternatives.
-5. **Benchmarks** build a temporary suite from local data and measure latency and throughput. Generated prompts stay in the container temporary directory. See [benchmark instructions](ops/benchmarks/README.md) and [tuning results](ops/benchmarks/tuning-results.md).
+6. **Learning and practice** use replayable study positions, guided steps, challenges and stored progress. Maia predictions are optional model-generated alternatives.
 
 ### Database design
 

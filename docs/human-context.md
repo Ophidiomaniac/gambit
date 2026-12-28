@@ -18,4 +18,4 @@ docker compose -f compose.yaml -f compose.maia.yaml run --rm backend alembic upg
 docker compose -f compose.yaml -f compose.maia.yaml up -d
 ```
 
-Include `-f compose.mysql.yaml` if using the bundled database. The optional image includes CPU PyTorch and Maia. Stockfish remains the objective analysis engine. Maia starts on demand. The [Maia-3 code](https://github.com/CSSLab/maia3) is AGPL-3.0. Review its terms before distribution or network deployment.
+Include `-f compose.mysql.yaml` only if starting a separate standalone database. The optional image includes CPU PyTorch and Maia. Stockfish remains the objective analysis engine. Maia starts on demand. The [Maia-3 code](https://github.com/CSSLab/maia3) is AGPL-3.0. Review its terms before distribution or network deployment.
