@@ -13,7 +13,7 @@ OPENINGS = {
         "Black can contest the centre with ...d5 or develop calmly. Do not assume the f-pawn advance is safe just because e4 is defended.",
         "When the centre locks, look for a kingside plan supported by development. If it opens, prioritise the king and active central files."),
     "slav": (
-        "The c6–d5 chain supports the centre while the light-squared bishop can leave its starting square. White often challenges d5 with c4.",
+        "The c6-d5 chain supports the centre while the light-squared bishop can leave its starting square. White often challenges d5 with c4.",
         "Develop the bishop before closing it in with ...e6 when tactics permit. If taking on c4, plan how to return or hold the pawn safely.",
         "White can pressure d5 or use a4 to challenge a pawn on b5. Check whether the bishop on f5 can be attacked with Nh4 or a central push.",
         "After central exchanges, compare the activity of the bishops and the open c-file. A healthy structure can support a gradual central break."),
@@ -24,12 +24,12 @@ OPENINGS = {
         "When development catches up, compare White's central space with Black's targets and pawn structure. Seek a timely central break."),
     "italian": (
         "Bc4 eyes f7 while the e4 pawn supports central space. With d3 the centre is often stable enough for a slower manoeuvring game.",
-        "Castle, support e4 and prepare c3–d4 when it opens favourable lines. A bishop retreat can preserve the diagonal for a later attack.",
+        "Castle, support e4 and prepare c3-d4 when it opens favourable lines. A bishop retreat can preserve the diagonal for a later attack.",
         "Black can mirror development or challenge d4. Against an early b-pawn offer, inspect whether holding the extra pawn costs development.",
         "Look for the central break and the best square for each knight. If the centre stays closed, improve your least active piece before attacking."),
     "ruy": (
         "Bb5 attacks the knight defending e5. The pressure is indirect, and the bishop may retreat rather than immediately exchange.",
-        "Castle and prepare c3–d4 or reposition the knight. Compare keeping the bishop with exchanging on c6 and changing Black's pawns.",
+        "Castle and prepare c3-d4 or reposition the knight. Compare keeping the bishop with exchanging on c6 and changing Black's pawns.",
         "Black can question the bishop with ...a6 or take on e4 in some lines. Calculate central tactics before assuming the e-pawn is safe.",
         "The middlegame often rewards patient manoeuvres. Track the c-file, the d4 break and the route of the queenside knight."),
     "sicilian": (
@@ -38,7 +38,7 @@ OPENINGS = {
         "White may avoid the open centre with an early Nc3 or f4. Against a rapid attack, check the centre and the timing of counterplay.",
         "With opposite-side castling, count tempi to open files near each king. With kings on the same side, activity and the c-file may matter more."),
     "french": (
-        "The e6–d5 chain supports Black's centre. White's e5 gains space and restricts the g8 knight, while Black's light bishop can be enclosed.",
+        "The e6-d5 chain supports Black's centre. White's e5 gains space and restricts the g8 knight, while Black's light bishop can be enclosed.",
         "Challenge the base on d4 with ...c5 and consider pressure from ...Qb6. Find a useful route for the bishop if the centre remains closed.",
         "White may defend d4 or exchange in the centre. Check whether an attack on b2 allows White to develop with a tempo.",
         "If the chain breaks, reassess the open files and the formerly restricted bishop. In a closed centre, play often develops on the wings."),
@@ -82,7 +82,7 @@ MIDDLEGAMES = {
         "Compare accepting, retreating and counterattacking before committing. Calculate the recaptures.",
         "Check intermediate moves and whether the opponent can decline the trade.",
         "Reassess the remaining pieces and pawn structure before choosing the next plan."),
-    "minority-attack": ("A minority attack uses fewer pawns against a larger pawn group, often a and b against a, b and c.", "Prepare b4–b5 with pieces aimed at the resulting c-pawn weakness. If the opponent exchanges, inspect the open files.", "The defender may answer in the centre or advance the c-pawn. Check whether your advance creates a target or releases tension.", "After the structure changes, attack the weak pawn with enough pieces and avoid exchanging every active piece."),
+    "minority-attack": ("A minority attack uses fewer pawns against a larger pawn group, often a and b against a, b and c.", "Prepare b4-b5 with pieces aimed at the resulting c-pawn weakness. If the opponent exchanges, inspect the open files.", "The defender may answer in the centre or advance the c-pawn. Check whether your advance creates a target or releases tension.", "After the structure changes, attack the weak pawn with enough pieces and avoid exchanging every active piece."),
     "opposite-castling": ("When kings castle on opposite wings, pawn advances can open lines against the enemy king while your king is on the other side.", "Count the moves needed to open a file and place a rook or queen behind the advancing pawns.", "The defender can counterattack on the other wing or break in the centre. Calculate checks and captures before continuing.", "Once a file opens, compare threats on both kings. An apparently fast attack can fail if the opponent gives check first."),
     "piece-coordination": ("Coordinated pieces defend one another, cover complementary squares and attack the same weaknesses.", "Identify your least active piece and give it a route toward a useful square. Count attackers and defenders around a target.", "The opponent may trade a key defender or create a second threat. Recount the pieces after each exchange.", "Open a file when your pieces can use it. A supported central break can activate a bishop and rook together."),
     "initiative-tempo": ("The initiative means making threats that limit the opponent's choices. A tempo is valuable when a move improves your position while demanding a reply.", "Develop with a threat or attack a loose piece, then use the gained time for a central break or safer king.", "A defender may ignore a harmless threat or answer with a stronger one. Calculate forcing counterplay before counting a tempo as won.", "When the threats run out, compare the lasting position. Repeated queen moves can give back the time you gained."),

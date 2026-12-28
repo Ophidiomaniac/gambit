@@ -29,5 +29,5 @@ export async function reviewStreamRequest(path:string,body:unknown,onText:(text:
   return text;
 }
 export function evaluation(cp:number|null,mate:number|null){
-  return mate!==null?(mate>0?"+":"−")+"M"+Math.abs(mate):cp===null?"—":(cp>0?"+":"")+(cp/100).toFixed(2);
+  return mate!==null?(mate>0?"+":"-")+"M"+Math.abs(mate):cp===null?"-":(cp>0?"+":"")+(cp/100).toFixed(2);
 }

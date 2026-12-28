@@ -4,11 +4,11 @@ The in-app notes are original summaries. These references informed the general
 teaching approach and selected strategic topics. They are kept here for
 maintainers to audit and are not presented as reading assignments.
 
-* Chess.com, “The Minority Attack in Chess” — https://www.chess.com/blog/OnlineChessTeacher/the-minority-attack-in-chess-how-to-create-a-queenside-weakness
-* Chess.com, “Transitioning to the Endgame” — https://www.chess.com/blog/Tricks-of-Chess/transitioning-to-the-endgame-finding-hidden-advantages
-* Chess.com, “Chess Strategy” — https://www.chess.com/article/view/chess-strategy
-* Chess.com, “Chess Gambit” — https://www.chess.com/terms/chess-gambit
-* Lichess, Practice — https://lichess.org/en/practice
+* Chess.com, "The Minority Attack in Chess" - https://www.chess.com/blog/OnlineChessTeacher/the-minority-attack-in-chess-how-to-create-a-queenside-weakness
+* Chess.com, "Transitioning to the Endgame" - https://www.chess.com/blog/Tricks-of-Chess/transitioning-to-the-endgame-finding-hidden-advantages
+* Chess.com, "Chess Strategy" - https://www.chess.com/article/view/chess-strategy
+* Chess.com, "Chess Gambit" - https://www.chess.com/terms/chess-gambit
+* Lichess, Practice - https://lichess.org/en/practice
 
 Opening and concept example moves are checked for legality with python-chess
 in the test suite. Endgame continuations are calculated locally with Stockfish.
@@ -26,9 +26,9 @@ and legal replays remain available if it is offline.
 
 ## Additional opening references
 
-* Deutz Gambit and the Max Lange transition — https://www.thechesswebsite.com/deutz-gambit/
-* Rousseau tactical examples and defensive alternatives — https://chessatlas.net/traps/rousseau
-* Two Knights Defence — https://chessopeningacademy.com/openings/two-knights-defence/
+* Deutz Gambit and the Max Lange transition - https://www.thechesswebsite.com/deutz-gambit/
+* Rousseau tactical examples and defensive alternatives - https://chessatlas.net/traps/rousseau
+* Two Knights Defence - https://chessopeningacademy.com/openings/two-knights-defence/
 
 The difficulty levels in `difficulty.py` are editorial teaching estimates.
 They reflect prerequisites, forcing variations and planning demands for a

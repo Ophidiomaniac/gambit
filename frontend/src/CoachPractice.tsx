@@ -117,7 +117,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
       <div className="workspace">
         <section className="board-area">
           <div className="board-with-eval">
-            <div className="eval-column"><div className="eval-score">{score?evaluation(score.cp,score.mate):"—"}</div>
+            <div className="eval-column"><div className="eval-score">{score?evaluation(score.cp,score.mate):"-"}</div>
               <div className={"vertical-eval "+(item.colour==="black"?"flipped":"")}><div className="white-share" style={{height:share+"%"}}/></div></div>
             <div className="puzzle-board-wrap"><Board fen={fen!} info={info} flipped={item.colour==="black"} selected={selected}
               last={line[cursor]?.uci??item.last_uci??null} onSelect={select} onMove={move} free={false} warningArrow={!result?.correct&&!line.length?item.played_uci:null} arrows={result?.correct&&showLines?lines.map(l=>l.uci[0]).filter(Boolean):[]}/>
@@ -137,9 +137,9 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
         <aside className="panels"><section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
           <h3>{result?.correct?"Position solved":result?"Try again":"Your task"}</h3>
           {!result&&item.label&&<p className="hint">{item.label==="Miss"?"You missed an opportunity here.":<>Your move was <strong className={quality(item.label)}>{item.label}</strong>.</>} The red arrow shows your original move.</p>}
-          {!result&&<p>Find the strongest move for {item.colour}. Look for threats and the opponent’s best reply.</p>}
+          {!result&&<p>Find the strongest move for {item.colour}. Look for threats and the opponent's best reply.</p>}
           {result&&!result.correct&&<p>Review the explanation, then retry the position.</p>}
-          {result?.correct&&!comment&&<p>You can explore further moves on the board. I’ll explain each move you try.</p>}
+          {result?.correct&&!comment&&<p>You can explore further moves on the board. I'll explain each move you try.</p>}
           {comment&&<p className="lesson-content" role="status">{comment}</p>}
           {commentBusy&&<p className="hint">Coach is reviewing the move…</p>}
           {result?.correct&&<label className="switch"><input type="checkbox" checked={showLines} onChange={e=>setShowLines(e.target.checked)}/>Show lines</label>}

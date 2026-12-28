@@ -8,7 +8,7 @@ import chess.pgn
 
 def normalized(text):
     text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
-    text = text.lower().replace("'", "").replace("’", "")
+    text = text.lower().replace("'", "").replace("\u2019", "")
     text = re.sub(r"\bdefence\b", "defense", text)
     text = re.sub(r"\bcentre\b", "center", text)
     return " ".join(re.findall(r"[a-z0-9]+", text))

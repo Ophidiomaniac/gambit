@@ -99,7 +99,7 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage,
       {study.audit_warnings.length ? <>
         <p>Some moves are shown for comparison or as traps. Stockfish found a stronger alternative in these positions.</p>
         <ul>{study.audit_warnings.map((w,i)=><li key={i}>Line {w.line}, half-move {w.ply}: {w.played} · alternative {w.alternative}</li>)}</ul>
-      </> : <p>No moves crossed the audit’s evaluation-loss threshold.</p>}
+      </> : <p>No moves crossed the audit's evaluation-loss threshold.</p>}
     </details>}
     {study.audit_status === "live" && <p className="hint">Stockfish checks practice moves and calculates optional example continuations.</p>}
     {study.audit_status === "pending" && <p className="hint">Stockfish is checking the study lines…</p>}

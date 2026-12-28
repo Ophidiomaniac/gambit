@@ -77,7 +77,7 @@ review_evidence_guide: |
   - Board before / board after are FEN strings. FEN records ranks from 8 to 1,
     piece placement (uppercase White, lowercase Black, digits empty squares),
     side to move, castling rights, en passant square and move counters.
-  - Files a–h run left to right from White's view; ranks 1–8 run bottom to top.
+  - Files a-h run left to right from White's view; ranks 1-8 run bottom to top.
   - Notation is SAN (Standard Algebraic Notation): Nf7+ means knight to f7
     giving check, x means capture, # means mate, O-O means kingside castling.
     UCI is coordinate notation such as e2e4 or e7e8q for promotion. It is used
@@ -221,4 +221,4 @@ tasks:
       When relevant, include the selected move, its effect, the supported
       opponent response and its threat. Do not claim a later move was played.
     format: |
-      Return concise plain text, generally 2–4 sentences, answering the question.
+      Return concise plain text, generally 2-4 sentences, answering the question.

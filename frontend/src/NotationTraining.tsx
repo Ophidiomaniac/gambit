@@ -19,7 +19,7 @@ const names:Record<Kind,string>={square:"Find a square",move:"Read a move",captu
 const instruction:Record<Kind,string>={square:"Click the square named below.",move:"Play the move written below.",
   capture:"Play the capture written below.",check:"Play the checking move written below.",
   mate:"Play the checkmating move written below.",disambiguation:"Use the extra letter or number to choose the right piece.",
-  castle:"Play the king’s castling move.",promotion:"Play the pawn move and choose its promotion piece.",
+  castle:"Play the king's castling move.",promotion:"Play the pawn move and choose its promotion piece.",
   en_passant:"Play the pawn capture written below.",sequence:"Play the highlighted move in the sequence."};
 
 async function api<T>(path:string,body?:unknown):Promise<T>{
@@ -131,7 +131,7 @@ export function NotationTraining(){
             <button className="primary" disabled={busy||!stats} onClick={()=>void next()}>Start training</button></div>}
       </section>
       <aside className="notation-panel">
-        {!exercise&&<section className="card"><h2>Notation rating</h2><div className="notation-rating">{stats?.rating??"—"}</div>
+        {!exercise&&<section className="card"><h2>Notation rating</h2><div className="notation-rating">{stats?.rating??"-"}</div>
           <p className="hint">{stats?.correct??0} correct · {stats?.completed??0} attempts</p>
           {stats?.inventory&&<div className="notation-inventory">
             <div className="report-track" role="progressbar" aria-label="Distinct positions solved"

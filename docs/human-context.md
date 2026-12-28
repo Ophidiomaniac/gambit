@@ -1,6 +1,6 @@
 # Coaching and human lines
 
-Game review starts with the played line and Stockfish's alternative. Continue through the coach steps for up to three high-rated Maia lines at 2600 and one line at your current Gambit rating. If no Gambit rating exists, the latest imported Chess.com rating or 1200 is used. These are model predictions, not actual master games. Ratings are bounded to 600–2600 for this integration.
+Game review starts with the played line and Stockfish's alternative. Continue through the coach steps for up to three high-rated Maia lines at 2600 and one line at your current Gambit rating. If no Gambit rating exists, the latest imported Chess.com rating or 1200 is used. These are model predictions, not actual master games. Ratings are bounded to 600-2600 for this integration.
 
 Explorations request a fresh explanation and Stockfish continuations for the move just played. Save line stores the available comments and legal continuations with the variation. Returning to the game discards unsaved exploration.
 

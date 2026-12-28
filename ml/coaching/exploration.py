@@ -17,7 +17,7 @@ _coach_slot = threading.BoundedSemaphore(1)
 def plain_coach_text(text, fallback):
     """Keep engine metrics out of learner-facing explanations, including older lessons."""
     sentences = re.split(r"(?<=[.!?])\s+", text)
-    clean = [s for s in sentences if not re.search(r"\b(?:centipawns?|cp)\b|(?<!\w)[+−-]\d+(?:\.\d+)?", s, re.I)]
+    clean = [s for s in sentences if not re.search(r"\b(?:centipawns?|cp)\b|(?<!\w)[+\u2212-]\d+(?:\.\d+)?", s, re.I)]
     return " ".join(clean).strip() or fallback
 
 

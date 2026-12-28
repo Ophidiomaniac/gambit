@@ -104,7 +104,7 @@ LESSONS += (
            "The bishops need open diagonals and time. Black can decline or return material to finish development.", (
         ex("e4 e5 d4 exd4 c3 dxc3", "Nxc3 Nc6 Bc4", "Nxc3 develops while opening the bishop's diagonal. Bc4 points at f7.", "Recover on c3 with a developing piece."),
         ex("e4 e5 d4 exd4 c3 dxc3 Nxc3 Nc6 Nf3", "Bb4 Bc4 Nf6", "Black develops with pressure on e4. Bc4 adds activity and ...Nf6 challenges the centre.", "Find a developing move that pressures e4."))),
-    Lesson("smith-morra", "gambits", "Smith–Morra Gambit",
+    Lesson("smith-morra", "gambits", "Smith-Morra Gambit",
            "Offer the c-pawn against the Sicilian for rapid development and open lines.",
            "The extra pawn can matter if the initiative fades. Keep development and king safety ahead of speculative attacks.", (
         ex("e4 c5 d4 cxd4 c3 dxc3", "Nxc3 Nc6 Nf3", "Nxc3 restores a piece to play and clears the queen's diagonal. Nf3 develops toward the centre.", "Recapture on c3 with a knight."),
@@ -119,7 +119,7 @@ LESSONS += (
            "White can return the pawn or defend it. Black must develop rather than chase the pawn at any cost.", (
         ex("d4 Nf6 c4 e5 dxe5", "Ng4 Bf4 Nc6", "...Ng4 attacks e5. ...Nc6 adds pressure while developing a piece.", "Find the knight move that attacks e5."),
         ex("d4 Nf6 c4 e5 dxe5 Ng4", "Bf4 Nc6 Nf3", "Bf4 defends e5 while developing. Nf3 brings another piece toward the centre.", "Develop a bishop that can defend e5."))),
-    Lesson("blackmar-diemer", "gambits", "Blackmar–Diemer Gambit",
+    Lesson("blackmar-diemer", "gambits", "Blackmar-Diemer Gambit",
            "Offer the f-pawn to open the f-file and accelerate kingside development.",
            "Black can decline the offer. An exposed white king and lost pawn are real costs.", (
         ex("d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3", "Nxf3 e6 Bd3", "Nxf3 opens the f-file and develops a knight. Bd3 aims toward h7 after ...e6.", "Recapture on f3 with a developing piece."),
@@ -132,7 +132,7 @@ LESSONS += (
     Lesson("fools-mate", "traps", "Fool's Mate",
            "Recognise the immediate queen check when the diagonal to the king opens.",
            "The shortest mate depends on extreme pawn moves. Check the king's diagonal before every pawn push.", (
-        ex("f3 e5 g4", "Qh4#", "Qh4# reaches the exposed king along the h4–e1 diagonal.", "Look for a queen check on the exposed diagonal."),
+        ex("f3 e5 g4", "Qh4#", "Qh4# reaches the exposed king along the h4-e1 diagonal.", "Look for a queen check on the exposed diagonal."),
         ex("f4 e5 g4", "Qh4#", "The f-pawn has moved and the g-pawn no longer covers h4. Qh4# exploits the exposed diagonal.", "Find the queen check on the exposed diagonal."))),
     Lesson("shilling", "traps", "Blackburne Shilling Trap",
            "See why grabbing an apparently free pawn can expose the king to queen checks.",

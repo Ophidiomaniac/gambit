@@ -42,7 +42,7 @@ DETAILS = {
   ("e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d4 exd4 e5 Ng4 Bxf7+ Kxf7",
    "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d4 Bxd4 Nxd4 Nxd4 Bg5 d6 f4")),
  "rousseau": (
-  "Black advances the f-pawn against Bc4. The attack on e4 gains central influence but leaves the king's diagonal and e8–h5 routes more exposed.",
+  "Black advances the f-pawn against Bc4. The attack on e4 gains central influence but leaves the king's diagonal and e8-h5 routes more exposed.",
   "Meet White's centre actively, develop the knights and castle when safe. The pawn offer needs calculation if White opens the centre immediately.",
   "The normal Italian ...Bc5 develops a piece. The Rousseau spends a tempo on ...f5 and accepts additional king-safety risks for counterplay.",
   ("e4 e5 Nf3 Nc6 Bc4 f5 d4 fxe4 Nxe5 Nxe5 dxe5 c6",

@@ -17,13 +17,13 @@ Screenshots use an isolated demo database and a synthetic study position.
 
 ## Features
 
-- **Board analysis** — legal move exploration, FEN/PGN loading, move history, evaluation and live Stockfish continuations.
-- **Game library and review** — import Chess.com Rapid games or PGN, review move classifications, explore and save branches, and read coach explanations.
-- **Coach and practice** — one-way explanations, practice from reviewed games, and separate rated general puzzles with hints, retries and theme statistics.
-- **Learnings** — guided openings, middlegame strategies, calculation, defence, pawn structures, endgames, common patterns, gambits and traps. The exchange decisions masterclass includes theory, worked examples and challenges.
-- **Play bot** — play Maia-style opponents when enabled or strength-limited Stockfish, with completed games saved to the library.
-- **Profile** — rating trends, results, move statistics, training progress and a daily activity calendar.
-- **Endgame tables** — optional Syzygy probing for supported positions. The app also supports a trusted-LAN web app layout.
+- **Board analysis** - legal move exploration, FEN/PGN loading, move history, evaluation and live Stockfish continuations.
+- **Game library and review** - import Chess.com Rapid games or PGN, review move classifications, explore and save branches, and read coach explanations.
+- **Coach and practice** - one-way explanations, practice from reviewed games, and separate rated general puzzles with hints, retries and theme statistics.
+- **Learnings** - guided openings, middlegame strategies, calculation, defence, pawn structures, endgames, common patterns, gambits and traps. The exchange decisions masterclass includes theory, worked examples and challenges.
+- **Play bot** - play Maia-style opponents when enabled or strength-limited Stockfish, with completed games saved to the library.
+- **Profile** - rating trends, results, move statistics, training progress and a daily activity calendar.
+- **Endgame tables** - optional Syzygy probing for supported positions. The app also supports a trusted-LAN web app layout.
 
 ## How to use Gambit
 
@@ -117,7 +117,7 @@ docker compose -f compose.yaml -f compose.maia.yaml exec -T backend alembic upgr
 
 Include the MySQL overlay in these commands if you use it.
 
-**Syzygy** tables are optional. The verified 3–5 piece set uses about 1 GB of external storage. Install or verify it with
+**Syzygy** tables are optional. The verified 3-5 piece set uses about 1 GB of external storage. Install or verify it with
 
 ```bash
 docker compose exec -T backend python -m ml.endgames.download
@@ -192,4 +192,4 @@ See [implementation status](docs/implementation-status.md) for scope and follow-
 
 ## Artwork and licensing
 
-Chess piece vectors are adapted from “Chess board with pieces set for strategy games” by Nendra Wahyu on Vecteezy. Verify the applicable asset license before public redistribution. Maia-3 has its own licensing terms, described in [human context](docs/human-context.md).
+Chess piece vectors are adapted from "Chess board with pieces set for strategy games" by Nendra Wahyu on Vecteezy. Verify the applicable asset license before public redistribution. Maia-3 has its own licensing terms, described in [human context](docs/human-context.md).

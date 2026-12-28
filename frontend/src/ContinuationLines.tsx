@@ -9,6 +9,6 @@ export function ContinuationLines({lines,fen,onPlay}:{lines:Continuation[];fen?:
       <div>{line?line.san.slice(0,8).map((san,j)=><React.Fragment key={j}>
         {j>0&&(black?j%2===1:j%2===0)&&<span className="line-divider" aria-hidden="true">|</span>}
         <button onClick={()=>onPlay({san:line.san.slice(0,8),uci:line.uci.slice(0,8)},j+1)}>{san}</button>
-      </React.Fragment>):<span className="hint">—</span>}</div></div>})}
+      </React.Fragment>):<span className="hint">-</span>}</div></div>})}
   </section>
 }

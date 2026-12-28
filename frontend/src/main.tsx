@@ -29,7 +29,7 @@ import "./typography.css";
 const start:Position={fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",ply:0,san:null,uci:null};
 const empty="8/8/8/8/8/8/8/8 w - - 0 1";
 function score(cp:number|null,mate:number|null){
-  return mate!==null?(mate<0?"−":"+")+"M"+Math.abs(mate):cp===null?"—":(cp>0?"+":"")+(cp/100).toFixed(2);
+  return mate!==null?(mate<0?"-":"+")+"M"+Math.abs(mate):cp===null?"-":(cp>0?"+":"")+(cp/100).toFixed(2);
 }
 function lineGroups(fen:string,moves:string[]){
   const groups:{san:string;j:number}[][]=[];
@@ -249,8 +249,8 @@ function App(){
               <button className="icon-control" aria-label={muted?"Enable sound":"Mute sound"} title={muted?"Sound off":"Sound on"} onClick={()=>{setMuted(!muted);unlockAudio()}}><Icon name={muted?"muted":"sound"}/></button></div></div>
           <div className="board-with-eval">
             <div className="eval-column">
-              <div className="eval-score">{best?score(best.cp,best.mate):"—"}</div>
-              <div className={"vertical-eval "+(flipped?"flipped":"")} title={"White evaluation: "+(best?score(best.cp,best.mate):"—")}>
+              <div className="eval-score">{best?score(best.cp,best.mate):"-"}</div>
+              <div className={"vertical-eval "+(flipped?"flipped":"")} title={"White evaluation: "+(best?score(best.cp,best.mate):"-")}>
                 <div className="white-share" style={{height:white+"%"}}/>
               </div>
             </div>

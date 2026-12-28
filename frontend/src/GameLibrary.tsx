@@ -76,7 +76,7 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
   function ratingChange(game:LibraryGame){
     const n=game.rating_delta;
     return <span className={n==null?"rating-change unknown":n>0?"rating-change gain":n<0?"rating-change loss":"rating-change"}
-      title={game.rating_delta_source??"Rating change unavailable"}>{n==null?"—":n>0?"+"+n:n<0?"−"+Math.abs(n):"0"}</span>;
+      title={game.rating_delta_source??"Rating change unavailable"}>{n==null?"-":n>0?"+"+n:n<0?"-"+Math.abs(n):"0"}</span>;
   }
   function changePage(direction:number,fromBottom:boolean){
     setLoading(true);
@@ -89,7 +89,7 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
   function pagination(fromBottom:boolean){
     return <nav className="pagination library-pagination" aria-label={fromBottom?"Saved games pages, bottom":"Saved games pages, top"}>
       <button type="button" disabled={loading||offset===0} onClick={()=>changePage(-1,fromBottom)}>Previous</button>
-      <span className="muted" aria-live={fromBottom?"off":"polite"}>{loading?"Loading…":total?(`${offset+1}–${Math.min(offset+games.length,total)} of ${total}`):"0 games"}</span>
+      <span className="muted" aria-live={fromBottom?"off":"polite"}>{loading?"Loading…":total?(`${offset+1}-${Math.min(offset+games.length,total)} of ${total}`):"0 games"}</span>
       <button type="button" disabled={loading||offset+pageSize>=total} onClick={()=>changePage(1,fromBottom)}>Next</button>
     </nav>
   }
@@ -155,10 +155,10 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
           {entries.map(({game,key,opponent,rating,date,sourceName})=><tr key={key}>
             <td><time dateTime={date}>{date}</time></td>
             <td>{opponent} <small className="muted">({rating})</small></td>
-            <td className="game-colour">{game.colour??"—"}</td>
-            <td><span className={"result "+game.outcome}>{resultNames[game.outcome]??"—"}</span></td>
-            <td>{game.full_moves??"—"}</td><td>{ratingChange(game)}</td>
-            <td>{game.opening??"—"}<br/><small className="muted">{sourceName}</small></td>
+            <td className="game-colour">{game.colour??"-"}</td>
+            <td><span className={"result "+game.outcome}>{resultNames[game.outcome]??"-"}</span></td>
+            <td>{game.full_moves??"-"}</td><td>{ratingChange(game)}</td>
+            <td>{game.opening??"-"}<br/><small className="muted">{sourceName}</small></td>
             <td>{gameAction(game)}</td>
           </tr>)}
         </tbody></table></div>}
@@ -169,12 +169,12 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
                 <strong>{opponent}</strong>
                 <span className="mobile-game-rating" aria-label={`Opponent rating ${rating}`}>{rating}</span>
               </div>
-              <span className={"result "+game.outcome}>{resultNames[game.outcome]??"—"}</span>
+              <span className={"result "+game.outcome}>{resultNames[game.outcome]??"-"}</span>
             </div>
             {game.opening&&<p className="mobile-game-opening" title={game.opening}>{game.opening}</p>}
             <div className="mobile-game-stats">
-              <span><small>Colour</small><b className="game-colour">{game.colour??"—"}</b></span>
-              <span><small>Moves</small><b>{game.full_moves??"—"}</b></span>
+              <span><small>Colour</small><b className="game-colour">{game.colour??"-"}</b></span>
+              <span><small>Moves</small><b>{game.full_moves??"-"}</b></span>
               <span><small>Rating Δ</small><b>{ratingChange(game)}</b></span>
             </div>
             <div className="mobile-game-footer">

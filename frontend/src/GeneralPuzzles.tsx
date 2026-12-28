@@ -103,7 +103,7 @@ export function GeneralPuzzles(){
     {stats&&<section className="card puzzle-summary"><div><span className="hint">Your puzzle rating</span><strong>{stats.rating}</strong></div>
       <div><span className="hint">Calibration</span><strong>{stats.calibration_done} / {stats.calibration_total}</strong></div>
       <div><span className="hint">Solved</span><strong>{stats.solved} / {stats.attempts}</strong></div>
-      <div><span className="hint">Unaided accuracy</span><strong>{stats.attempts?Math.round(100*stats.correct/stats.attempts)+"%":"—"}</strong></div>
+      <div><span className="hint">Unaided accuracy</span><strong>{stats.attempts?Math.round(100*stats.correct/stats.attempts)+"%":"-"}</strong></div>
       <span className="hint">Bank · {Object.entries(stats.sources).map(([name,n])=>name+" "+n).join(" · ")}</span>
       <p className="hint">{stats.calibration_done<stats.calibration_total?"The first 10 results use larger rating adjustments.":"Puzzles now match your current rating."}</p>
     </section>}
@@ -129,9 +129,9 @@ export function GeneralPuzzles(){
           <button disabled={!canPlay||puzzle.hint_used} onClick={()=>void hint()}>{puzzle.hint_used?"Hint used":"Hint · reveal piece"}</button>
           <button disabled={busy||hintBusy||historyCursor!==null} onClick={()=>void answer({give_up:true})}>Reveal full solution</button></>:
         <button onClick={()=>void solution()}>Replay solution</button>}</div>
-      {!preview&&puzzle.status==="active"&&<p className="hint puzzle-help-note">Retry as often as you like. An unaided solve after a mistake is worth 0. A hint, a mistake after a hint, and revealing the solution carry progressively larger penalties scaled to the puzzle’s difficulty relative to your rating.</p>}
+      {!preview&&puzzle.status==="active"&&<p className="hint puzzle-help-note">Retry as often as you like. An unaided solve after a mistake is worth 0. A hint, a mistake after a hint, and revealing the solution carry progressively larger penalties scaled to the puzzle's difficulty relative to your rating.</p>}
     </section><aside className="course-side"><section className="card course-coach"><h2>Training feedback</h2>
-      <p className="course-feedback" role="status">{puzzle.wrong_move?"That move misses the solution. Undo it when you’re ready to try again.":
+      <p className="course-feedback" role="status">{puzzle.wrong_move?"That move misses the solution. Undo it when you're ready to try again.":
         replyPosition?"Opponent is replying…":puzzle.status==="active"?puzzle.goal:
         puzzle.status==="solved"?(puzzle.accurate?"Sequence solved without help.":"Sequence solved after a retry or hint. It counts as solved, with no unaided accuracy credit."): "Solution revealed. Replay the full line to see the idea."}</p>
       {puzzle.status!=="active"&&<>

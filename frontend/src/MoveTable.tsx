@@ -18,7 +18,7 @@ export function MoveTable({positions,index,go}:{positions:Position[];index:numbe
             title={"Live estimate · "+position.quality} aria-label={"Live estimate: "+position.quality}>
             <MoveSymbol label={position.quality}/>
           </span>}
-        </button>:<span key={color} className="blank">—</span>;
+        </button>:<span key={color} className="blank">-</span>;
       })}
     </div>)}
   </div>;

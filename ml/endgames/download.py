@@ -1,4 +1,4 @@
-"""Install checksum-verified 3–5 piece Syzygy tables outside the repository."""
+"""Install checksum-verified 3-5 piece Syzygy tables outside the repository."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib

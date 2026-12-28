@@ -77,7 +77,7 @@ function ResultsTable({results,duration}:{results:Progress["game_results"];durat
       <tbody>{rows.map(({name,games})=>{
         const win=games.filter(g=>g.outcome==="win").length,draw=games.filter(g=>g.outcome==="draw").length,loss=games.filter(g=>g.outcome==="loss").length;
         const known=win+draw+loss;
-        return <tr key={name}><th scope="row">{name}</th><td data-label="Played">{games.length}</td><td data-label="Win">{win}</td><td data-label="Draw">{draw}</td><td data-label="Loss">{loss}</td><td data-label="Win rate">{known?(100*win/known).toFixed(1)+"%":"—"}</td></tr>
+        return <tr key={name}><th scope="row">{name}</th><td data-label="Played">{games.length}</td><td data-label="Win">{win}</td><td data-label="Draw">{draw}</td><td data-label="Loss">{loss}</td><td data-label="Win rate">{known?(100*win/known).toFixed(1)+"%":"-"}</td></tr>
       })}</tbody></table></div>
   }
   const platforms:Row[]=[{name:"Chess.com",games:selected.filter(g=>g.source==="chesscom")},
@@ -87,7 +87,7 @@ function ResultsTable({results,duration}:{results:Progress["game_results"];durat
   let low=0;
   for(const high of [600,1000,1200,1500,1800,2000,2100,2300,2600]){
     const floor=low;
-    ranges.push({name:floor===0?"Under "+high:floor+"–"+(high-1),games:selected.filter(g=>g.opponent_rating!=null&&g.opponent_rating>=floor&&g.opponent_rating<high)});
+    ranges.push({name:floor===0?"Under "+high:floor+"-"+(high-1),games:selected.filter(g=>g.opponent_rating!=null&&g.opponent_rating>=floor&&g.opponent_rating<high)});
     low=high;
   }
   ranges.push({name:"2600+",games:selected.filter(g=>g.opponent_rating!=null&&g.opponent_rating>=2600)},

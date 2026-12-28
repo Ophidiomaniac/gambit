@@ -13,7 +13,7 @@ export function StudyReports({report}:{report:Progress}){
     <h3>Game phases</h3><p className="hint">Accuracy is the share of your analyzed moves without an inaccuracy, mistake, miss or blunder.</p>
     {Object.entries(report.phases).map(([name,v])=><div className="report-row" key={name}>
       <span>{name}</span><div className="report-track accuracy-track"><i style={{width:(100*(v.moves-v.errors)/Math.max(1,v.moves))+"%"}}/></div>
-      <small>{v.moves?Math.round(100*(v.moves-v.errors)/v.moves)+"%":"—"} accuracy · {v.moves} moves</small></div>)}
+      <small>{v.moves?Math.round(100*(v.moves-v.errors)/v.moves)+"%":"-"} accuracy · {v.moves} moves</small></div>)}
     {!Object.keys(report.phases).length&&<p className="empty">Analyze a game to see phase results.</p>}
     <h3>Openings</h3><p className="hint">Main opening families from your analyzed games. Win rate uses games with a known result.</p>
     {(["white","black"] as const).map(side=><section className="opening-report-group" key={side}>
@@ -23,7 +23,7 @@ export function StudyReports({report}:{report:Progress}){
         <tbody>{report.opening_report[side].map(v=>{
           const known=v.wins+v.draws+v.losses;
           return <tr key={v.name}><th scope="row">{v.name}</th><td>{v.games}</td>
-            <td>{v.wins} / {v.draws} / {v.losses}</td><td>{known?(100*v.wins/known).toFixed(1)+"%":"—"}</td></tr>;
+            <td>{v.wins} / {v.draws} / {v.losses}</td><td>{known?(100*v.wins/known).toFixed(1)+"%":"-"}</td></tr>;
         })}</tbody>
       </table>:<p className="empty">No analyzed openings as {side} yet.</p>}
     </section>)}
