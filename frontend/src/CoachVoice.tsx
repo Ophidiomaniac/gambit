@@ -27,7 +27,7 @@ function installNarrator(){
     generation++;active=null;synth.cancel();document.body.classList.remove("coach-speaking");
   }
   function scan(){
-    if(read(preference)!=="on"){if(active)stop();return}
+    if(read(preference)==="off"){if(active)stop();return}
     const elements=Array.from(document.querySelectorAll("[data-coach-speech]"));
     if(active&&(!active.el.isConnected||visibleText(active.el)!==active.text))stop();
     if(active)return;
@@ -58,12 +58,16 @@ function installNarrator(){
   const observer=new MutationObserver(schedule);
   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden"]});
   window.addEventListener("gambit-voice-change",schedule);
+  // Some browsers allow speech only after a user gesture.
+  window.addEventListener("pointerdown",scan,{once:true});
+  window.addEventListener("keydown",scan,{once:true});
   schedule();
-  return ()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener("gambit-voice-change",schedule);stop()};
+  return ()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener("gambit-voice-change",schedule);
+    window.removeEventListener("pointerdown",scan);window.removeEventListener("keydown",scan);stop()};
 }
 
 export function CoachVoiceControl(){
-  const [enabled,setEnabled]=useState(()=>read(preference)==="on");
+  const [enabled,setEnabled]=useState(()=>read(preference)!=="off");
   useEffect(()=>installNarrator(),[]);
   function toggle(){
     const next=!enabled;write(preference,next?"on":"off");setEnabled(next);
