@@ -130,7 +130,7 @@ def run_review(run_id, db_engine):
                         logging.getLogger(__name__).exception("Coach inference failed for review %s ply %s", run_id, ply)
                 def on_move(row, following):
                     cancel.check()
-                    progress.verify()
+                    progress.classify()
                     if row.label.lower() in study.COACHED_LABELS:
                         snapshot = SimpleNamespace(**{key: getattr(row, key) for key in (
                             "ply", "fen_before", "fen_after", "san", "uci", "colour", "move_number",
@@ -241,6 +241,10 @@ def finish_coaching(run_id, bind, record_review=False, cancel=None):
                 counts = coaching_progress(db, run_id)
             live = review_progress.current(run_id)
             if live:
+                with Session(bind) as db:
+                    classified = db.scalar(select(func.count()).select_from(AnalyzedMove)
+                                           .where(AnalyzedMove.analysis_id == run_id))
+                live.classifications_ready(classified or 0)
                 live.restart_coaching(counts["total"], counts["completed"])
             study.refine(run_id, finished_at, bind, strict=True, progress=live, cancel=cancel)
             if cancel: cancel.check()

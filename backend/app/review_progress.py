@@ -6,7 +6,7 @@ class ReviewProgress:
     def __init__(self):
         self.lock = threading.Lock()
         self.scanned = 0
-        self.verified = 0
+        self.classified = 0
         self.queued = 0
         self.finished = 0
         self.inferred = 0
@@ -16,9 +16,10 @@ class ReviewProgress:
         with self.lock:
             self.scanned = max(self.scanned, count)
 
-    def verify(self):
+    def classify(self):
+        """Count a move once its final label has been assigned."""
         with self.lock:
-            self.verified += 1
+            self.classified += 1
 
     def depth(self, depth):
         with self.lock:
@@ -27,6 +28,10 @@ class ReviewProgress:
     def queue_coach(self):
         with self.lock:
             self.queued += 1
+
+    def classifications_ready(self, count):
+        with self.lock:
+            self.classified = max(self.classified, count)
 
     def restart_coaching(self, total, completed):
         with self.lock:
@@ -43,7 +48,7 @@ class ReviewProgress:
 
     def snapshot(self):
         with self.lock:
-            return {"scanned": self.scanned, "search_depth": self.search_depth, "moves_verified": self.verified,
+            return {"scanned": self.scanned, "search_depth": self.search_depth, "moves_classified": self.classified, "moves_verified": self.classified,
                     "coach_queued": self.queued, "coach_inferred": self.inferred, "coach_finished": self.finished}
 
 
