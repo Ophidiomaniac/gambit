@@ -50,9 +50,9 @@ export function RatingChart({ratings,duration,setDuration}:{ratings:Progress["ra
       {[["7","7 days"],["30","30 days"],["90","90 days"],["365","1 year"],["All","All time"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}
     </select></label></div>
     <p className="hint">Compare the last recorded rating on each day across Rapid, Gambit, general puzzles and notation.</p>
-    <div className="rating-legend">{daily.map(s=><span key={s.key}><i style={{background:s.color}}/>{s.name}</span>)}</div>
-    {!dates.length?<p className="empty">No ratings recorded in this period.</p>:<>
-      <div className="line-chart daily-rating-chart"><svg viewBox="0 0 640 232" role="img" aria-label="Daily ratings by date" tabIndex={0}
+
+    <div className="profile-chart-plot">{!dates.length?<p className="empty">No ratings recorded in this period.</p>:<>
+      <div className="line-chart daily-rating-chart"><svg viewBox="0 0 640 280" role="img" aria-label="Daily ratings by date" tabIndex={0}
         onPointerMove={e=>inspect(e.clientX,e.clientY,e.currentTarget)} onPointerLeave={()=>{setHover(null);setCursorX(null)}} onBlur={()=>{setHover(null);setCursorX(null)}}
         onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();const i=active===null?dates.length-1:dates.indexOf(active);
           const d=dates[Math.max(0,Math.min(dates.length-1,i+(e.key==="ArrowLeft"?-1:1)))];setHover(d);setCursorX(x(d));}}}>
@@ -65,7 +65,7 @@ export function RatingChart({ratings,duration,setDuration}:{ratings:Progress["ra
         {daily.map(s=><g key={s.key}><polyline points={s.points.map(p=>x(p.x)+","+y(p.y)).join(" ")} fill="none" stroke={s.color} strokeWidth="1.5" strokeLinejoin="round"/>
           {s.points.map(p=><circle key={p.x} cx={x(p.x)} cy={y(p.y)} r="2.4" fill={s.color}/>)}</g>)}
         {cursorX!==null&&<line x1={cursorX} x2={cursorX} y1={top} y2={bottom} stroke="#e4d3a0" strokeDasharray="3 3"/>}
-        <text x={(left+right)/2} y="228" textAnchor="middle" className="axis-title">Date</text>
+        <text x={(left+right)/2} y="275" textAnchor="middle" className="axis-title">Date</text>
         <text transform="translate(15 105) rotate(-90)" textAnchor="middle" className="axis-title">Rating</text>
         {active!==null&&<g className="rating-svg-tooltip" pointerEvents="none" aria-live="polite">
           <rect x={tipX} y={tipY} width={tipWidth} height={tipHeight} rx="7" fill="#20312f" stroke="#658279"/>
@@ -73,6 +73,7 @@ export function RatingChart({ratings,duration,setDuration}:{ratings:Progress["ra
           {activePoints.map((p,i)=><g key={p.name}><circle cx={tipX+12} cy={tipY+29+i*17} r="3" fill={p.color}/><text x={tipX+20} y={tipY+33+i*17}>{p.name}: {p.value}</text></g>)}
         </g>}
       </svg></div>
-    </>}
+    </>}</div>
+    <div className="rating-legend">{daily.map(s=><span key={s.key}><i style={{background:s.color}}/>{s.name}</span>)}</div>
   </section>
 }

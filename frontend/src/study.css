@@ -386,3 +386,13 @@
 .q-inaccuracy{background:#926b17;color:#fff}
 .q-mistake{background:#a75015;color:#fff}
 .q-miss{background:#b64c2e;color:#fff}
+
+.profile-chart-grid>.card{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;align-content:start}
+.profile-chart-grid>.card>.row,.profile-chart-grid .chart-heading{margin-bottom:0}
+.profile-chart-grid .profile-chart-plot{min-width:0}
+.profile-chart-grid .rating-legend,.profile-chart-grid .chart-count{align-self:start;margin:10px 0 0}
+@media(min-width:1001px){
+  .profile-chart-grid>.card{grid-row:span 4;grid-template-rows:subgrid}
+}
+
+.profile-chart-grid .profile-chart-plot svg{max-height:330px}
