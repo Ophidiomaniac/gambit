@@ -357,9 +357,9 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           </div>
         </section>
 
+        {!mobileLayout&&coachPanel}
         <ContinuationLines lines={continuationLines} fen={fen}
           onPlay={(line,upto)=>void playContinuation(line,upto)}/>
-        {!mobileLayout&&coachPanel}
         {selectedMove&&selectedMove.traits?.length>0&&<section className="card"><h2>Move themes</h2>
           <p className="hint">Board features of {selectedMove.san}.</p><div className="theme-pills">{selectedMove.traits.map(t=><span className="pill" key={t}>{t}</span>)}</div></section>}
         {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>
