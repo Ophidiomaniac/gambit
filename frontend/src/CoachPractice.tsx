@@ -137,11 +137,10 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
           </div>
         </section>
         <aside className="panels"><section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
-          <h3>{result?.correct?"Position solved":result?"Try again":"Your task"}</h3>
+          {result&&<h3>{result.correct?"Position solved":"Try again"}</h3>}
           {!result&&<p data-coach-speech className="coach-task-board">
-            {item.label&&<><strong className={"chalk-quality "+quality(item.label)}>{item.label}</strong>
-              {item.label==="Miss"?" · You missed an opportunity here.":" · Your original move."} The red arrow shows your original move. </>}
-            Find the strongest move for {item.colour}. Look for threats and the opponent's best reply.
+            {item.label&&<>Your original move was <strong className={"chalk-quality "+quality(item.label)}>{item.label.toLowerCase()}</strong>. </>}
+            Find the strongest move for {item.colour==="white"?"White":"Black"}.
           </p>}
           {result&&!result.correct&&<p data-coach-speech>Review the explanation, then retry the position.</p>}
           {result?.correct&&!comment&&<p data-coach-speech>You can explore further moves on the board. I'll explain each move you try.</p>}

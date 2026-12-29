@@ -1,3 +1,4 @@
+import { lessonTitle } from "./lessonText";
 import { PromotionDialog } from "./PromotionDialog";
 import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
@@ -105,7 +106,7 @@ export function ExchangeWorkshop({onClose,backLabel="All midgame lessons",reflec
           {study?<><p className="hint">{state.mode==="theory"?"Theory":state.mode==="worked"?"Worked example":reflectionMode?"Reflection":"Challenge"} · Step {index+1} / {state.steps.length}</p>
             {reflectionMode&&state.mode==="challenge"&&<details className="course-reading"><summary>Your assessment · {state.reference_label} reference</summary>
               <p>{state.reflection?.reasoning}</p>{state.reflection?.candidate&&<p>Candidate: {state.reflection.candidate}</p>}</details>}
-            <div className="course-reading" data-coach-speech><h4>{study.title}</h4><p>{study.body}</p></div>
+            <div className="course-reading" data-coach-speech><h4>{lessonTitle(study.title)}</h4><p>{study.body}</p></div>
             <div className="actions"><button disabled={!index} onClick={()=>{setCursor({stage:state.stage,step:index-1});setPly(0)}}>← Previous step</button>
               <button className="primary" disabled={busy} onClick={nextStep}>
                 {index+1<state.steps.length?"Next step →":state.stage===state.stages.length-1?"Finish masterclass":"Next stage →"}</button></div>

@@ -1,3 +1,4 @@
+import { lessonTitle } from "./lessonText";
 import { PromotionDialog } from "./PromotionDialog";
 import { ExchangeWorkshop } from "./ExchangeWorkshop";
 import { useTabState } from "./tabState";
@@ -133,7 +134,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
           {state.stage < 5 ? <StudyChapters kind="concept" lessonId={lesson.id} onPosition={setStudyPosition}
             stageIndex={state.stage} onStage={i => void action(lesson, "open", i)} onNext={() => void action(lesson, "next", state.stage)}/> : <>
-            {state.reading.map(r => <div className="course-reading" data-coach-speech key={r.title}><h4>{r.title}</h4><p>{r.body}</p></div>)}
+            {state.reading.map(r => <div className="course-reading" data-coach-speech key={r.title}><h4>{lessonTitle(r.title)}</h4><p>{r.body}</p></div>)}
             <p data-coach-speech role="status" className={"course-feedback" + (state.wrong ? " wrong" : "")}>{state.coach}</p></>}
           {state.stage === 7 && !state.done && <p className="hint">Challenge mode has no hints. You can retry freely.</p>}
           {state.stage >= 5 && (state.stage === 8 || state.done) && <button className="primary" disabled={busy}

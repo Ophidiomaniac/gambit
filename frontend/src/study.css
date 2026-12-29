@@ -405,3 +405,34 @@
 .phase-accuracy{display:flex;align-items:center;gap:8px;justify-content:flex-end}
 .phase-accuracy .report-track{min-width:24px}
 .phase-accuracy span{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Keep chalk text inside its frame when course styles also apply. */
+.course-feedback[data-coach-speech],
+.course-reading[data-coach-speech],
+.coach-task-board[data-coach-speech] {
+  padding:14px 17px 14px 108px;
+  border:0;
+  background:transparent;
+  border-radius:0;
+}
+.course-side .course-coach { order:-1; }
+/* On narrow screens, keep the lesson coach above the board and stage list. */
+@media(max-width:1000px) {
+  .course-layout:has(> .course-side .course-stages) {
+    display:flex;
+    flex-direction:column;
+  }
+  .course-layout:has(> .course-side .course-stages) > .course-side { display:contents; }
+  .course-layout:has(> .course-side .course-stages) > .course-board { order:-1; width:100%; }
+  .course-layout:has(> .course-side .course-stages) > .course-side > .course-coach { order:-2; width:100%; }
+}
+.puzzle-layout .puzzle-board-wrap {
+  width:min(100%,660px);
+  margin-inline:auto;
+}
+.puzzle-layout .puzzle-board-wrap > .board { width:100%; max-width:none; }
+@media(max-width:600px) {
+  .course-feedback[data-coach-speech],
+  .course-reading[data-coach-speech],
+  .coach-task-board[data-coach-speech] { padding:10px 11px 10px 76px; }
+}

@@ -1,3 +1,4 @@
+import { lessonTitle } from "./lessonText";
 import React, { useEffect, useState } from "react";
 
 type Kind = "opening" | "endgame" | "concept";
@@ -92,7 +93,7 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage,
         {study.chapters.map((c, i) => <option key={c.title} value={i}>{study.read.includes(i) ? "✓ " : ""}{c.title}</option>)}
       </select>
     </label>
-    <div data-coach-speech><h4>{current.title}</h4>
+    <div data-coach-speech><h4>{lessonTitle(current.title)}</h4>
     {current.paragraphs.map((p, i) => <p key={i}>{p}</p>)}</div>
     {study.audit_status === "ready" && <details className="study-audit">
       <summary>Stockfish checked the study lines · depth 12</summary>
