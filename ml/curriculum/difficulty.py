@@ -20,12 +20,16 @@ caro|A clear pawn chain with several manageable structures.
 queens|The offered pawn introduces development and central tension.
 vienna|Flexible development and the timing of f4 need judgement.
 rousseau|The early f-pawn offer requires checking king safety and central replies.
+ponziani|The prepared central break creates tactical responses and requires move-order care.
+alapin|A compact anti-Sicilian centre has clear plans and a few direct counterattacks to learn.
  """),
  (3, """
 slav|Several central structures depend on the timing of the bishop and captures.
 french|Closed chains and pawn breaks require longer-term planning.
 ruy|Move orders, bishop decisions and slow manoeuvres increase complexity.
 two-knights|Pressure on f7 creates forcing variations that must be calculated.
+czech|A flexible black setup can transpose, so the plan depends on White's first moves.
+nimzo-indian|The pin, bishop-pair decision and changing pawn structures require positional judgement.
  """),
  (4, """
 deutz|The central sacrifice can enter sharp Max Lange positions with forcing exchanges.
@@ -94,8 +98,11 @@ defensive-trades|Remove an attacker while preserving king safety.
 king-escape|Create an escape square before threats arrive.
 passed-pawns|Identify and support a passed pawn.
 kings-gambit|Understand the immediate f-pawn offer and central response.
+kings-gambit-defence|Compare accepting White's pawn offer with a calm decline.
 queens-gambit|Balance central influence against the c-pawn offer.
+evans-gambit-defence|Choose how to meet the bishop-side pawn offer without losing tempi.
 evans-gambit|Trade a flank pawn for development and central tempi.
+queens-gambit-defence|Compare accepting the c-pawn with maintaining a solid centre.
 back-rank|Recognise a trapped king and defensive escape squares.
 knight-fork|Calculate a short double attack.
 skewer|Recognise an attack that exposes a second target.
@@ -113,22 +120,31 @@ visualize-position|Maintain an accurate mental board over several moves.
 legals-mate|Calculate a tactical queen offer and the mating follow-up.
 fried-liver|Evaluate a forcing attack against an exposed king.
 scotch-gambit|Assess development after an early central pawn offer.
+scotch-gambit-defence|Meet early bishop pressure with development and central counterplay.
 vienna-gambit|Calculate the central response to a kingside pawn offer.
+vienna-gambit-defence|Compare accepting the f-pawn with a timely central counter.
+rousseau-gambit-defence|Compare central replies to the early f-pawn advance.
 danish-gambit|Weigh rapid development against material investment.
+danish-defence|Compare accepting the second pawn with challenging the centre.
 smith-morra|Judge open files and tempi after the central offer.
+smith-morra-defence|Meet the open-file initiative without losing development time.
 budapest-gambit|Balance pawn recovery against active piece play.
+budapest-gambit-defence|Choose when to hold or return the pawn under pressure.
+blackmar-diemer-defence|Reduce the attack while keeping the king and centre sound.
 shilling|Identify the tempting capture and its tactical answer.
 fishing-pole|Recognise the danger of opening lines around the king.
 elephant-trap|Calculate the checking intermezzo before capturing.
-danish-defence|Compare declining a gambit with accepting the material.
  """),
  (4, """
 positional-sacrifices|Assess lasting compensation without a forced tactical payoff.
+deutz-gambit-defence|Calculate forcing central captures in the open Italian position.
 reply-tree|Compare several defensive replies and their consequences.
 strong-moves-masterclass|Calculate competing candidates, quiet ideas and sacrifices against strong defences.
 self-analysis-masterclass|Assess unfamiliar positions and test independent annotations against reference lines.
 benko-gambit|Evaluate long-term queenside pressure for a pawn.
+benko-gambit-defence|Balance pawn acceptance against persistent queenside pressure.
 albin-gambit|Calculate a sharp central counterattack and promotion threats.
+albin-gambit-defence|Restrict the advanced pawn and choose a safe way to develop.
 blackmar-diemer|Judge sustained initiative against a developed defence.
  """),
 )

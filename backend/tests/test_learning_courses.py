@@ -28,6 +28,15 @@ def test_gambit_theory_and_opening_branches():
             assert moves_for(line)
 
 
+def test_counter_gambits_are_catalogued_with_their_own_tracks(client):
+    response = client.get("/api/learning", params={"category": "gambits"})
+    response.raise_for_status()
+    courses = {item["id"]: item for item in response.json()}
+    assert courses["deutz-gambit-defence"]["track"] == "counter"
+    assert courses["danish-defence"]["track"] == "counter"
+    assert courses["danish-gambit"]["track"] == "play"
+
+
 def test_guided_learning_progress_and_challenge(client):
     lesson = LESSONS[0]
     endpoint = f"/api/learning/{lesson.id}/session"

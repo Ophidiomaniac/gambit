@@ -70,7 +70,7 @@ def catalog(db, category=None):
                 db.scalars(select(Activity).where(Activity.kind == "learning_progress"))}
     totals = {"exchange-workshop": len(WORKSHOP_STAGES), "strong-moves-masterclass": len(CALCULATION_STAGES),
               "self-analysis-masterclass": len(SELF_ANALYSIS_STAGES)}
-    return easiest_first([{"stage_total": totals.get(lesson.id, 9), "id": lesson.id, "category": lesson.category, "title": lesson.title, "idea": lesson.idea, "difficulty": difficulty(lesson.id),
+    return easiest_first([{"stage_total": totals.get(lesson.id, 9), "id": lesson.id, "category": lesson.category, "track": lesson.track, "title": lesson.title, "idea": lesson.idea, "difficulty": difficulty(lesson.id),
              "started": lesson.id in progress, "stage": progress.get(lesson.id, {}).get("stage", 0),
              "completed": [int(k) for k, v in progress.get(lesson.id, {}).get("stages", {}).items() if v.get("done")]}
             for lesson in LESSONS if category is None or lesson.category == category])
@@ -88,7 +88,7 @@ def view(lesson, at, state, data, feedback="", wrong=False):
         coach = lesson.idea if at != 8 else "Review the plan: " + lesson.idea
         reading = [{"title": "Key idea", "body": lesson.idea}]
         if lesson.id in GAMBIT_THEORY:
-            reading.append({"title": "Why play it", "body": GAMBIT_THEORY[lesson.id]})
+            reading.append({"title": "Defender's plan" if lesson.track == "counter" else "Why play it", "body": GAMBIT_THEORY[lesson.id]})
         elif lesson.theory:
             reading.append({"title": "Why it matters", "body": lesson.theory})
         reading.append({"title": "Watch for", "body": lesson.caution})

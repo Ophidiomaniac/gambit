@@ -19,6 +19,7 @@ class Lesson:
     caution: str
     examples: tuple[Example, Example]
     theory: str = ""
+    track: str = "play"
 
 
 def ex(setup, line, explanation, hint):
@@ -124,11 +125,11 @@ LESSONS += (
            "Black can decline the offer. An exposed white king and lost pawn are real costs.", (
         ex("d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3", "Nxf3 e6 Bd3", "Nxf3 opens the f-file and develops a knight. Bd3 aims toward h7 after ...e6.", "Recapture on f3 with a developing piece."),
         ex("d4 d5 e4 dxe4 Nc3 Nf6 f3", "Bf5 fxe4 Nxe4", "Black declines the offer with ...Bf5. After fxe4, ...Nxe4 returns the pawn and occupies the centre.", "Develop the bishop before resolving the centre."))),
-    Lesson("danish-defence", "gambits", "Declining the Danish",
-           "Learn how returning a pawn can reduce an opponent's initiative.",
+    Lesson("danish-defence", "gambits", "Countering the Danish Gambit",
+           "Choose whether to accept the offered pawns, decline with a central counter, or return material to finish development.",
            "A greedy defence can leave pieces undeveloped. Check whether opening lines helps the attacker.", (
-        ex("e4 e5 d4 exd4 c3 d5", "exd5 Qxd5 cxd4", "exd5 reduces the centre. The queen recaptures and cxd4 restores the pawn on d4.", "Exchange on d5 before taking more material."),
-        ex("e4 e5 d4 exd4 c3 d5 exd5 Qxd5", "Nf3 Nf6 Be2", "Nf3 develops with an attack on the centre. ...Nf6 and Be2 continue development.", "Develop the kingside knight."))),
+        ex("e4 e5 d4 exd4 c3", "dxc3 Nxc3 Nc6", "Black accepts the second pawn. White recaptures with development, so Black should contest the centre without spending tempi trying to hold every pawn.", "Compare the material with White's development lead."),
+        ex("e4 e5 d4 exd4 c3", "d5 exd5 Qxd5", "Black declines the second pawn and challenges the centre with ...d5. White can exchange, after which Black's queen recaptures and development matters more than pawn-counting.", "Challenge the centre before White opens the bishops.")), track="counter"),
     Lesson("fools-mate", "traps", "Fool's Mate",
            "Recognise the immediate queen check when the diagonal to the king opens.",
            "The shortest mate depends on extreme pawn moves. Check the king's diagonal before every pawn push.", (
@@ -162,6 +163,19 @@ LESSONS += (
 )
 
 GAMBIT_THEORY = {
+    "deutz-gambit-defence": "White's castling makes an open centre less dangerous for White. Compare the captures and calculate the central counter ...d5 after e5.",
+    "rousseau-gambit-defence": "White can support or challenge the centre before deciding whether to take on f5. Opening the centre can expose Black's king.",
+    "kings-gambit-defence": "Accepting draws White's f-pawn away from the centre. Declining preserves the structure and lets Black develop while contesting e4.",
+    "queens-gambit-defence": "Taking c4 gives up the d5 centre temporarily. Declining with ...e6 keeps d5 supported and leaves the bishop's development to be resolved.",
+    "evans-gambit-defence": "The b-pawn offer gains time against the bishop. Black can accept and retreat carefully or decline while preparing to challenge White's centre.",
+    "benko-gambit-defence": "White can accept the queenside pawns or keep the structure closed. Compare the extra material with Black's lasting pressure on the open files.",
+    "scotch-gambit-defence": "Black can develop with pressure on e4 or use a bishop check to gain time. The central pawn is less important than controlling White's development.",
+    "vienna-gambit-defence": "After the f-pawn offer, compare taking it with the central counter ...d5. White's e5 advance can gain time against the knight.",
+    "danish-defence": "Black can take the second pawn or challenge the centre with ...d5. Returning material can reduce the bishops' activity and finish development.",
+    "smith-morra-defence": "Accepting gives Black material while White gains development and open files. A developing decline such as ...Nf6 avoids the immediate gambit.",
+    "albin-gambit-defence": "White may accept the e-pawn or develop first. The advanced black d-pawn needs support, and its value depends on how easily White can challenge it.",
+    "budapest-gambit-defence": "White can take e5 and meet the knight's attack or develop before capturing. The choice turns on how many tempi Black gains against the pawn.",
+    "blackmar-diemer-defence": "Black can accept the e-pawn or support d5 with ...e6. White seeks open lines, so compare king safety and development after either choice.",
     "kings-gambit": "The offer draws Black's e-pawn away from the centre, giving White attacking chances and faster development. The price is a less sheltered king.",
     "queens-gambit": "The c-pawn challenges d5 and helps White build a centre. Black often returns the pawn because holding it can cost development.",
     "evans-gambit": "The b-pawn gains a tempo against the bishop. White uses that time to play c3 and d4 and open lines for the pieces.",
@@ -173,12 +187,77 @@ GAMBIT_THEORY = {
     "albin-gambit": "Black's advanced d-pawn takes space and can interfere with White's natural development. It can also become a target if unsupported.",
     "budapest-gambit": "The knight attacks e5 with tempo and gives Black active development. White can return the pawn to reduce Black's initiative.",
     "blackmar-diemer": "The f-file and active bishops can give White kingside chances. Black can decline and keep a safer position.",
-    "danish-defence": "Returning material can close down the bishops' attack and let Black develop. Compare activity and king safety before accepting another pawn.",
 }
 
 from ml.learning.strategies import make_lessons
 
 LESSONS += make_lessons(Lesson, ex)
+
+# Each defence course is paired with a playing-the-gambit course above. The
+# examples show accepted and declined/countering choices from the defender's
+# point of view, with short replayable lines for the existing lesson player.
+LESSONS += (
+    Lesson("deutz-gambit-defence", "gambits", "Countering the Deutz Gambit",
+           "Compare the central capture with the bishop capture after White castles and plays d4 in the Italian.",
+           "White's castled king and active bishop make the open centre tactical. Calculate the forcing replies before choosing a capture.", (
+        ex("e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d4", "exd4 e5 d5", "After ...exd4, e5 attacks the knight. The central counter ...d5 opens lines and needs concrete calculation.", "Compare the central counter after White attacks the knight."),
+        ex("e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d4", "Bxd4 Nxd4 Nxd4", "Capturing with the bishop changes the exchange order. Check the resulting material and White's forcing replies before taking the knight.", "Compare the bishop capture with the pawn capture.")), track="counter"),
+    Lesson("rousseau-gambit-defence", "gambits", "Countering the Rousseau Gambit",
+           "Meet Black's early ...f5 with a central response and compare quiet development with an immediate challenge.",
+           "The f-pawn advance exposes Black's king. Check the central captures and avoid assuming that every offered pawn is safe to take.", (
+        ex("e4 e5 Nf3 Nc6 Bc4 f5", "d3 fxe4 dxe4", "d3 supports the centre. If Black captures on e4, the d-pawn recaptures and White can continue developing.", "Support the centre before resolving the pawn tension."),
+        ex("e4 e5 Nf3 Nc6 Bc4 f5", "d4 fxe4 Nxe5", "d4 challenges the centre immediately. After ...fxe4, Nxe5 attacks central targets, but the open lines require calculation.", "Challenge the centre while checking the captures.")), track="counter"),
+    Lesson("kings-gambit-defence", "gambits", "Countering the King's Gambit",
+           "Compare accepting the f-pawn with declining it and meeting White's central build-up.",
+           "Do not try to keep every pawn if it costs development or exposes your king.", (
+        ex("e4 e5 f4", "exf4 Nf3 d6", "Accepting wins the f-pawn, but White develops with Nf3. Support e5 and be ready to return material rather than lose time defending f4.", "Take the pawn, then develop and support the centre."),
+        ex("e4 e5 f4", "Bc5 Nf3 d6", "Declining with ...Bc5 develops the bishop and keeps the f-pawn structure intact. White prepares d4, so continue development while contesting the centre.", "Develop a bishop and keep control of the centre.")), track="counter"),
+    Lesson("queens-gambit-defence", "gambits", "Countering the Queen's Gambit",
+           "Compare the Queen's Gambit Accepted with the solid declined setup and learn when to return the c-pawn.",
+           "Holding c4 at any cost can delay development and weaken the centre.", (
+        ex("d4 d5 c4", "dxc4 e3 Nf6", "Accepting takes the c-pawn, but White can open the bishop's diagonal and prepare to recover it. Develop and avoid spending too many tempi trying to hold c4.", "Take the pawn, then develop rather than guarding it repeatedly."),
+        ex("d4 d5 c4", "e6 Nc3 Nf6", "Declining with ...e6 supports d5 and keeps a solid centre. Develop the queenside knight and prepare to complete development before resolving the tension.", "Support d5 and develop a piece.")), track="counter"),
+    Lesson("evans-gambit-defence", "gambits", "Countering the Evans Gambit",
+           "Choose between accepting the b-pawn and declining while preserving the bishop and challenging White's centre.",
+           "The pawn offer is designed to gain tempi. Avoid letting White build the centre with free attacks on your bishop.", (
+        ex("e4 e5 Nf3 Nc6 Bc4 Bc5 b4", "Bxb4 c3 Ba5", "Accepting the b-pawn gives White time to play c3 and prepare d4. Retreat the bishop while contesting the centre; material is less urgent than avoiding a large White centre.", "Take the pawn, then move the bishop and challenge the centre."),
+        ex("e4 e5 Nf3 Nc6 Bc4 Bc5 b4", "Bb6 a4 a6", "Declining with ...Bb6 keeps the bishop and avoids opening lines immediately. White can gain space with a4, so keep the bishop safe and prepare a useful retreat.", "Decline the pawn and keep the bishop out of danger.")), track="counter"),
+    Lesson("benko-gambit-defence", "gambits", "Countering the Benko Gambit",
+           "Compare accepting the queenside pawns with declining and limiting Black's open-file pressure.",
+           "After accepting, Black's compensation comes from activity on the a- and b-files. Do not underestimate it while counting pawns.", (
+        ex("d4 Nf6 c4 c5 d5 b5", "cxb5 a6 bxa6", "White accepts the pawn, but Black's ...a6 opens queenside files and offers active piece play. Decide whether the material is worth the lasting pressure on the a- and b-files.", "Before accepting, inspect which files Black will open."),
+        ex("d4 Nf6 c4 c5 d5 b5", "Nf3 g6 e3", "White declines the immediate capture and develops. Black can fianchetto and continue queenside pressure, while White keeps the structure more closed for now.", "Develop first and limit the open-file targets.")), track="counter"),
+    Lesson("scotch-gambit-defence", "gambits", "Countering the Scotch Gambit",
+           "Meet the bishop's early pressure after the central exchange with accurate development and timely central counterplay.",
+           "The extra pawn is less important than preventing White from opening lines with tempo.", (
+        ex("e4 e5 Nf3 Nc6 d4 exd4 Bc4", "Nf6 e5 d5", "...Nf6 develops and challenges e4. If White advances e5, ...d5 counterattacks and contests the centre instead of passively guarding the extra pawn.", "Develop with a threat against the centre."),
+        ex("e4 e5 Nf3 Nc6 d4 exd4 Bc4", "Bb4 c3 dxc3", "...Bb4 develops with pressure. If White plays c3, Black can capture on c3, then decide whether to hold the pawn or return it to finish development.", "Develop the bishop and watch how White challenges the centre.")), track="counter"),
+    Lesson("vienna-gambit-defence", "gambits", "Countering the Vienna Gambit",
+           "Compare accepting the f-pawn with the central counter ...d5 and learn how to handle White's space-gaining e5.",
+           "Do not let a pawn capture pull your pieces away from the centre or leave the king behind in development.", (
+        ex("e4 e5 Nc3 Nf6 f4", "exf4 Nf3 d5", "Accepting the f-pawn invites White to develop with Nf3. ...d5 is a central counter, so calculate the open lines instead of trying to hold the pawn automatically.", "Take the pawn, then challenge White's centre."),
+        ex("e4 e5 Nc3 Nf6 f4", "d5 fxe5 Nxe4", "The central counter ...d5 challenges White before the attack develops. After fxe5, ...Nxe4 takes central space and asks White to prove the initiative.", "Challenge the centre before White consolidates e4.")), track="counter"),
+    Lesson("smith-morra-defence", "gambits", "Countering the Smith-Morra Gambit",
+           "Choose whether to accept the c-pawn or decline with central development against White's open lines.",
+           "White's compensation is rapid development. Keep the king safe and return material if needed to complete development.", (
+        ex("e4 c5 d4 cxd4 c3", "dxc3 Nxc3 Nc6", "Accepting gives Black an extra pawn, while White develops quickly with Nxc3. Bring pieces out and be prepared to return the pawn rather than lose time defending it.", "Take the pawn, then prioritize development."),
+        ex("e4 c5 d4 cxd4 c3", "Nf6 e5 Nd5", "Declining with ...Nf6 develops and attacks e4. White may gain space with e5, so move the knight to a useful square and keep challenging the centre.", "Develop with pressure on e4.")), track="counter"),
+    Lesson("albin-gambit-defence", "gambits", "Countering the Albin Countergambit",
+           "Meet Black's advanced d-pawn by accepting and restraining it, or decline the offer and develop safely.",
+           "The d-pawn gains space but can become a target. Avoid casual moves that let it cramp your pieces or support a kingside attack.", (
+        ex("d4 d5 c4 e5", "dxe5 d4 Nf3", "White accepts the offered pawn, and Black advances ...d4 to gain space. Develop and prepare to challenge the advanced pawn rather than treating it as permanently secure.", "Accept the pawn, then develop against the advanced passer."),
+        ex("d4 d5 c4 e5", "Nf3 e4 Ne5", "White declines the immediate capture and develops. If Black advances ...e4, Ne5 centralizes and prepares to challenge the pawn chain.", "Develop a knight before deciding whether to capture.")), track="counter"),
+    Lesson("budapest-gambit-defence", "gambits", "Countering the Budapest Gambit",
+           "After accepting e5, decide whether to hold it, return it for development, or use a central counter.",
+           "The knight attack on e5 is the point of the gambit. Defend the pawn without allowing Black to gain several tempi.", (
+        ex("d4 Nf6 c4 e5", "dxe5 Ng4 Bf4", "White accepts the pawn. Black attacks e5 with ...Ng4, so defend it with development and reassess whether holding the pawn is worth the time.", "Accept the pawn, then support it while developing."),
+        ex("d4 Nf6 c4 e5", "Nf3 d6 dxe5", "White declines the immediate capture and develops. After ...d6 supports the centre, White can capture e5 with better development and fewer tempi spent defending it.", "Develop first, then reconsider the central pawn.")), track="counter"),
+    Lesson("blackmar-diemer-defence", "gambits", "Countering the Blackmar-Diemer Gambit",
+           "Compare accepting the e-pawn with declining it while developing and preserving a sound king position.",
+           "White wants open lines and quick development. Avoid creating targets with unnecessary pawn grabs or weakening your king.", (
+        ex("d4 d5 e4", "dxe4 Nc3 Nf6", "Accepting the e-pawn is the main response. White develops with Nc3 and gains time, so develop and be ready to return material if White's pieces become active.", "Take the pawn, then complete development."),
+        ex("d4 d5 e4", "e6 Nc3 Nf6", "Declining with ...e6 supports d5 and keeps the centre sound. Develop while White has spent a tempo offering the pawn.", "Decline and keep a solid central structure.")), track="counter"),
+)
 LESSONS += (Lesson("exchange-workshop", "midgame", "Exchange decisions masterclass",
     "Decide when to trade, retreat, counterattack or keep tension across 24 practical positions.",
     "Calculate the resulting position and the opponent's forcing replies before committing.",

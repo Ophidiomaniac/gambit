@@ -10,14 +10,14 @@ import { CourseStageList } from "./CourseStageList";
 
 export type ConceptCategory = "gambits" | "traps" | "midgame" | "calculation" | "defense" | "structures";
 export const conceptPaths = {
-  gambits: { title: "Gambits", description: "Study pawn offers, compensation and the plans for both sides." },
+  gambits: { title: "Gambits", description: "Study each gambit from both perspectives: how to play it and how to meet it." },
   traps: { title: "Traps", description: "Spot tactical patterns, calculate the follow-up and learn how to avoid them." },
   midgame: { title: "Midgame strategies", description: "Build plans around pawn breaks, piece activity, exchanges and king safety." },
   calculation: { title: "Calculation and visualization", description: "Calculate forcing lines, track exchanges and visualize the resulting position." },
   defense: { title: "Defensive technique", description: "Recognise threats, trade attackers and keep your king safe." },
   structures: { title: "Pawn structures", description: "Understand pawn chains, isolated and hanging pawns, and passed-pawn plans." },
 };
-type Lesson = { stage_total?: number; difficulty: Difficulty; id: string; title: string; idea: string; started: boolean; stage: number; completed: number[] };
+type Lesson = { stage_total?: number; track?: "play" | "counter"; difficulty: Difficulty; id: string; title: string; idea: string; started: boolean; stage: number; completed: number[] };
 type CourseState = { stage: number; stages: string[]; completed: number[]; fen: string; last_uci: string | null;
   colour: "white" | "black"; done: boolean; cursor: number; line_length: number; attempts: number; correct: number;
   coach: string; reading: { title: string; body: string }[]; hint: string | null; wrong: boolean; unit: number; unit_count: number };
@@ -41,6 +41,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
   const [catalog, setCatalog] = useState<Lesson[]>([]), [lesson, setLesson] = useState<Lesson | null>(null);
   const [state, setState] = useState<CourseState | null>(null), [info, setInfo] = useState<BoardInfo | null>(null);
   const [selected, setSelected] = useState<string | null>(null), [promotion, setPromotion] = useState<string[]>([]);
+  const [gambitTrack, setGambitTrack] = useState<"play" | "counter">("play");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [hint, setHint] = useState(false);
   const [studyPosition, setStudyPosition] = useState<StudyPosition | null>(null);
   const path = conceptPaths[category];
@@ -92,14 +93,17 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
       <p>{path.description}</p></div></div>
     {error && <p className="error" role="alert">{error}</p>}
     {!lesson || !state ? <section className="card concept-catalog"><h2>{path.title} catalogue</h2>
-      <p className="hint">{path.description}</p><div className="opening-grid">{[
-        ...catalog.map(l=>({...l, opening:false, parent:""})),
-        ...(category==="gambits"?openingGambits.map(l=>({...l, opening:true})):[])
+      <p className="hint">{path.description}</p>{category==="gambits"&&<div className="gambit-track-tabs" role="group" aria-label="Gambit study perspective">
+        <button type="button" aria-pressed={gambitTrack==="play"} className={gambitTrack==="play"?"active":""} onClick={()=>setGambitTrack("play")}>Playing gambits</button>
+        <button type="button" aria-pressed={gambitTrack==="counter"} className={gambitTrack==="counter"?"active":""} onClick={()=>setGambitTrack("counter")}>Countering gambits</button>
+      </div>}<div className="opening-grid">{[
+        ...catalog.filter(l=>category!=="gambits"||(l.track??"play")===gambitTrack).map(l=>({...l, opening:false, parent:""})),
+        ...(category==="gambits"&&gambitTrack==="play"?openingGambits.map(l=>({...l, opening:true})):[])
       ].sort((a,b)=>Number(masterclasses.has(b.id))-Number(masterclasses.has(a.id))||a.difficulty.level-b.difficulty.level||a.difficulty.order-b.difficulty.order).map(l =>
         <article className={"lesson-item"+(masterclasses.has(l.id)?" pinned-lesson":"")} key={l.id}>
           <div className="lesson-title-row"><h3>{l.title}</h3>{masterclasses.has(l.id)&&<span className="pin-indicator" title="Pinned masterclass">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l5 5-3 1-4 5v3l-2 2-3-5-5-3 2-2h3l5-4 1-2zM9 15l-5 6"/></svg>
-            <span>Pinned</span></span>}</div>{l.opening&&<span className="pill">{l.parent}</span>}<p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
+            <span>Pinned</span></span>}</div><p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
           <div className="course-card-bottom"><span>{l.completed.length} / {l.opening?10:(l.stage_total??9)} stages</span>
             <button className="primary" disabled={busy} onClick={() => l.opening?onOpenGambit?.(l.id):void action(l, "open", l.completed.length === (l.stage_total??9) ? 0 : undefined)}>
               {l.completed.length === (l.opening?10:(l.stage_total??9)) ? "Revisit" : l.started ? "Resume" : "Start"}</button></div>

@@ -22,16 +22,22 @@ export function LearningsView(){
     }
   },[section]);
   useEffect(()=>{
-    Promise.all([fetch("/api/openings"),fetch("/api/training/endgames"),fetch("/api/learning"),fetch("/api/patterns")]).then(async ([a,b,c,d])=>{
-      if(!a.ok||!b.ok||!c.ok||!d.ok)throw new Error();
-      const [o,e,l,p]=await Promise.all([a.json(),b.json(),c.json(),d.json()]);
-      const gambits:Gambit[]=o.filter((x:Gambit)=>x.parent);
-      setOpeningGambits(gambits);
-      const next:Partial<Record<Section,number>>={openings:o.length-gambits.length,endgames:e.length,patterns:p.length};
-      for(const id of Object.keys(conceptPaths) as ConceptCategory[])
-        next[id]=l.filter((x:{category:string})=>x.category===id).length+(id==="gambits"?gambits.length:0);
-      setCounts(next);
-    }).catch(()=>{});
+    let live=true;
+    const load=async (url:string)=>{try{const r=await fetch(url);return r.ok?await r.json():null}catch{return null}};
+    Promise.all([load("/api/openings"),load("/api/training/endgames"),load("/api/learning"),load("/api/patterns")])
+      .then(([o,e,l,p])=>{
+        if(!live)return;
+        const gambits:Gambit[]=o?o.filter((x:Gambit)=>x.parent):[];
+        if(o)setOpeningGambits(gambits);
+        const next:Partial<Record<Section,number>>={};
+        if(o)next.openings=o.length-gambits.length;
+        if(e)next.endgames=e.length;
+        if(p)next.patterns=p.length;
+        if(l)for(const id of Object.keys(conceptPaths) as ConceptCategory[])
+          next[id]=l.filter((x:{category:string})=>x.category===id).length+(id==="gambits"?gambits.length:0);
+        setCounts(next);
+      });
+    return()=>{live=false};
   },[selectedGambit]);
   if(selectedGambit)return <><button className="back-learnings" onClick={()=>setSelectedGambit(null)}>← Gambits</button>
     <OpeningsView initialLessonId={selectedGambit} onExit={()=>setSelectedGambit(null)}/></>;
