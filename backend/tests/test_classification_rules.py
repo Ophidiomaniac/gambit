@@ -55,3 +55,17 @@ def test_pawn_ending_requires_verified_immediate_win(monkeypatch):
 
     monkeypatch.setattr(syzygy, "tables", lambda: WinningTable())
     assert decisive_pawn_sacrifice(board, move)
+
+
+@pytest.mark.parametrize("colour", [chess.WHITE, chess.BLACK])
+@pytest.mark.parametrize("gap,expected", [(0.14, "Best"), (0.16, "Great"), (0.20, "Great")])
+def test_great_requires_expected_points_gap(colour, gap, expected):
+    board = chess.Board()
+    if colour == chess.BLACK:
+        board.push_san("e4")
+    move = board.parse_san("a3" if colour else "a6")
+    alternative = board.parse_san("h3" if colour else "h6")
+    before = score(100, .65 if colour else .35)
+    second = score(0, .65 - gap if colour else .35 + gap)
+    lines = [{"uci": [move.uci()], **before}, {"uci": [alternative.uci()], **second}]
+    assert classify(board, move, before, before, lines)[0] == expected

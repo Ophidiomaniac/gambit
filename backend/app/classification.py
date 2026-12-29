@@ -1,7 +1,8 @@
 import math
 import chess
 
-CLASSIFIER_VERSION = "gambit-v4"
+CLASSIFIER_VERSION = "gambit-v5"
+GREAT_EXPECTED_POINTS_GAP = 0.15
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 BOOK_LINES = [
     "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7",
@@ -261,8 +262,7 @@ def classify(board, move, before, after, lines):
     elif brilliant:
         label = "Brilliant"
     elif (best and not forced and len(lines) > 1
-          and p_before - perspective(lines[1], colour) >= .10
-          and (before["numeric"] - lines[1]["numeric"]) * (1 if colour else -1) >= 100):
+          and p_before - perspective(lines[1], colour) >= GREAT_EXPECTED_POINTS_GAP):
         label = "Great"
     elif best or forced:
         label = "Best"

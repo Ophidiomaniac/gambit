@@ -140,7 +140,7 @@ def test_defended_pawn_fork_is_not_a_brilliant_sacrifice():
              {**second, "uci": ["g7g5"]}]
     assert not genuine_offer(board, move)
     assert not tactical_offer(board, move, lines[0])
-    assert classify(board, move, before, after, lines)[0] == "Great"
+    assert classify(board, move, before, after, lines)[0] == "Best"
 
 def test_coaching_progress_counts_saved_moves(client):
     from app.database import get_db
