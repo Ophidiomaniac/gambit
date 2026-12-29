@@ -145,3 +145,43 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
 .classification-table .classification-accuracy th,.classification-table .classification-accuracy td{padding-top:16px}
 
 .coach-voice-control{display:flex;align-items:center;gap:3px}.coach-voice-options{position:relative}.coach-voice-options summary{cursor:pointer;list-style:none;color:#a7c9bd;padding:4px 7px;border-radius:6px}.coach-voice-options summary::-webkit-details-marker{display:none}.coach-voice-options[open] label{position:absolute;right:0;top:100%;z-index:30;display:grid;gap:6px;width:240px;padding:12px;background:#202e31;border:1px solid #40524e;border-radius:9px;color:#c9dbd3;font-size:var(--type-small)}.coach-voice-options select{width:100%;padding:7px;font-size:var(--type-small)}
+
+/* The teacher sits beside the writing area in each narrated passage. */
+.teacher-icon{object-fit:contain}
+[data-coach-speech]{
+  position:relative;
+  min-height:80px;
+  padding:12px 14px 12px 78px;
+  border:1px solid #52665d;
+  border-radius:10px;
+  background:
+    radial-gradient(ellipse at 75% 15%,#43605544,transparent 65%),
+    linear-gradient(145deg,#263c34,#1b3029);
+  box-shadow:inset 0 0 14px #14282055,0 2px 5px #0b151733;
+  color:#e3ece0;
+}
+[data-coach-speech]::before{
+  content:"";
+  position:absolute;
+  left:7px;
+  bottom:6px;
+  width:61px;
+  height:72px;
+  background:url("./assets/teacher.svg") center bottom / contain no-repeat;
+  pointer-events:none;
+}
+.coach-speaking [data-narrating]::before{
+  animation:teacher-speaking .38s steps(1,end) infinite;
+}
+@keyframes teacher-speaking{
+  0%,100%{background-image:url("./assets/teacher.svg")}
+  50%{background-image:url("./assets/teacher-speaking.svg")}
+}
+[data-coach-speech] h4,[data-coach-speech] strong{color:#b8e5c9}
+@media(max-width:600px){
+  [data-coach-speech]{padding:10px 10px 10px 62px;min-height:66px}
+  [data-coach-speech]::before{width:47px;height:56px;left:6px;bottom:5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .coach-speaking [data-narrating]::before{animation:none}
+}

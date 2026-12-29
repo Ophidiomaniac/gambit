@@ -62,9 +62,13 @@ function installNarrator(){
   let active:{el:Element;text:string;offset:number;changed:number;speaking:boolean;token:number}|null=null;
   let generation=0;
   function stop(){
-    generation++;active=null;synth.cancel();document.body.classList.remove("coach-speaking");
+    generation++;active?.el.removeAttribute("data-narrating");active=null;synth.cancel();document.body.classList.remove("coach-speaking");
   }
-  function schedule(){clearTimeout(timer);timer=setTimeout(scan,100)}
+  function schedule(){
+    // Throttle rather than debounce. Continuous token updates must not
+    // postpone narration until the stream has finished.
+    if(timer===undefined)timer=setTimeout(()=>{timer=undefined;scan()},100);
+  }
   function scan(){
     if(read(preference)==="off"){if(active)stop();return}
     if(active){
@@ -87,7 +91,11 @@ function installNarrator(){
     // "3." is not spoken on its own while a stream is still arriving.
     const boundary=/(?:[!?]|(?<!\d)\.)(?:["'’”)]*)\s+/.exec(rest);
     const settled=Date.now()-state.changed>=800;
-    const length=boundary?boundary.index+boundary[0].length:settled?rest.length:0;
+    // Start on a natural phrase boundary even before a long sentence ends.
+    const phraseEnd=rest.length>=55?rest.lastIndexOf(" ",Math.min(80,rest.length-1)):-1;
+    const sentenceEnd=boundary?boundary.index+boundary[0].length:0;
+    const length=sentenceEnd&&(sentenceEnd<=80||phraseEnd<35)?sentenceEnd:
+      phraseEnd>=35?phraseEnd+1:settled?rest.length:0;
     if(length&&rest.slice(0,length).trim()){
       const end=state.offset+length;
       const utterance=new SpeechSynthesisUtterance(speechText(rest.slice(0,length).trim()));
@@ -95,15 +103,19 @@ function installNarrator(){
       else utterance.lang="en-IN";
       utterance.rate=0.95;
       state.speaking=true;
-      utterance.onstart=()=>{if(state.token===generation)document.body.classList.add("coach-speaking")};
+      utterance.onstart=()=>{if(state.token===generation){
+        state.el.setAttribute("data-narrating","");document.body.classList.add("coach-speaking");
+      }};
       utterance.onend=()=>{
         if(state.token!==generation)return;
-        state.offset=end;state.speaking=false;document.body.classList.remove("coach-speaking");schedule();
+        state.offset=end;state.speaking=false;state.el.removeAttribute("data-narrating");
+        document.body.classList.remove("coach-speaking");schedule();
       };
       utterance.onerror=()=>{
         if(state.token!==generation)return;
         // Skip this passage if speech is unavailable.
-        seen.push(fingerprint(state.text));active=null;document.body.classList.remove("coach-speaking");schedule();
+        seen.push(fingerprint(state.text));state.el.removeAttribute("data-narrating");
+        active=null;document.body.classList.remove("coach-speaking");schedule();
       };
       synth.speak(utterance);return;
     }
