@@ -32,10 +32,10 @@ export function speechText(text:string){
           +(promotion?" promotes to "+pieces[promotion]:"")+(check==="#"?", checkmate":check==="+"?", check":"");
       })
     .replace(/\b([a-h])x([a-h][1-8])(?:=([QRBN]))?([+#])?(?![\w])/g,
-      (_,from:string,to:string,promotion:string,check:string)=>"pawn from "+files[from]+" takes on "+square(to)
+      (_,from:string,to:string,promotion:string,check:string)=>files[from]+" takes on "+square(to)
         +(promotion?" and promotes to "+pieces[promotion]:"")+(check==="#"?", checkmate":check==="+"?", check":""))
     .replace(/\b([a-h][1-8])(?:=([QRBN]))?([+#])?(?![\w])/g,
-      (_,to:string,promotion:string,check:string)=>"pawn to "+square(to)
+      (_,to:string,promotion:string,check:string)=>square(to)
         +(promotion?" and promotes to "+pieces[promotion]:"")+(check==="#"?", checkmate":check==="+"?", check":""));
 }
 function englishVoices(){
@@ -98,15 +98,15 @@ function installNarrator(){
     const boundary=/(?:[!?]|(?<!\d)\.)(?:["'’”)]*)\s+/.exec(rest);
     const settled=Date.now()-state.changed>=800;
     const sentenceEnd=boundary?boundary.index+boundary[0].length:0;
-    let length=sentenceEnd&&sentenceEnd<=180?sentenceEnd:0;
-    if(!length&&rest.length>=85){
-      const commas=[...rest.slice(0,125).matchAll(/,\s+(?=\S)/g)];
+    let length=sentenceEnd&&sentenceEnd<=240?sentenceEnd:0;
+    if(!length&&rest.length>=110){
+      const commas=[...rest.slice(0,220).matchAll(/,\s+(?=\S)/g)];
       const comma=commas.filter(m=>(m.index??0)>=35).at(-1);
       if(comma)length=(comma.index??0)+comma[0].length;
     }
-    if(!length&&rest.length>=125){
-      let split=rest.lastIndexOf(" ",110);
-      while(split>35&&/(?:or|and|to|the|a|with|of|for|but)$/i.test(rest.slice(0,split))){
+    if(!length&&rest.length>=280){
+      let split=rest.lastIndexOf(" ",250);
+      while(split>35&&/\b(?:or|and|to|the|a|with|of|for|but)$/i.test(rest.slice(0,split))){
         split=rest.lastIndexOf(" ",split-1);
       }
       if(split>35)length=split+1;
