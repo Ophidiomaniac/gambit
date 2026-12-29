@@ -48,12 +48,11 @@ def report(db):
     retained_labels, retained_traits = Counter(), Counter()
     from ml.tactics.traits import stored_traits
     recent, phases, openings = [], {}, {}
-    move_class_history = []
     opening_report = {"white": {}, "black": {}}
     analyzed_games = 0
     incomplete_themes = 0
 
-    def add_summary(summary, colour, played_at):
+    def add_summary(summary, colour):
         nonlocal analyzed_games
         for side, labels in summary.get("labels", {}).items():
             by_player[side].update(labels)
@@ -61,8 +60,6 @@ def report(db):
                 counts.update(labels)
                 retained_labels.update(labels)
         if colour in ("white", "black"):
-            if played_at:
-                move_class_history.append({"date": played_at, "labels": summary.get("labels", {}).get(colour, {})})
             analyzed_games += 1
             retained_traits.update(summary.get("traits", {}))
             for name, values in summary.get("phases", {}).items():
@@ -91,7 +88,7 @@ def report(db):
         colour = owner_colour(db, game)
         moves = list(db.scalars(select(AnalyzedMove).where(AnalyzedMove.analysis_id == run.id)))
         available.update((run.id, move.ply) for move in moves if move.colour == colour and training.eligible(move))
-        add_summary(summarize(moves, colour), colour, game.played_at.isoformat())
+        add_summary(summarize(moves, colour), colour)
         link = db.scalar(select(AccountGame).where(AccountGame.game_id == game.id,
                                                   AccountGame.colour == colour).limit(1)) if colour else None
         outcome = game.owner_outcome or (link.outcome if link else None)
@@ -108,7 +105,7 @@ def report(db):
     for a in archives:
         if a.get("source_key") in reviewed_keys:
             continue
-        add_summary(a, a.get("colour"), a.get("played_at"))
+        add_summary(a, a.get("colour"))
         if not a.get("traits_complete", False):
             incomplete_themes += 1
         add_opening(a.get("opening"), a.get("opening_family"), a.get("colour"), a.get("outcome"))
@@ -190,7 +187,7 @@ def report(db):
             "overall_accuracy": round(100 * sum(counts[label] for label in counts if label.lower() in ACCURATE_LABELS) /
                                       max(1, sum(counts.values())), 1),
             "incomplete_theme_games": incomplete_themes,
-            "ratings": ratings, "move_class_history": move_class_history, "retained_labels": dict(retained_labels), "retained_traits": dict(retained_traits),
+            "ratings": ratings, "retained_labels": dict(retained_labels), "retained_traits": dict(retained_traits),
             "retained_moves": sum(retained_labels.values()), "owner_labels": dict(counts), "player_labels": {k: dict(v) for k, v in by_player.items()},
             "recent_games": recent[:20], "practice": {"attempts": len(attempts), "correct": correct},
             "training_progress": {"game_puzzles": {"total": game_puzzle_total, "solved": solved_count,

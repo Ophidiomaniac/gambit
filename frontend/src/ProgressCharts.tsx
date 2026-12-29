@@ -5,7 +5,7 @@ import { MoveClassChart } from "./MoveClassChart";
 
 export function ProgressCharts({report,duration,setDuration}:{report:Progress;duration:string;setDuration:(v:string)=>void}){
   return <><div className="profile-chart-grid"><RatingChart ratings={report.ratings} duration={duration} setDuration={setDuration}/>
-    <MoveClassChart history={report.move_class_history} duration={duration}/></div><p className="hint">{report.rating_note}</p></>;
+    <MoveClassChart counts={report.retained_labels}/></div><p className="hint">{report.rating_note}</p></>;
 }
 
 export function StudyReports({report}:{report:Progress}){

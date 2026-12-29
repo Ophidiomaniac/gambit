@@ -48,8 +48,6 @@ def test_archiving_and_reanalysis_replace_each_games_statistics(client):
             "name": "Scandinavian Defense", "games": 2, "wins": 1, "draws": 0, "losses": 1}
         assert before["opening_report"]["black"][0]["games"] == 1
         assert before["retained_labels"]["Blunder"] == 3
-        assert sum(row["labels"].get("Blunder", 0) for row in before["move_class_history"]) == 3
-        assert all(row["date"] for row in before["move_class_history"])
 
         old_id = runs[0].id
         retention.archive(db, runs[0])
@@ -74,8 +72,6 @@ def test_archiving_and_reanalysis_replace_each_games_statistics(client):
         assert changed["opening_report"] == before["opening_report"]
         assert changed["retained_labels"]["Blunder"] == 2
         assert changed["retained_labels"]["Best"] == 1
-        assert sum(row["labels"].get("Best", 0) for row in changed["move_class_history"]) == 1
-        assert len(changed["move_class_history"]) == 3
         assert sum(x["errors"] for x in changed["phases"].values()) == 2
 
         # Evicting it again keeps one summary with the replacement results.

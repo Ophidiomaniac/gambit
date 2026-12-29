@@ -1,5 +1,4 @@
 import React, { useId, useState } from "react";
-import { indiaDay } from "./indiaTime";
 import type { Progress } from "./progressApi";
 
 const classes=["Blunder","Miss","Mistake","Inaccuracy","Good","Book","Excellent","Best","Tricky","Great","Brilliant"];
@@ -25,18 +24,11 @@ function smoothPath(points:{x:number;y:number}[]){
   return path;
 }
 
-export function MoveClassChart({history,duration}:{history:Progress["move_class_history"];duration:string}){
+export function MoveClassChart({counts}:{counts:Progress["retained_labels"]}){
   const [active,setActive]=useState<number|null>(null);
   const id=useId().replaceAll(":","");
-  const today=Date.parse(indiaDay(new Date())+"T00:00:00Z");
-  const counts:Record<string,number>={};
-  for(const game of history??[]){
-    const day=Date.parse(indiaDay(game.date)+"T00:00:00Z");
-    if(!Number.isFinite(day)||day>today||(duration!=="All"&&day<today-(Number(duration)-1)*86400000))continue;
-    for(const [label,count] of Object.entries(game.labels))counts[label]=(counts[label]??0)+count;
-  }
-  const total=Object.values(counts).reduce((a,b)=>a+b,0);
-  const values=classes.map(c=>total?100*(counts[c]??0)/total:0);
+  const total=Object.values(counts??{}).reduce((a,b)=>a+b,0);
+  const values=classes.map(c=>total?100*(counts?.[c]??0)/total:0);
   const ceiling=Math.max(10,Math.ceil(Math.max(...values)/10)*10);
   const left=55,right=620,top=17,bottom=170;
   const x=(i:number)=>left+i*(right-left)/(classes.length-1);
@@ -51,9 +43,9 @@ export function MoveClassChart({history,duration}:{history:Progress["move_class_
     setActive(Math.max(0,Math.min(classes.length-1,Math.round((sx-left)/(right-left)*(classes.length-1)))));
   }
   return <section className="card move-class-chart"><h2>Move classification distribution</h2>
-    <p className="hint">Share of your analyzed moves in the selected rating duration.</p>
+    <p className="hint">Share of your moves across all analyzed games.</p>
     <p className="chart-count">{total.toLocaleString()} analyzed moves</p>
-    {!total?<p className="empty">No analyzed moves in this period.</p>:
+    {!total?<p className="empty">No analyzed moves yet.</p>:
       <div className="line-chart"><svg viewBox="0 0 640 260" role="img" tabIndex={0}
         aria-label="Move classification percentages from blunder to brilliant. Use arrow keys to inspect."
         onPointerMove={e=>inspect(e.clientX,e.currentTarget)} onPointerDown={e=>inspect(e.clientX,e.currentTarget)}
@@ -79,7 +71,7 @@ export function MoveClassChart({history,duration}:{history:Progress["move_class_
           <line x1={x(active)} x2={x(active)} y1={top} y2={bottom} stroke="#dce9e3" strokeDasharray="3 3"/>
           <rect x={tipX} y={tipY} width="145" height="42" rx="6" fill="#20312f" stroke="#658279"/>
           <text x={tipX+9} y={tipY+16} className="class-axis-label">{classes[active]}</text>
-          <text x={tipX+9} y={tipY+33} className="class-axis-label">{values[active].toFixed(1)}% · {counts[classes[active]]??0} moves</text>
+          <text x={tipX+9} y={tipY+33} className="class-axis-label">{values[active].toFixed(1)}% · {counts?.[classes[active]]??0} moves</text>
         </g>}
       </svg></div>}
   </section>;
