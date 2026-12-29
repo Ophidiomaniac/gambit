@@ -354,7 +354,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
               {(["white","black"] as const).map(c=>{
                 const ply=row[c],m=ply?moves[ply-1]:undefined;
                 return ply?<button key={c} className={"review-history-move "+(!branch&&index===ply?"active":"")} onClick={()=>mainGo(ply)}>
-                  <span className="review-move-san">{positions[ply]?.san}</span> {m&&<span className="review-classification"><small className={quality(m.label)}><MoveSymbol label={m.label}/> {m.label}</small>{m.accuracy!==undefined&&<span className="review-accuracy" title="Gambit move accuracy">{m.accuracy.toFixed(1)}%</span>}{m.lines?.[0]?.depth ? <span className="review-depth" title="Stockfish search depth">({m.lines[0].depth})</span> : null}</span>}</button>:<span key={c} className="blank">-</span>;
+                  <span className="review-move-san">{positions[ply]?.san}</span> {m&&<span className="review-classification"><small className={quality(m.label)}><MoveSymbol label={m.label}/> {m.label}</small>{m.lines?.[0]?.depth ? <span className="review-depth" title="Stockfish search depth">({m.lines[0].depth})</span> : null}</span>}</button>:<span key={c} className="blank">-</span>;
               })}</div>)}
           </div>
         </section>
@@ -366,10 +366,12 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <p className="hint">Board features of {selectedMove.san}.</p><div className="theme-pills">{selectedMove.traits.map(t=><span className="pill" key={t}>{t}</span>)}</div></section>}
         {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>
           </div>
-          <p className="hint">Counts show how each player's moves were classified.</p>
+          <p className="hint">Accuracy is the share of Book, Excellent, Best, Great, Brilliant and Tricky moves.</p>
           <table className="classification-table"><thead><tr><th>Class</th>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><th key={c}>{c==="white"?"White":"Black"} {meta?.colour===c&&"(You)"}</th>)}
-          </tr></thead><tbody>{[{name:"Standout",labels:["Brilliant","Great","Tricky"]},{name:"Progress",labels:["Best","Excellent","Good","Book"]},{name:"Issues",labels:["Inaccuracy","Mistake","Miss","Blunder"]}].flatMap(group=>group.labels.map((label,i)=><tr key={label}><td><span className={quality(label)}><MoveSymbol label={label}/> {label}</span></td>
+          </tr></thead><tbody><tr className="classification-accuracy"><th scope="row">Game accuracy</th>
+            {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><td key={c}>{run?.accuracy?.[c as "white"|"black"]==null?"-":run.accuracy[c as "white"|"black"]!.toFixed(1)+"%"}</td>)}
+            <td/></tr>{[{name:"Standout",labels:["Brilliant","Great","Tricky"]},{name:"Progress",labels:["Best","Excellent","Good","Book"]},{name:"Issues",labels:["Inaccuracy","Mistake","Miss","Blunder"]}].flatMap(group=>group.labels.map((label,i)=><tr key={label}><td><span className={quality(label)}><MoveSymbol label={label}/> {label}</span></td>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><td key={c}><button disabled={!counts[c as "white"|"black"][label]} onClick={()=>{
               const found=[...moves.slice(index),...moves.slice(0,index)].find(m=>m.colour===c&&m.label===label);
               if(found)mainGo(found.ply);

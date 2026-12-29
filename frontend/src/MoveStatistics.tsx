@@ -5,9 +5,9 @@ import { MoveSymbol } from "./Icon";
 
 const standard=["Brilliant","Great","Tricky","Best","Excellent","Good","Book","Inaccuracy","Mistake","Miss","Blunder"];
 const groups=[
-  {name:"Tactical strengths",kind:"strength",labels:["Fork","Pin","Skewer","Discovered attack","Sacrifice","Check","Capture"]},
-  {name:"Useful progress",kind:"progress",labels:["Castling","Promotion","Passed pawn","Development","Central control"]},
-  {name:"Risks and missed chances",kind:"risk",labels:["Hanging piece","Loose piece","King exposed","Missed tactic","Material or positional error"]},
+  {name:"Tactical strengths",kind:"strength",labels:["Fork","Pin","Skewer","Discovered attack","Discovered check","Double check","Sacrifice","Check","Capture"]},
+  {name:"Useful progress",kind:"progress",labels:["Castling","Promotion","Passed pawn","Development","Central control","Pawn break","Outpost","Rook on open file","Rook on semi-open file","Defends a piece"]},
+  {name:"Risks and missed chances",kind:"risk",labels:["Hanging piece","Loose piece","King exposed","Doubled pawns","Isolated pawn","Missed tactic","Material or positional error"]},
 ];
 export function MoveStatistics({report}:{report:Progress}){
   const total=report.retained_moves;
@@ -23,7 +23,7 @@ export function MoveStatistics({report}:{report:Progress}){
           </tr>)}</tbody>
           <tfoot><tr><th>Total</th><td>{total}</td><td>{total?"100%":"-"}</td></tr></tfoot>
         </table>
-        <p className="hint">Tricky is shown as a purple standout class.</p>
+
       </article>
       <article className="card move-theme-card"><h3>Tactical and positional themes</h3>
         <p className="hint">Themes can overlap. {report.incomplete_theme_games>0?"Some older archived games have board-only themes.":"They are tracked independently of move class."}</p>

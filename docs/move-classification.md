@@ -21,4 +21,6 @@ Sacrifice detection checks whether the opponent can capture the moved piece and 
 
 ## Accuracy
 
-New reviews display Gambit's per-move accuracy as 100 times one minus the drop in estimated winning probability, with the loss clamped to zero through one. Best and forced moves score 100 when evaluations are available. The profile averages the owner's moves, weighted by move count. Older compact archives without saved probabilities use their original error counts as an estimate. This is Gambit's own metric and differs from Chess.com's accuracy.
+Game accuracy is the percentage of a player's moves classified as Book, Excellent, Best, Great, Brilliant or Tricky. Good and all error labels do not count. Every classified move, including forced moves, is in the denominator. The profile uses the same rule across the owner's analyzed moves.
+
+This is a simple Gambit classification rate, and does not reproduce Chess.com's CAPS2. Older archived phase summaries lack per-phase class counts and use the share without recorded errors as an estimate.

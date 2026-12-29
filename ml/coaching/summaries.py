@@ -6,7 +6,7 @@ import chess
 import chess.pgn
 
 from ml.coaching.learner import ERRORS
-from app.classification import move_accuracy
+from app.classification import accurate_label
 from ml.coaching.tactics import phase
 from ml.tactics.traits import stored_traits
 
@@ -32,12 +32,9 @@ def summarize(moves, colour):
                 pass
         if move.label.lower() in {"blunder", "mistake", "miss"}:
             traits["Material or positional error"] += 1
-        bucket = phases.setdefault(phase(chess.Board(move.fen_before)), {"moves": 0, "errors": 0, "accuracy_sum": 0.0})
+        bucket = phases.setdefault(phase(chess.Board(move.fen_before)), {"moves": 0, "errors": 0, "correct": 0})
         bucket["moves"] += 1
-        best = bool(move.lines and move.lines[0].get("uci") and move.lines[0]["uci"][0] == move.uci)
-        accuracy = move_accuracy(move.before_score, move.after_score, move.colour == "white", move.forced, best)
-        bucket["accuracy_sum"] += accuracy if accuracy is not None else (
-            0 if not move.forced and move.label.lower() in ERRORS else 100)
+        bucket["correct"] += int(accurate_label(move.label))
         bucket["errors"] += int(not move.forced and move.label.lower() in ERRORS)
     return {"labels": {side: dict(values) for side, values in labels.items()},
             "phases": phases, "traits": dict(traits)}

@@ -349,6 +349,9 @@
 .opening-report-columns .opening-report-group{min-width:0}
 .overall-accuracy{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:15px 0;color:#bde6d5}
 .overall-accuracy span{font-weight:750;color:#75dbb4}
-.review-accuracy{font-size:var(--type-small);color:#9fd4bf;white-space:nowrap}
 .review-classification{flex-wrap:wrap}
 @media(max-width:850px){.opening-report-columns{grid-template-columns:1fr;gap:8px}}
+
+.move-stats-layout{align-items:stretch}
+.move-stats-layout>.card{height:100%}
+.classification-accuracy th,.classification-accuracy td{font-weight:750;color:#91dfbc;border-bottom:1px solid #3d5750;padding-bottom:7px}

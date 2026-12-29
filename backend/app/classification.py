@@ -283,11 +283,13 @@ def classify(board, move, before, after, lines):
     return label, int(cp_loss), forced
 
 
-def move_accuracy(before, after, colour, forced=False, best=False):
-    """Gambit score based on the loss in estimated winning probability."""
-    if not before or not after or "white_probability" not in before or "white_probability" not in after:
-        return None
-    if forced or best:
-        return 100.0
-    loss = max(0.0, perspective(before, colour) - perspective(after, colour))
-    return round(100 * (1 - min(1.0, loss)), 1)
+ACCURATE_LABELS = frozenset({"book", "excellent", "best", "great", "brilliant", "tricky"})
+
+
+def accurate_label(label):
+    return label.lower() in ACCURATE_LABELS
+
+
+def accuracy_percent(labels):
+    labels = list(labels)
+    return round(100 * sum(accurate_label(label) for label in labels) / len(labels), 1) if labels else None

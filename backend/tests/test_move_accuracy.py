@@ -1,15 +1,8 @@
-from app.classification import move_accuracy
+from app.classification import accurate_label, accuracy_percent
 
 
-def test_move_accuracy_uses_mover_perspective():
-    before = {"white_probability": .7}
-    after = {"white_probability": .6}
-    assert move_accuracy(before, after, True) == 90.0
-    assert move_accuracy(before, after, False) == 100.0
-    assert move_accuracy(after, before, False) == 90.0
-    assert move_accuracy(before, after, True, best=True) == 100.0
-
-
-def test_missing_scores_do_not_invent_accuracy():
-    assert move_accuracy({}, {}, True) is None
-    assert move_accuracy(None, {}, False, forced=True) is None
+def test_accuracy_counts_only_qualifying_classes():
+    assert all(accurate_label(x) for x in ("Book", "Excellent", "Best", "Great", "Brilliant", "Tricky"))
+    assert not any(accurate_label(x) for x in ("Good", "Inaccuracy", "Mistake", "Miss", "Blunder"))
+    assert accuracy_percent(["Best", "Good", "Book", "Blunder"]) == 50.0
+    assert accuracy_percent([]) is None

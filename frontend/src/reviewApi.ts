@@ -2,14 +2,14 @@ import { readCoachStream } from "./coachStream";
 export type ReviewScore={cp:number|null;mate:number|null;numeric:number;white_probability:number};
 export type ReviewLine=ReviewScore & {san:string[];uci:string[];depth:number|null};
 export type ReviewedMove={ply:number;fen_before:string;fen_after:string;san:string;uci:string;colour:"white"|"black";
-  move_number:number;before_score:ReviewScore;after_score:ReviewScore;lines:ReviewLine[];after_lines?:ReviewLine[]|null;label:string;cp_loss:number;forced:boolean;accuracy?:number;traits:string[]};
+  move_number:number;before_score:ReviewScore;after_score:ReviewScore;lines:ReviewLine[];after_lines?:ReviewLine[]|null;label:string;cp_loss:number;forced:boolean;traits:string[]};
 export type ReviewRun={id:number;game_id:number;version:number;status:string;mode:string;engine:string|null;
   completed:number;total:number;coach_progress?:{completed:number;total:number};error:string|null;created_at:string;finished_at:string|null;settings:Record<string,unknown>};
 import type { Annotation } from "./ContinuationLines";
 export type StudyLine={id:number;root_ply:number;kind:string;moves:string[];title:string;annotations?:Annotation[]|null};
 export type CoachStep={title:string;body:string;line_id:number|null;human_rating?:number;human_pending?:boolean;
   section?:string;page?:number;pages?:number;lines?:string[];line_ready?:boolean};
-export type ReviewDetail=ReviewRun & {moves:ReviewedMove[];branches:StudyLine[];coaching:Record<string,{steps:CoachStep[];model:string}>};
+export type ReviewDetail=ReviewRun & {accuracy?:{white:number|null;black:number|null};moves:ReviewedMove[];branches:StudyLine[];coaching:Record<string,{steps:CoachStep[];model:string}>};
 export async function reviewRequest<T>(path:string,body?:unknown):Promise<T>{
   const response=await fetch("/api/reviews/"+path,body===undefined?undefined:{
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)

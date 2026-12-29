@@ -5,7 +5,9 @@ from functools import lru_cache
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
 TRAITS = ("Fork", "Pin", "Skewer", "Discovered attack", "Sacrifice", "Check", "Capture",
           "Castling", "Promotion", "Passed pawn", "Development", "Central control", "Quiet move",
-          "Hanging piece", "Loose piece", "King exposed")
+          "Hanging piece", "Loose piece", "King exposed", "Double check", "Discovered check",
+          "Pawn break", "Rook on open file", "Rook on semi-open file", "Outpost",
+          "Defends a piece", "Doubled pawns", "Isolated pawn")
 
 
 def move_traits(board, move, continuation=()):
@@ -85,6 +87,45 @@ def move_traits(board, move, continuation=()):
                         break
         except ValueError:
             pass
+    if check:
+        if len(after.checkers()) >= 2:
+            tags.add("Double check")
+        if after.king(not side) not in after.attacks(move.to_square):
+            tags.add("Discovered check")
+    if piece == chess.PAWN:
+        file = chess.square_file(move.to_square)
+        if not capture and any(after.color_at(sq) == (not side) and after.piece_type_at(sq) == chess.PAWN
+                               for sq in after.attacks(move.to_square)):
+            tags.add("Pawn break")
+        file_pawns = [sq for sq in after.pieces(chess.PAWN, side) if chess.square_file(sq) == file]
+        before_file = chess.square_file(move.from_square)
+        if len(file_pawns) >= 2 and before_file != file:
+            tags.add("Doubled pawns")
+        def isolated(position, square):
+            return not any(abs(chess.square_file(p) - chess.square_file(square)) == 1
+                           for p in position.pieces(chess.PAWN, side))
+        if isolated(after, move.to_square) and not isolated(board, move.from_square):
+            tags.add("Isolated pawn")
+    if piece == chess.ROOK:
+        file = chess.square_file(move.to_square)
+        own = any(chess.square_file(sq) == file for sq in after.pieces(chess.PAWN, side))
+        enemy = any(chess.square_file(sq) == file for sq in after.pieces(chess.PAWN, not side))
+        if not own:
+            tags.add("Rook on semi-open file" if enemy else "Rook on open file")
+    if piece in (chess.KNIGHT, chess.BISHOP):
+        rank = chess.square_rank(move.to_square)
+        supported = any(after.piece_type_at(sq) == chess.PAWN and after.color_at(sq) == side
+                        for sq in after.attackers(side, move.to_square))
+        can_challenge = any(abs(chess.square_file(sq) - chess.square_file(move.to_square)) == 1
+                            and (chess.square_rank(sq) > rank if side else chess.square_rank(sq) < rank)
+                            for sq in after.pieces(chess.PAWN, not side))
+        if (rank >= 4 if side else rank <= 3) and supported and not can_challenge:
+            tags.add("Outpost")
+    if any(after.color_at(sq) == side and after.piece_type_at(sq) in
+           (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN)
+           and after.is_attacked_by(not side, sq) and not board.is_attacked_by(side, sq)
+           for sq in after.attacks(move.to_square)):
+        tags.add("Defends a piece")
     if check: tags.add("Check")
     if capture: tags.add("Capture")
     if castle: tags.add("Castling")
