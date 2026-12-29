@@ -383,7 +383,7 @@
 
 /* Keep classification badges legible across tables and board overlays. */
 .quality[class*="q-"]{color:#fff}
-.q-inaccuracy{background:#a17b20;color:#fff}
+.q-inaccuracy{background:#b18b18;color:#fff}
 .q-mistake{background:#c46520;color:#fff}
 .q-miss{background:#b64c2e;color:#fff}
 
