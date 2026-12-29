@@ -269,18 +269,26 @@ def format_explanation(payload):
     if not payload:
         return None
     inferences, model, facts = payload
-    try:
-        text, _ = coach_chain.present("review", inferences)
-        data = coach_chain.parse_object(text)
-        played = [prompts.future_wording(line, facts) for line in
-                  review_lines(data.get("played", data.get("wrong")))]
-        alternative = [prompts.future_wording(line, facts) for line in
-                       review_lines(data.get("alternative", data.get("better")))]
-        played, alternative = preserve_review_lines(played, alternative, facts)
-        return played, alternative, model
-    except (llm.CoachUnavailable, ValueError, KeyError, TypeError) as exc:
-        log.warning("Coach formatting failed (%s)", type(exc).__name__)
-        return None
+    for attempt in range(llm.MAX_ATTEMPTS):
+        try:
+            text, _ = coach_chain.present("review", inferences, retry=attempt > 0)
+            data = coach_chain.parse_object(text)
+            played = [prompts.future_wording(line, facts) for line in
+                      review_lines(data.get("played", data.get("wrong")))]
+            alternative = [prompts.future_wording(line, facts) for line in
+                           review_lines(data.get("alternative", data.get("better")))]
+            played, alternative = preserve_review_lines(played, alternative, facts)
+            return played, alternative, model
+        except llm.CoachUnavailable:
+            # The HTTP client has already exhausted its transport retries.
+            log.warning("Coach formatter request failed after transport retries")
+            return None
+        except (ValueError, KeyError, TypeError) as exc:
+            log.warning("Invalid coach formatting (%s: %s), attempt %s/%s",
+                        type(exc).__name__, str(exc)[:120], attempt + 1, llm.MAX_ATTEMPTS)
+            if attempt + 1 < llm.MAX_ATTEMPTS:
+                time.sleep(min(.5 * 2 ** attempt, 2))
+    return None
 
 
 def generate_explanation(move, learner_colour):

@@ -2,6 +2,8 @@
 import json
 import os
 import re
+import time
+import logging
 from threading import BoundedSemaphore
 from functools import lru_cache
 from pathlib import Path
@@ -163,9 +165,17 @@ def inference_messages(task, data):
     ]
 
 
-def infer(task, data):
+class InvalidInference(llm.CoachUnavailable):
+    """The request succeeded but its evidence output failed validation."""
+
+
+def _infer_once(task, data, retry=False):
     sources = evidence_sources(task, data)
     messages = inference_messages(task, data)
+    if retry:
+        messages.append({"role": "user", "content":
+            "The previous output failed validation. Return only a complete JSON object with an inferences list. "
+            "Each inference must contain a concise inference string and valid evidence source IDs from the input."})
     try:
         offline = task in ("review", "lesson")
         # llama.cpp's reasoning budget is a hint. Some supported chat templates
@@ -215,7 +225,20 @@ def infer(task, data):
         core += position_observations(task, inference_payload(task, data)["evidence"])
         return core + checked, model
     except (ValueError, TypeError, KeyError) as exc:
-        raise llm.CoachUnavailable("The coach could not produce supported inferences.") from exc
+        raise InvalidInference("The coach could not produce supported inferences.") from exc
+
+
+def infer(task, data):
+    # Transport failures already have their own bounded retries in llm.complete.
+    attempts = llm.MAX_ATTEMPTS if task == "review" else 1
+    for attempt in range(attempts):
+        try:
+            return _infer_once(task, data, retry=attempt > 0)
+        except InvalidInference:
+            if attempt == attempts - 1:
+                raise
+            logging.getLogger(__name__).warning("Invalid review inference; retry %s/%s", attempt + 1, attempts - 1)
+            time.sleep(min(.5 * 2 ** attempt, 2))
 
 
 def format_messages(task, inferences):
@@ -226,9 +249,14 @@ def format_messages(task, inferences):
     ]
 
 
-def present(task, inferences):
+def present(task, inferences, retry=False):
+    messages = format_messages(task, inferences)
+    if retry:
+        messages.append({"role": "user", "content":
+            'The previous format failed validation. Return only valid JSON with non-empty "played" and '
+            '"alternative" strings, each containing one to eight short sentences.'})
     with _format_slots:
-        return llm.complete(format_messages(task, inferences), max_tokens=8192 if task == "lesson" else 512 if task == "review" else 256,
+        return llm.complete(messages, max_tokens=8192 if task == "lesson" else 512 if task == "review" else 256,
                             reasoning_budget=0, reasoning_effort="none",
                             visible_limit=30000 if task == "lesson" else 6000)
 
