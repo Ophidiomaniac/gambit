@@ -194,15 +194,18 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
   width:102px;
   height:96px;
   z-index:1;
-  background:url("./assets/teacher.svg") center bottom / contain no-repeat;
+  background-image:url("./assets/teacher.svg"),url("./assets/teacher-pointer.svg");
+  background-position:center bottom,center bottom;
+  background-size:contain,contain;
+  background-repeat:no-repeat;
   pointer-events:none;
 }
 .coach-speaking [data-narrating]::before{
   animation:teacher-speaking .38s steps(1,end) infinite;
 }
 @keyframes teacher-speaking{
-  0%,100%{background-image:url("./assets/teacher.svg")}
-  50%{background-image:url("./assets/teacher-speaking.svg")}
+  0%,100%{background-image:url("./assets/teacher.svg"),url("./assets/teacher-pointer.svg")}
+  50%{background-image:url("./assets/teacher-speaking.svg"),url("./assets/teacher-pointer.svg")}
 }
 [data-coach-speech] h4,[data-coach-speech] strong{color:#c4e3c9}
 .review-view .lesson-content[data-coach-speech],
@@ -219,4 +222,29 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
 }
 @media(prefers-reduced-motion:reduce){
   .coach-speaking [data-narrating]::before{animation:none}
+}
+
+[data-tapping="1"]{--tap-count:1}
+[data-tapping="2"]{--tap-count:2}
+[data-tapping="3"]{--tap-count:3}
+[data-tapping]::before{animation:teacher-tap .32s ease-in-out var(--tap-count)}
+.coach-speaking [data-narrating][data-tapping]::before{
+  animation:teacher-speaking .38s steps(1,end) infinite,teacher-tap .32s ease-in-out var(--tap-count);
+}
+@keyframes teacher-tap{
+  0%,100%{background-position:center bottom,center bottom}
+  50%{background-position:center bottom,calc(50% + 4px) calc(100% - 5px)}
+}
+.chalk-quality[class*="q-"]{background:transparent!important;padding:0;border-radius:0;font-weight:700}
+.chalk-quality.q-brilliant{color:#74e0df!important}
+.chalk-quality.q-great{color:#8dbbff!important}
+.chalk-quality.q-tricky{color:#c9a4ff!important}
+.chalk-quality.q-inaccuracy{color:#efd05d!important}
+.chalk-quality.q-mistake{color:#ffad6c!important}
+.chalk-quality.q-miss{color:#ff9679!important}
+.chalk-quality.q-blunder{color:#ff817d!important}
+.chalk-quality.q-good,.chalk-quality.q-excellent,.chalk-quality.q-best{color:#a7e8b2!important}
+.chalk-quality.q-book{color:#e4b48c!important}
+@media(prefers-reduced-motion:reduce){
+  [data-tapping]::before,.coach-speaking [data-narrating][data-tapping]::before{animation:none}
 }

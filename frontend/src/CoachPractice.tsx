@@ -136,10 +136,13 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
         </section>
         <aside className="panels"><section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
           <h3>{result?.correct?"Position solved":result?"Try again":"Your task"}</h3>
-          {!result&&item.label&&<p className="hint">{item.label==="Miss"?"You missed an opportunity here.":<>Your move was <strong className={quality(item.label)}>{item.label}</strong>.</>} The red arrow shows your original move.</p>}
-          {!result&&<p>Find the strongest move for {item.colour}. Look for threats and the opponent's best reply.</p>}
-          {result&&!result.correct&&<p>Review the explanation, then retry the position.</p>}
-          {result?.correct&&!comment&&<p>You can explore further moves on the board. I'll explain each move you try.</p>}
+          {!result&&<p data-coach-speech className="coach-task-board">
+            {item.label&&<><strong className={"chalk-quality "+quality(item.label)}>{item.label}</strong>
+              {item.label==="Miss"?" · You missed an opportunity here.":" · Your original move."} The red arrow shows your original move. </>}
+            Find the strongest move for {item.colour}. Look for threats and the opponent's best reply.
+          </p>}
+          {result&&!result.correct&&<p data-coach-speech>Review the explanation, then retry the position.</p>}
+          {result?.correct&&!comment&&<p data-coach-speech>You can explore further moves on the board. I'll explain each move you try.</p>}
           {comment&&<p data-coach-speech className="lesson-content" role="status">{comment}</p>}
           {commentBusy&&<p className="hint">Coach is reviewing the move…</p>}
           {result?.correct&&<label className="switch"><input type="checkbox" checked={showLines} onChange={e=>setShowLines(e.target.checked)}/>Show lines</label>}

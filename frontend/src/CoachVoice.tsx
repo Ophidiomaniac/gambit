@@ -138,7 +138,31 @@ function installNarrator(){
     synth.removeEventListener("voiceschanged",schedule);stop()};
 }
 
+// Occasional gestures are independent of audio and never run off screen.
+function installTeacherGestures(){
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return ()=>{};
+  let next:ReturnType<typeof setTimeout>|undefined, end:ReturnType<typeof setTimeout>|undefined;
+  let gesturing:Element|null=null;
+  function schedule(){next=setTimeout(tap,2000+Math.random()*3000)}
+  function tap(){
+    const visible=Array.from(document.querySelectorAll("[data-coach-speech]")).filter(el=>{
+      const r=el.getBoundingClientRect();
+      return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight&&!el.closest("[hidden]");
+    });
+    gesturing=visible.find(el=>el.hasAttribute("data-narrating"))??visible[0]??null;
+    if(gesturing){
+      const count=1+Math.floor(Math.random()*3);
+      gesturing.setAttribute("data-tapping",String(count));
+      end=setTimeout(()=>{gesturing?.removeAttribute("data-tapping");gesturing=null},count*320+30);
+    }
+    schedule();
+  }
+  schedule();
+  return ()=>{clearTimeout(next);clearTimeout(end);gesturing?.removeAttribute("data-tapping")};
+}
+
 export function CoachVoiceControl(){
+  useEffect(()=>installTeacherGestures(),[]);
   const [enabled,setEnabled]=useState(()=>read(preference)!=="off");
   const [voices,setVoices]=useState<SpeechSynthesisVoice[]>(()=>englishVoices());
   const [voiceUri,setVoiceUri]=useState(()=>read(voiceKey)??"");
