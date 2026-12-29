@@ -143,3 +143,5 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
 .classification-table .classification-phase th,.classification-table .classification-phase td{font-size:var(--type-small);color:#adcbc0;padding:3px 5px}.classification-table .classification-phase th{text-align:left;padding-left:0}
 
 .classification-table .classification-accuracy th,.classification-table .classification-accuracy td{padding-top:16px}
+
+.coach-voice-control{display:flex;align-items:center;gap:3px}.coach-voice-options{position:relative}.coach-voice-options summary{cursor:pointer;list-style:none;color:#a7c9bd;padding:4px 7px;border-radius:6px}.coach-voice-options summary::-webkit-details-marker{display:none}.coach-voice-options[open] label{position:absolute;right:0;top:100%;z-index:30;display:grid;gap:6px;width:240px;padding:12px;background:#202e31;border:1px solid #40524e;border-radius:9px;color:#c9dbd3;font-size:var(--type-small)}.coach-voice-options select{width:100%;padding:7px;font-size:var(--type-small)}

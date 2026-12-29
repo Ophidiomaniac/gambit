@@ -15,70 +15,144 @@ function visibleText(el:Element){
   return (el.textContent??"").replace(/\s+/g," ").trim();
 }
 
-// One narrator for all coach views. Completed passages are remembered locally.
+const voiceKey="gambit-coach-voice-uri";
+const files:Record<string,string>={a:"A",b:"B",c:"C",d:"D",e:"E",f:"F",g:"G",h:"H"};
+const ranks=["","one","two","three","four","five","six","seven","eight"];
+const pieces:Record<string,string>={K:"king",Q:"queen",R:"rook",B:"bishop",N:"knight"};
+function square(s:string){return files[s[0]]+" "+ranks[Number(s[1])]}
+export function speechText(text:string){
+  return text
+    .replace(/\b(?:O|0)-(?:O|0)-(?:O|0)\b/g,"castle queenside")
+    .replace(/\b(?:O|0)-(?:O|0)\b/g,"castle kingside")
+    .replace(/\b([KQRBN])([a-h1-8]{0,2})(x?)([a-h][1-8])(?:=([QRBN]))?([+#])?(?![\w])/g,
+      (_,piece:string,origin:string,capture:string,to:string,promotion:string,check:string)=>{
+        const from=origin?(" from "+[...origin].map(c=>files[c]||ranks[Number(c)]).join(" ")):"";
+        return pieces[piece]+from+(capture?" takes on ":" to ")+square(to)
+          +(promotion?" promotes to "+pieces[promotion]:"")+(check==="#"?", checkmate":check==="+"?", check":"");
+      })
+    .replace(/\b([a-h])x([a-h][1-8])(?:=([QRBN]))?([+#])?(?![\w])/g,
+      (_,from:string,to:string,promotion:string,check:string)=>"pawn from "+files[from]+" takes on "+square(to)
+        +(promotion?" and promotes to "+pieces[promotion]:"")+(check==="#"?", checkmate":check==="+"?", check":""))
+    .replace(/\b([a-h][1-8])(?:=([QRBN]))?([+#])?(?![\w])/g,
+      (_,to:string,promotion:string,check:string)=>"pawn to "+square(to)
+        +(promotion?" and promotes to "+pieces[promotion]:"")+(check==="#"?", checkmate":check==="+"?", check":""));
+}
+function englishVoices(){
+  if(!supported())return [];
+  return window.speechSynthesis.getVoices().filter(v=>/^en(?:-|_)/i.test(v.lang));
+}
+function voiceRank(v:SpeechSynthesisVoice){
+  const natural=/natural|neural|premium|enhanced|google|siri/i.test(v.name)?10:0;
+  const accent=/^en[-_]IN$/i.test(v.lang)?3:/^en[-_]GB$/i.test(v.lang)?2:1;
+  return natural+accent;
+}
+function chooseVoice(){
+  const voices=englishVoices();
+  return voices.find(v=>v.voiceURI===read(voiceKey))??voices.sort((a,b)=>voiceRank(b)-voiceRank(a))[0];
+}
+
+// Narrate complete sentences as they arrive. Appended text never interrupts
+// the current utterance; leaving a coach passage cancels its remaining speech.
 function installNarrator(){
   if(!supported())return ()=>{};
   const synth=window.speechSynthesis;
   let seen:string[]=[];
   try{seen=JSON.parse(read(historyKey)??"[]");if(!Array.isArray(seen))seen=[]}catch{seen=[]}
   let timer:ReturnType<typeof setTimeout>|undefined;
-  let active:{el:Element;text:string;token:number}|null=null, generation=0;
+  let active:{el:Element;text:string;offset:number;changed:number;speaking:boolean;token:number}|null=null;
+  let generation=0;
   function stop(){
     generation++;active=null;synth.cancel();document.body.classList.remove("coach-speaking");
   }
+  function schedule(){clearTimeout(timer);timer=setTimeout(scan,100)}
   function scan(){
     if(read(preference)==="off"){if(active)stop();return}
-    const elements=Array.from(document.querySelectorAll("[data-coach-speech]"));
-    if(active&&(!active.el.isConnected||visibleText(active.el)!==active.text))stop();
-    if(active)return;
-    for(const el of elements){
-      const text=visibleText(el), key=fingerprint(text);
-      if(!text||seen.includes(key))continue;
-      const token=++generation;
-      active={el,text,token};
-      const utterance=new SpeechSynthesisUtterance(text);
-      utterance.rate=1;
-      utterance.onstart=()=>{if(token===generation)document.body.classList.add("coach-speaking")};
+    if(active){
+      const current=visibleText(active.el);
+      if(!active.el.isConnected||!current.startsWith(active.text)){stop()}
+      else if(current!==active.text){active.text=current;active.changed=Date.now()}
+    }
+    if(!active){
+      for(const el of Array.from(document.querySelectorAll("[data-coach-speech]"))){
+        const text=visibleText(el);
+        if(!text||seen.includes(fingerprint(text))||/^Coach is (preparing|reviewing)/i.test(text))continue;
+        active={el,text,offset:0,changed:Date.now(),speaking:false,token:++generation};break;
+      }
+    }
+    if(!active)return;
+    const state=active;
+    if(state.speaking)return;
+    const rest=state.text.slice(state.offset);
+    // A sentence boundary requires whitespace, so a move number such as
+    // "3." is not spoken on its own while a stream is still arriving.
+    const boundary=/(?:[!?]|(?<!\d)\.)(?:["'’”)]*)\s+/.exec(rest);
+    const settled=Date.now()-state.changed>=800;
+    const length=boundary?boundary.index+boundary[0].length:settled?rest.length:0;
+    if(length&&rest.slice(0,length).trim()){
+      const end=state.offset+length;
+      const utterance=new SpeechSynthesisUtterance(speechText(rest.slice(0,length).trim()));
+      const voice=chooseVoice();if(voice){utterance.voice=voice;utterance.lang=voice.lang}
+      else utterance.lang="en-IN";
+      utterance.rate=0.95;
+      state.speaking=true;
+      utterance.onstart=()=>{if(state.token===generation)document.body.classList.add("coach-speaking")};
       utterance.onend=()=>{
-        if(token!==generation)return;
-        seen=[...seen.filter(x=>x!==key),key].slice(-500);
-        write(historyKey,JSON.stringify(seen));
-        active=null;document.body.classList.remove("coach-speaking");schedule();
+        if(state.token!==generation)return;
+        state.offset=end;state.speaking=false;document.body.classList.remove("coach-speaking");schedule();
       };
       utterance.onerror=()=>{
-        if(token!==generation)return;
-        // Avoid repeated retries when a browser has no available voice.
-        active=null;document.body.classList.remove("coach-speaking");
+        if(state.token!==generation)return;
+        // Skip this passage if speech is unavailable.
+        seen.push(fingerprint(state.text));active=null;document.body.classList.remove("coach-speaking");schedule();
       };
-      synth.speak(utterance);
-      return;
+      synth.speak(utterance);return;
     }
+    if(settled&&state.offset>=state.text.length){
+      const key=fingerprint(state.text);
+      seen=[...seen.filter(x=>x!==key),key].slice(-500);
+      write(historyKey,JSON.stringify(seen));active=null;schedule();return;
+    }
+    schedule();
   }
-  function schedule(){clearTimeout(timer);timer=setTimeout(scan,900)}
   const observer=new MutationObserver(schedule);
   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden"]});
   window.addEventListener("gambit-voice-change",schedule);
-  // Some browsers allow speech only after a user gesture.
   window.addEventListener("pointerdown",scan,{once:true});
   window.addEventListener("keydown",scan,{once:true});
+  synth.addEventListener("voiceschanged",schedule);
   schedule();
   return ()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener("gambit-voice-change",schedule);
-    window.removeEventListener("pointerdown",scan);window.removeEventListener("keydown",scan);stop()};
+    window.removeEventListener("pointerdown",scan);window.removeEventListener("keydown",scan);
+    synth.removeEventListener("voiceschanged",schedule);stop()};
 }
 
 export function CoachVoiceControl(){
   const [enabled,setEnabled]=useState(()=>read(preference)!=="off");
-  useEffect(()=>installNarrator(),[]);
+  const [voices,setVoices]=useState<SpeechSynthesisVoice[]>(()=>englishVoices());
+  const [voiceUri,setVoiceUri]=useState(()=>read(voiceKey)??"");
+  useEffect(()=>{
+    const stop=installNarrator();
+    if(!supported())return stop;
+    const update=()=>setVoices(englishVoices());
+    window.speechSynthesis.addEventListener("voiceschanged",update);update();
+    return ()=>{window.speechSynthesis.removeEventListener("voiceschanged",update);stop()};
+  },[]);
   function toggle(){
     const next=!enabled;write(preference,next?"on":"off");setEnabled(next);
     if(supported()){
       window.speechSynthesis.cancel();
-      // A gesture helps browsers that require user activation for speech.
       if(next)window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
     }
     window.dispatchEvent(new Event("gambit-voice-change"));
   }
-  return <button className="coach-voice-toggle" type="button" aria-pressed={enabled}
-    disabled={!supported()} title={supported()?"Read new coach explanations aloud":"Speech is unavailable in this browser"}
-    onClick={toggle}>Voice {enabled?"on":"off"}</button>;
+  return <div className="coach-voice-control">
+    <button className="coach-voice-toggle" type="button" aria-pressed={enabled}
+      disabled={!supported()} title={supported()?"Read new coach explanations aloud":"Speech is unavailable in this browser"}
+      onClick={toggle}>Voice {enabled?"on":"off"}</button>
+    {supported()&&<details className="coach-voice-options"><summary aria-label="Choose coach voice" title="Choose coach voice">⋯</summary>
+      <label>Coach voice<select value={voiceUri} onChange={e=>{
+        const value=e.target.value;write(voiceKey,value);setVoiceUri(value);
+      }}><option value="">Automatic</option>{voices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select></label>
+    </details>}
+  </div>;
 }
