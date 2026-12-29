@@ -21,6 +21,6 @@ Sacrifice detection checks whether the opponent can capture the moved piece and 
 
 ## Accuracy
 
-Game accuracy is the percentage of a player's moves classified as Book, Excellent, Best, Great, Brilliant or Tricky. Good and all error labels do not count. Every classified move, including forced moves, is in the denominator. The profile uses the same rule across the owner's analyzed moves.
+Game accuracy is the average credit across a player's moves. Book, Excellent, Best, Great, Brilliant and Tricky earn 1 point each. Good earns 0.5 points. Error labels earn 0 points. Every classified move, including forced moves, is in the denominator. The profile uses the same rule across the owner's analyzed moves.
 
 This is a simple Gambit classification rate, and does not reproduce Chess.com's CAPS2. Older archived phase summaries lack per-phase class counts and use the share without recorded errors as an estimate.

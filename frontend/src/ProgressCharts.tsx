@@ -14,7 +14,7 @@ export function StudyReports({report}:{report:Progress}){
     <p className="hint">Your analyzed move accuracy by game phase.</p>
     <div className="overall-accuracy"><strong>Overall move accuracy</strong><span>{total?report.overall_accuracy.toFixed(1)+"%":"0%"}</span></div>
     <h3>Game phases</h3>
-    <p className="hint">Accuracy is the share of Book, Excellent, Best, Great, Brilliant and Tricky moves. Older archived phase summaries may use an estimate.</p>
+    <p className="hint">Book, Excellent, Best, Great, Brilliant and Tricky earn full credit. Good earns half. Older archived phase summaries may use an estimate.</p>
     {(["opening","middlegame","endgame"] as const).map(name=>{
       const v=report.phases[name]??{moves:0,errors:0,correct:0};
       const accuracy=v.moves?100*v.correct/v.moves:0;

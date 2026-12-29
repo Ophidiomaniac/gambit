@@ -9,7 +9,7 @@ from app.study_models import RatingEvent
 from ml.coaching.learner import owner_colour, ERRORS
 from ml.coaching.tactics import phase
 from ml.coaching import ratings as rating_service
-from app.classification import ACCURATE_LABELS
+from app.classification import accuracy_from_counts
 
 
 def report(db):
@@ -184,8 +184,7 @@ def report(db):
     from ml.notation.progress import inventory as notation_inventory
     return {"notation_progress": notation_inventory(db), "game_results": game_results, "phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
             "opening_report": opening_report, "analyzed_games": analyzed_games,
-            "overall_accuracy": round(100 * sum(counts[label] for label in counts if label.lower() in ACCURATE_LABELS) /
-                                      max(1, sum(counts.values())), 1),
+            "overall_accuracy": accuracy_from_counts(counts) or 0,
             "incomplete_theme_games": incomplete_themes,
             "ratings": ratings, "retained_labels": dict(retained_labels), "retained_traits": dict(retained_traits),
             "retained_moves": sum(retained_labels.values()), "owner_labels": dict(counts), "player_labels": {k: dict(v) for k, v in by_player.items()},

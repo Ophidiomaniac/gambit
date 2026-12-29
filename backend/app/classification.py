@@ -290,11 +290,15 @@ def accurate_label(label):
     return label.lower() in ACCURATE_LABELS
 
 
+def label_credit(label):
+    return 1.0 if accurate_label(label) else 0.5 if label.lower() == "good" else 0.0
+
+
 def accuracy_percent(labels):
     labels = list(labels)
-    return round(100 * sum(accurate_label(label) for label in labels) / len(labels), 1) if labels else None
+    return round(100 * sum(label_credit(label) for label in labels) / len(labels), 1) if labels else None
 
 
 def accuracy_from_counts(counts):
     total = sum(counts.values())
-    return round(100 * sum(n for label, n in counts.items() if accurate_label(label)) / total, 1) if total else None
+    return round(100 * sum(n * label_credit(label) for label, n in counts.items()) / total, 1) if total else None

@@ -366,7 +366,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <p className="hint">Board features of {selectedMove.san}.</p><div className="theme-pills">{selectedMove.traits.map(t=><span className="pill" key={t}>{t}</span>)}</div></section>}
         {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>
           </div>
-          <p className="hint">Accuracy is the share of Book, Excellent, Best, Great, Brilliant and Tricky moves.</p>
+          <p className="hint">Book, Excellent, Best, Great, Brilliant and Tricky earn full credit. Good earns half.</p>
           <table className="classification-table"><thead><tr><th>Class</th>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><th key={c}>{c==="white"?"White":"Black"} {meta?.colour===c&&"(You)"}</th>)}
           </tr></thead><tbody><tr className="classification-accuracy"><th scope="row">Game accuracy</th>

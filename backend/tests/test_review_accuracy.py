@@ -46,13 +46,13 @@ def test_library_and_review_accuracy_use_player_and_phase(client):
                                 before_score={}, after_score={}, lines=[], label=label, cp_loss=0, forced=False))
         db.commit()
         library = {g["id"]: g for g in client.get("/api/library/games").json()["games"]}
-        assert library[games[0].id]["accuracy"] == 0
+        assert library[games[0].id]["accuracy"] == 50
         assert library[games[1].id]["accuracy"] is None
         response = client.get(f"/api/reviews/{run.id}")
         response.raise_for_status()
         review = response.json()
-        assert review["accuracy"] == {"white": 66.7, "black": 0}
+        assert review["accuracy"] == {"white": 66.7, "black": 50}
         assert review["phase_accuracy"]["white"] == {"opening": 100, "middlegame": 100, "endgame": 0}
-        assert review["phase_accuracy"]["black"]["opening"] == 0
+        assert review["phase_accuracy"]["black"]["opening"] == 50
     finally:
         gen.close()
