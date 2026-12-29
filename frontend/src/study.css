@@ -371,3 +371,5 @@
 .theme-groups>.theme-group{height:auto}
 .theme-stats-table th,.theme-stats-table td{padding-top:3px;padding-bottom:3px}
 @media(max-width:480px){.label-guide dl>div{grid-template-columns:1fr;gap:3px}}
+
+.theme-stats-table tbody th:first-child{padding-left:9px}
