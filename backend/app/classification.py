@@ -1,7 +1,8 @@
 import math
 import chess
 
-CLASSIFIER_VERSION = "gambit-v5"
+CLASSIFIER_VERSION = "gambit-v6"
+BRILLIANT_MIN_EXPECTED_POINTS = 0.65
 GREAT_EXPECTED_POINTS_GAP = 0.15
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 BOOK_LINES = [
@@ -120,6 +121,48 @@ def decisive_pawn_sacrifice(board, move):
         if not wins:
             return False
     return True
+
+
+def static_exchange(board, move):
+    """Estimate the mover's net material on the destination square.
+
+    Both sides may stop exchanging. Legal recaptures include newly opened
+    sliding attacks and account for pins, en passant and promotions.
+    """
+    if move not in board.legal_moves:
+        raise ValueError("Illegal move")
+    mover = board.turn
+    initial = material(board, mover)
+    cursor = board.copy(stack=False)
+    cursor.push(move)
+    target = move.to_square
+
+    def exchange():
+        value = material(cursor, mover) - initial
+        maximize = cursor.turn == mover
+        for reply in list(cursor.generate_legal_captures()):
+            if reply.to_square != target:
+                continue
+            cursor.push(reply)
+            try:
+                result = exchange()
+            finally:
+                cursor.pop()
+            value = max(value, result) if maximize else min(value, result)
+        return value
+
+    return exchange()
+
+
+def only_sound_move(board, lines):
+    """Treat a move as critical when alternatives lose the advantage."""
+    if board.legal_moves.count() == 1:
+        return True
+    if len(lines) < 2:
+        return True  # Insufficient evidence to award Brilliant.
+    best = perspective(lines[0], board.turn)
+    second = perspective(lines[1], board.turn)
+    return second < 0.60 and best - second >= GREAT_EXPECTED_POINTS_GAP
 
 
 def sacrifice(board, move, line):
@@ -250,11 +293,12 @@ def classify(board, move, before, after, lines):
     missed_mate = not played.is_checkmate() and mate_in_one(board) is not None
     pawn_move = board.piece_type_at(move.from_square) == chess.PAWN
     brilliant = False
-    if best and p_before >= .4 and not forced and not missed_mate:
+    if (best and p_after >= BRILLIANT_MIN_EXPECTED_POINTS and not forced
+            and not missed_mate and not only_sound_move(board, lines)):
         if pawn_move:
-            brilliant = decisive_pawn_sacrifice(board, move)
-        elif genuine_offer(board, move):
-            brilliant = sacrifice(board, move, lines[0]) or tactical_offer(board, move, lines[0])
+            brilliant = static_exchange(board, move) < 0 and decisive_pawn_sacrifice(board, move)
+        else:
+            brilliant = static_exchange(board, move) < 0
     if missed_mate:
         label = "Miss"
     elif (board.fen(), move.uci()) in BOOK and loss <= .04:

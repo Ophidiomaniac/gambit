@@ -69,3 +69,31 @@ def test_great_requires_expected_points_gap(colour, gap, expected):
     second = score(0, .65 - gap if colour else .35 + gap)
     lines = [{"uci": [move.uci()], **before}, {"uci": [alternative.uci()], **second}]
     assert classify(board, move, before, before, lines)[0] == expected
+
+
+def test_static_exchange_distinguishes_sacrifice_and_even_trade():
+    from app.classification import static_exchange
+    board = chess.Board("k7/6p1/8/4P3/4N3/8/8/K7 w - - 0 1")
+    assert static_exchange(board, board.parse_san("Nf6")) == -2
+    board = chess.Board("k7/8/2p5/3p4/4P3/8/8/K7 w - - 0 1")
+    assert static_exchange(board, board.parse_san("exd5")) == 0
+
+
+def test_brilliant_requires_soundness_and_another_sound_option():
+    board = chess.Board("k7/6p1/8/4P3/4N3/8/8/K7 w - - 0 1")
+    move = board.parse_san("Nf6")
+    alternative = board.parse_san("Kb1")
+    def lines(best, second):
+        return [{"uci": [move.uci()], **score(300, best)},
+                {"uci": [alternative.uci()], **score(0, second)}]
+    assert classify(board, move, score(300, .80), score(300, .75), lines(.80, .72))[0] == "Brilliant"
+    assert classify(board, move, score(100, .60), score(100, .59), lines(.60, .57))[0] != "Brilliant"
+    assert classify(board, move, score(300, .80), score(300, .75), lines(.80, .50))[0] == "Great"
+    assert classify(board, move, score(300, .80), score(300, .75), lines(.80, .72)[:1])[0] != "Brilliant"
+
+
+def test_brilliant_excludes_forced_legal_move():
+    from app.classification import only_sound_move
+    board = chess.Board("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1")
+    assert board.legal_moves.count() <= 1
+    assert only_sound_move(board, [])

@@ -44,7 +44,8 @@ def test_hanging_bishop_that_wins_the_queen_is_brilliant():
     board = chess.Board("rnb2rk1/pp2qp2/2p1pn1p/4N1p1/2BP3B/2Q3R1/PPP2P1P/2KR4 w - - 0 17")
     before = score_data(chess.engine.PovScore(chess.engine.Cp(851), chess.WHITE))
     after = score_data(chess.engine.PovScore(chess.engine.Cp(1161), chess.WHITE))
-    lines = [{**before, "uci": ["h4g5", "f6e4", "g5e7"]}]
+    lines = [{**before, "uci": ["h4g5", "f6e4", "g5e7"]},
+             {**before, "uci": ["e5f7"]}]
     assert classify(board, chess.Move.from_uci("h4g5"), before, after, lines)[0] == "Brilliant"
 
 
