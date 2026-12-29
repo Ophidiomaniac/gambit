@@ -4,7 +4,8 @@ import { PromotionDialog } from "./PromotionDialog";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { post, type Position, type BoardInfo, type Game, type Analysis } from "./api";
-import { Board, squares, type ArrowTheme } from "./Board";
+import { Board, squares, type ArrowTheme, type InsightCue } from "./Board";
+import { SelfBoardInsights } from "./SelfBoardInsights";
 import { streamHumanLines, type HumanMode, type HumanResult } from "./humanEngine";
 import { Piece } from "./Piece";
 import { Icon } from "./Icon";
@@ -65,6 +66,7 @@ function App(){
   const [dialog,setDialog]=useState<"pgn"|"fen"|null>(null),[input,setInput]=useState("");
   const [draft,setDraft]=useState<string|null>(null),[tool,setTool]=useState("move");
   const [notice,setNotice]=useState("");
+  const [selfCue,setSelfCue]=useState<InsightCue|null>(null);
   const playback=useRef(0),previous=useRef(start.fen),soundOff=useRef(false);
   const analysisFen=useRef<string|null>(null);
   const pendingQuality=useRef<{fen:string;beforeFen:string;uci:string;before:Analysis;depth:number}|null>(null);
@@ -267,7 +269,7 @@ function App(){
             </div>
             <Board fen={fen} info={info} flipped={flipped} selected={selected}
               last={draft===null?positions[index].uci:null} onSelect={select} onMove={move}
-              arrows={arrows&&draft===null?selectedLines.map(l=>l.uci[0]).filter(Boolean):[]} arrowTheme={arrowEngine} badge={draft===null&&positions[index]?.quality&&positions[index]?.uci
+              insightCue={selfCue} arrows={arrows&&draft===null&&!selfCue?selectedLines.map(l=>l.uci[0]).filter(Boolean):[]} arrowTheme={arrowEngine} badge={draft===null&&positions[index]?.quality&&positions[index]?.uci
                 ? {square:positions[index].uci!.slice(2,4),label:positions[index].quality!}:null} badgeAtEdge free={draft!==null}/>
           </div>
         {!!promote.length&&<PromotionDialog moves={promote} fen={fen} onChoose={m=>void play([m])} onCancel={()=>setPromote([])}/>}
@@ -340,6 +342,9 @@ function App(){
             })}
             {draft!==null&&<p className="engine-message">Apply a valid position to analyse.</p>}
           </section>
+          {view==="analysis"&&draft===null&&<SelfBoardInsights fen={fen}
+            previous={index>0?positions[index-1]?.fen:undefined} played={positions[index]?.uci??undefined}
+            candidates={lines.filter(l=>l.uci[0]&&l.san[0]).map(l=>({uci:l.uci[0],san:l.san[0]}))} onCue={setSelfCue} onPlay={uci=>void play([uci])}/>}
           <section className="card history-card"><div className="row"><h2>Move history</h2>
             <div className="actions history-actions">
               <button title="Go to the start of the current move history" disabled={index===0&&draft===null} onClick={()=>{

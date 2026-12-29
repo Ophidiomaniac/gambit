@@ -231,3 +231,29 @@ def analyse_stream(request: StreamRequest):
 
     return StreamingResponse(events(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+class BoardInsightsRequest(PositionRequest):
+    previous: str | None = Field(default=None, max_length=200)
+    played: str | None = Field(default=None, max_length=5)
+
+
+@router.post("/board-insights")
+def board_insights(request: BoardInsightsRequest):
+    from ml.coaching.board_insights import move_insights
+    board = board_from_fen(request.fen)
+    played = []
+    if request.previous and request.played:
+        before = board_from_fen(request.previous)
+        try:
+            move = chess.Move.from_uci(request.played)
+        except ValueError as exc:
+            raise HTTPException(422, detail="Invalid played move") from exc
+        if move not in before.legal_moves:
+            raise HTTPException(422, detail="Illegal played move")
+        after = before.copy(stack=False)
+        after.push(move)
+        if after.fen() != board.fen():
+            raise HTTPException(422, detail="Played move does not match position")
+        played = move_insights(before, move, [move.uci()])
+    return {"played": played}

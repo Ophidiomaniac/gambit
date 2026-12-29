@@ -88,3 +88,19 @@ def test_default_review_uses_no_llm_and_chat_is_on_demand(client, monkeypatch):
     assert response.status_code == 200 and '"type": "done"' in response.text
     assert captured["focus"]["ply"] == 4
     assert len(captured["game_score"]) == 4
+
+
+def test_self_board_insights_validate_position(client):
+    before = chess.Board()
+    move = before.parse_san("e4")
+    after = before.copy()
+    after.push(move)
+    response = client.post("/api/chess/board-insights", json={
+        "fen": after.fen(), "previous": before.fen(), "played": move.uci()})
+    assert response.status_code == 200
+    assert response.json()["played"][0]["kind"] == "move"
+    assert all(item["fen"] == after.fen() for item in response.json()["played"])
+    invalid = client.post("/api/chess/board-insights", json={
+        "fen": before.fen(), "previous": before.fen(), "played": move.uci()})
+    assert invalid.status_code == 422
+    assert client.post("/api/chess/board-insights", json={"fen": before.fen()}).json()["played"] == []
