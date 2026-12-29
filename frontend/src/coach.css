@@ -201,7 +201,7 @@ body[data-coach-teacher="male"]{
   bottom:1px;
   width:102px;
   height:96px;
-  z-index:1;
+  z-index:20;
   background-image:url("./assets/teacher-arm.svg"),var(--teacher-idle),url("./assets/teacher-pointer.svg");
   background-position:center bottom,center bottom,center bottom;
   background-size:contain,contain,contain;
@@ -256,3 +256,54 @@ body[data-coach-teacher="male"]{
 @media(prefers-reduced-motion:reduce){
   [data-tapping]::before,.coach-speaking [data-narrating][data-tapping]::before{animation:none}
 }
+
+/* Four chalk lines are visible while writing. Completed text scrolls vertically. */
+.coach-writing-window{display:block;height:6em;line-height:1.5;overflow:hidden;scrollbar-width:none}
+.coach-writing-window::-webkit-scrollbar{display:none}
+.coach-writing-page{display:block;height:100%;column-count:1;column-gap:0;column-fill:auto;overflow-wrap:break-word}
+.coach-writing-pen{display:inline-block;width:1px;height:1em;vertical-align:bottom}
+.coach-writing-window.finished{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.coach-writing-window.finished .coach-writing-page{height:auto;column-count:auto}
+
+.review-view .lesson-content[data-coach-speech]:has(.coach-writing-window){max-height:none;overflow:visible}
+
+/* Keep the pointer outside the scrolling writing layer. */
+.coach-writing-board[data-coach-speech]{z-index:2;overflow:visible}
+.coach-writing-board .coach-writing-window{position:relative;z-index:1}
+.coach-pointer-overlay{
+  position:absolute;
+  left:0;
+  bottom:1px;
+  width:102px;
+  height:96px;
+  z-index:50;
+  pointer-events:none;
+  background:url("./assets/teacher-arm.svg") center bottom / contain no-repeat,
+             url("./assets/teacher-pointer.svg") center bottom / contain no-repeat;
+}
+.coach-writing-board[data-tapping] .coach-pointer-overlay{
+  animation:pointer-overlay-tap .32s ease-in-out var(--tap-count);
+}
+@keyframes pointer-overlay-tap{
+  0%,100%{transform:translate(0,0)}
+  50%{transform:translate(4px,-5px)}
+}
+@media(max-width:600px){.coach-pointer-overlay{width:72px;height:68px}}
+@media(prefers-reduced-motion:reduce){.coach-writing-board[data-tapping] .coach-pointer-overlay{animation:none}}
+
+.coach-writing-board[data-coach-speech]::before{
+  background:var(--teacher-idle) center bottom / contain no-repeat;
+  animation:none;
+}
+.coach-speaking .coach-writing-board[data-narrating]::before{
+  animation:teacher-mouth-only .38s steps(1,end) infinite;
+}
+@keyframes teacher-mouth-only{
+  0%,100%{background-image:var(--teacher-idle)}
+  50%{background-image:var(--teacher-speaking)}
+}
+@media(prefers-reduced-motion:reduce){
+  .coach-speaking .coach-writing-board[data-narrating]::before{animation:none}
+}
+
+.coach-scroll-hint{position:absolute;right:9px;bottom:2px;font:9px/1.1 Handlee,cursive;color:#c2c9b0;opacity:.8;pointer-events:none;z-index:3}

@@ -20,6 +20,9 @@ def isolated_database(monkeypatch):
     monkeypatch.setenv("GAMBIT_SESSION_SECRET", "test-session-secret")
     monkeypatch.setenv("GAMBIT_COACH_WORKERS", "1")
     from ml.coaching import study
+    from app import reviews
+    # Run background jobs deterministically inside TestClient requests.
+    monkeypatch.setattr(reviews, "dispatch_review", lambda fn, *args: fn(*args))
     monkeypatch.setattr(study, "schedule", lambda *args: None)
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)

@@ -108,3 +108,32 @@ def test_slow_first_position_does_not_block_later_moves(monkeypatch):
     rows, _ = pipeline.analyse_game(chess.Board(), moves, {"mode": "deep", "multipv": 3}, 1, evaluate, on_move)
     assert later_move_ready.is_set()
     assert [r.ply for r in rows] == [1, 2, 3, 4]
+
+
+def test_four_verifications_run_concurrently(monkeypatch):
+    monkeypatch.setenv("GAMBIT_STOCKFISH_WORKERS", "4")
+    monkeypatch.setenv("GAMBIT_STOCKFISH_VERIFY_WORKERS", "4")
+    class Engine:
+        id = {"name": "Test Stockfish"}
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+        def configure(self, options):
+            pass
+    monkeypatch.setattr(pipeline.chess.engine.SimpleEngine, "popen_uci", lambda *a, **k: Engine())
+    monkeypatch.setattr(pipeline.syzygy, "engine_options", lambda *a: {})
+    monkeypatch.setattr(pipeline.adaptive, "deep_target", lambda *a: (28, "test"))
+    monkeypatch.setattr(pipeline, "classify", lambda *a: ("Good", 0, False))
+    barrier = threading.Barrier(4, timeout=5)
+    def refine(*args):
+        barrier.wait()
+        return None, 0
+    monkeypatch.setattr(pipeline.adaptive, "refine", refine)
+    def evaluate(*args):
+        return {"numeric": 0}, [{"uci": ["e2e4"], "depth": 23}]
+    moves = [chess.Move.from_uci(m) for m in ("e2e4", "e7e5", "g1f3", "b8c6")]
+    rows, stats = pipeline.analyse_game(chess.Board(), moves, {"mode": "deep", "multipv": 3},
+                                       1, evaluate, lambda *a: None)
+    assert len(rows) == 4
+    assert stats["stockfish_verify_workers"] == 4

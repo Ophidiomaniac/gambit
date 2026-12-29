@@ -1,3 +1,4 @@
+from app.review_state import engine_ready
 """On-demand coaching for a single explored move."""
 from functools import lru_cache
 import json
@@ -5,8 +6,10 @@ import re
 import threading
 
 import chess
+import chess.engine
 
 from app.chess_api import AnalysisRequest, analyse
+from app.classification import classify, score_data
 from ml.coaching import evidence, llm, coach_chain, prompts, board_tactics
 from ml.coaching.move_facts import describe_move
 from ml.coaching.service import CoachError
@@ -52,6 +55,32 @@ def clean_lines(result):
     return [{"san": line["san"][:8], "uci": line["uci"][:8]} for line in result["lines"] if line["uci"]]
 
 
+def scored_line(line):
+    value = chess.engine.Mate(line["mate"]) if line.get("mate") is not None else chess.engine.Cp(line.get("cp") or 0)
+    return {**score_data(chess.engine.PovScore(value, chess.WHITE)), "uci": line.get("uci", [])}
+
+
+def terminal_score(board):
+    if board.is_checkmate():
+        return score_data(chess.engine.PovScore(chess.engine.Mate(0), board.turn))
+    return score_data(chess.engine.PovScore(chess.engine.Cp(0), chess.WHITE))
+
+
+# Reuse the position after one explored move as the position before the next.
+# Striped locks also prevent simultaneous requests from searching the same FEN twice.
+_position_locks = [threading.Lock() for _ in range(32)]
+
+
+@lru_cache(maxsize=1024)
+def _cached_position_analysis(fen):
+    return analyse(AnalysisRequest(fen=fen, seconds=.3))
+
+
+def position_analysis(fen):
+    with _position_locks[hash(fen) % len(_position_locks)]:
+        return _cached_position_analysis(fen)
+
+
 @lru_cache(maxsize=256)
 def context(fen, uci):
     try:
@@ -61,13 +90,18 @@ def context(fen, uci):
         raise CoachError(422, "Invalid move or position") from exc
     if not board.is_valid() or move not in board.legal_moves:
         raise CoachError(422, "The move must be legal")
-    before_lines = clean_lines(analyse(AnalysisRequest(fen=fen, seconds=.3)))
+    before_result = position_analysis(board.fen())
+    before_lines = clean_lines(before_result)
     description = move_description(board, move)
     played_san = board.san(move)
-    board.push(move)
-    after_lines = [] if board.is_game_over() else clean_lines(analyse(AnalysisRequest(fen=board.fen(), seconds=.3)))
-    return {"fen": board.fen(), "fen_before": fen, "san": played_san, "description": description,
-            "before_lines": before_lines, "lines": after_lines}
+    after = board.copy(stack=False)
+    after.push(move)
+    after_result = {"lines": []} if after.is_game_over() else position_analysis(after.fen())
+    scored = [scored_line(line) for line in before_result["lines"] if line.get("uci")]
+    after_score = scored_line(after_result["lines"][0]) if after_result["lines"] else terminal_score(after)
+    label = classify(board, move, scored[0], after_score, scored)[0] if scored else None
+    return {"fen": after.fen(), "fen_before": fen, "san": played_san, "description": description,
+            "before_lines": before_lines, "lines": clean_lines(after_result), "label": label, "score": after_score}
 
 
 def comment_inputs(data, learner_colour=None):
@@ -197,7 +231,7 @@ def stream_comment(data, learner_colour=None):
 def resolve(db, analysis_id, root, moves):
     from app.models import AnalyzedMove, GameAnalysis
     run = db.get(GameAnalysis, analysis_id)
-    if not run or run.status != "complete":
+    if not engine_ready(run):
         raise CoachError(404, "Completed analysis not found")
     first = db.get(AnalyzedMove, (analysis_id, root + 1))
     if first:

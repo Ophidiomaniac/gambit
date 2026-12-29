@@ -140,3 +140,12 @@
 @media(max-width:540px){.library-analysis-depth{align-items:flex-start;flex-direction:column;gap:10px}}
 
 @media(max-width:850px){.mobile-game-stats.has-accuracy{grid-template-columns:repeat(4,minmax(0,1fr))}.mobile-game-stats.has-accuracy small{overflow-wrap:anywhere}}
+
+.library-view .library-game-action.is-classification-ready {
+  color: #d9f58c;
+  background: #394726;
+  border-color: #829c45;
+}
+.library-view .library-game-action.is-classification-ready:hover:not(:disabled) {
+  background: #485a2d;
+}

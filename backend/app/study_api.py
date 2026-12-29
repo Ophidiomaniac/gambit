@@ -1,3 +1,5 @@
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from app.coach_stream import events
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
@@ -11,6 +13,10 @@ from ml.coaching import study, exploration, human_steps
 from ml.coaching.learner import owner_colour
 
 router = APIRouter(prefix="/api/reviews", tags=["study"])
+
+# Engine work must not occupy FastAPI's shared worker threads used by
+# lightweight board moves and position requests.
+_exploration_workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="exploration")
 
 
 class BranchRequest(BaseModel):
@@ -31,12 +37,12 @@ class ExploreRequest(BaseModel):
 
 
 @router.post("/{analysis_id}/explore")
-def explore(analysis_id: int, body: ExploreRequest, db: Session = Depends(get_db)):
+async def explore(analysis_id: int, body: ExploreRequest, db: Session = Depends(get_db)):
     def run():
         _, before = exploration.resolve(db, analysis_id, body.root_ply, body.moves)
         data = exploration.context(before, body.moves[-1])
-        return {k: data[k] for k in ("san", "lines")}
-    return call(run)
+        return {k: data[k] for k in ("san", "lines", "label", "score")}
+    return await asyncio.get_running_loop().run_in_executor(_exploration_workers, call, run)
 
 
 @router.post("/{analysis_id}/explore/coach")

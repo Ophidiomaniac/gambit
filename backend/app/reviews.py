@@ -1,3 +1,6 @@
+from app.review_jobs import dispatch_review
+from app.review_capacity import coach_slot
+from app.review_state import engine_ready
 from collections import defaultdict
 import io
 import os
@@ -25,12 +28,28 @@ from app.review_pipeline import analyse_game, worker_count
 from app import review_progress
 
 router = APIRouter(prefix="/api/reviews", tags=["reviews"])
-review_lock = threading.Lock()
 MODES = {
     "quick": {"seconds": None, "depth": 18, "multipv": 3},
     "standard": {"seconds": None, "depth": 20, "multipv": 3},
     "deep": {"seconds": None, "depth": 23, "multipv": 3},
 }
+
+
+@router.get("/notifications")
+def review_notifications(after: int | None = None):
+    return review_progress.notifications(after)
+
+
+@router.get("/statuses")
+def review_statuses(ids: str, db: Session = Depends(get_db)):
+    try:
+        game_ids = [int(value) for value in ids.split(",") if value]
+    except ValueError:
+        raise HTTPException(422, "Invalid game IDs")
+    if len(game_ids) > 100:
+        raise HTTPException(422, "Too many game IDs")
+    runs = db.scalars(select(GameAnalysis).where(GameAnalysis.game_id.in_(game_ids)))
+    return {str(run.game_id): {"status": run.status, "ready": engine_ready(run)} for run in runs}
 
 
 class ReviewRequest(BaseModel):
@@ -123,7 +142,8 @@ def run_review(run_id, db_engine):
                         progress.finish_inference()
                         def format_if_active():
                             cancel.check()
-                            return study.format_explanation(payload)
+                            with coach_slot("format", cancel):
+                                return study.format_explanation(payload)
                         output = formatters.submit(format_if_active)
                         futures[output] = ply
                         output.add_done_callback(formatted)
@@ -139,7 +159,8 @@ def run_review(run_id, db_engine):
                         progress.queue_coach()
                         def infer_if_active(snapshot=snapshot):
                             cancel.check()
-                            return study.infer_explanation(snapshot, colour)
+                            with coach_slot("inference", cancel):
+                                return study.infer_explanation(snapshot, colour)
                         future = coaches.submit(infer_if_active)
                         future.add_done_callback(lambda f, ply=row.ply: inferred(f, ply))
                 rows, stats = analyse_game(board, moves, settings, run_id, evaluate, on_move, progress.scan,
@@ -191,7 +212,8 @@ def run_review(run_id, db_engine):
 
 def finish_review_job(run_id, bind):
     try:
-        if review_progress.finish_cancel(run_id):
+        cancelled = review_progress.finish_cancel(run_id)
+        if cancelled:
             # Delete all analysis-owned data before marking the job cancelled.
             from ml.coaching.models import CoachThread, CoachMessage, CoachLesson
             with Session(bind) as db:
@@ -209,9 +231,16 @@ def finish_review_job(run_id, bind):
                     run.finished_at = None
                     run.settings = {"phase": "cancelled"}
                 db.commit()
+        if not cancelled:
+            with Session(bind) as db:
+                run = db.get(GameAnalysis, run_id)
+                if run and run.status == "complete" and not run.error:
+                    game = db.get(Game, run.game_id)
+                    if game:
+                        opponent = game.black if (owner_colour(db, game) or game.owner_colour) == "white" else game.white
+                        review_progress.notify_complete(run_id, opponent)
     finally:
         review_progress.remove(run_id)
-        review_lock.release()
 
 
 @router.post("/{run_id}/cancel", status_code=202)
@@ -302,8 +331,8 @@ def prepare_coaching(run_id: int, tasks: BackgroundTasks, db: Session = Depends(
         raise HTTPException(404, "Review not found")
     if run.status not in ("complete", "coach_failed"):
         raise HTTPException(409, "Review is already running")
-    if not review_lock.acquire(blocking=False):
-        raise HTTPException(409, "Another game review is running")
+    if not review_progress.try_register_cancel(run_id):
+        raise HTTPException(409, "This game is already being analyzed")
     try:
         if not db.scalar(select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == run_id).limit(1)):
             raise HTTPException(409, "No saved engine analysis")
@@ -316,12 +345,13 @@ def prepare_coaching(run_id: int, tasks: BackgroundTasks, db: Session = Depends(
         run.settings = {**run.settings, "phase": "coaching"}
         db.commit()
         result = run_data(run)
-        review_progress.register_cancel(run_id)
-        tasks.add_task(retry_coaching_task, run_id, db.get_bind())
+        tasks.add_task(dispatch_review, retry_coaching_task, run_id, db.get_bind())
         return result
     except Exception:
-        review_lock.release()
+        review_progress.finish_cancel(run_id)
+        db.rollback()
         raise
+
 
 
 def run_data(run):
@@ -368,7 +398,7 @@ def list_reviews(game_id: int, db: Session = Depends(get_db)):
     run = db.scalar(select(GameAnalysis).where(GameAnalysis.game_id == game_id))
     if not run:
         return []
-    if run.status in ("pending", "running") and not review_lock.locked():
+    if run.status in ("pending", "running") and not review_progress.cancellation(run.id):
         has_previous = db.scalar(select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == run.id).limit(1))
         run.status, run.error = (("coach_failed", "Coach preparation was interrupted. Retry coaching.")
                                 if run.settings.get("phase") == "coaching"
@@ -386,25 +416,32 @@ def start_review(game_id: int, body: ReviewRequest, tasks: BackgroundTasks, db: 
         _, moves = parse_game(game.pgn)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    if not review_lock.acquire(blocking=False):
-        raise HTTPException(409, "Another game review is running")
+    claimed = None
     try:
+        # Serialize starts for this game while allowing other games to start.
+        db.execute(select(Game.id).where(Game.id == game_id).with_for_update())
         run = db.scalar(select(GameAnalysis).where(GameAnalysis.game_id == game_id))
         if not run:
-            run = GameAnalysis(game_id=game_id, version=1, mode=body.mode)
+            run = GameAnalysis(game_id=game_id, version=1, mode=body.mode, settings={})
             db.add(run)
+            db.flush()
+        if not review_progress.try_register_cancel(run.id):
+            raise HTTPException(409, "This game is already being analyzed")
+        claimed = run.id
         run.status, run.mode, run.total, run.completed, run.error = "pending", body.mode, len(moves), 0, None
         run.settings = {**MODES[body.mode], "classifier": CLASSIFIER_VERSION}
         if body.depth is not None:
             run.settings = {**run.settings, "depth": body.depth, "requested_depth": body.depth}
         db.commit()
         result = run_data(run)
-        review_progress.register_cancel(run.id)
-        tasks.add_task(run_review, run.id, db.get_bind())
+        tasks.add_task(dispatch_review, run_review, run.id, db.get_bind())
         return result
     except Exception:
-        review_lock.release()
+        if claimed is not None:
+            review_progress.finish_cancel(claimed)
+        db.rollback()
         raise
+
 
 
 def coaching_progress(db, run_id):
@@ -420,7 +457,7 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
     run = db.get(GameAnalysis, run_id)
     if not run:
         raise HTTPException(404, "Review not found")
-    if run.status in ("pending", "running") and not review_lock.locked():
+    if run.status in ("pending", "running") and not review_progress.cancellation(run.id):
         has_previous = db.scalar(select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == run.id).limit(1))
         run.status, run.error = (("coach_failed", "Coach preparation was interrupted. Retry coaching.")
                                 if run.settings.get("phase") == "coaching"
@@ -432,7 +469,7 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
     result["moves"] = []
     result["branches"] = []
     result["coaching"] = {}
-    if run.status == "complete":
+    if engine_ready(run):
         prepare_study(db, run)
         result["branches"] = [study.line_data(line) for line in db.scalars(
             select(StudyLine).where(StudyLine.analysis_id == run_id).order_by(StudyLine.id))]
@@ -455,6 +492,11 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
             for step in p.steps], "model": p.model}
             for p in db.scalars(select(CoachPosition).where(CoachPosition.analysis_id == run_id,
                 CoachPosition.ply.in_(study.coached_plies(run_id))))}
+        result["coach_pending_plies"] = [
+            m.ply for m in moves if m.label.lower() in study.COACHED_LABELS
+            and (str(m.ply) not in result["coaching"]
+                 or result["coaching"][str(m.ply)]["model"] in ("board-rules", "verified-line"))
+        ]
         from ml.tactics.traits import stored_traits
         result["accuracy"] = {side: accuracy_percent(m.label for m in moves if m.colour == side)
                               for side in ("white", "black")}

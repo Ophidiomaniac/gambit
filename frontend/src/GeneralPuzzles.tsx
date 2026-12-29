@@ -1,3 +1,4 @@
+import { PromotionDialog } from "./PromotionDialog";
 import { useAdvanceShortcut } from "./useAdvanceShortcut";
 import { useTabState } from "./tabState";
 import React, { useEffect, useState } from "react";
@@ -120,7 +121,7 @@ export function GeneralPuzzles(){
         hintSquare={canPlay?hintSquare:null} wrongSquare={puzzle.wrong_move&&historyCursor===null?puzzle.last_uci?.slice(2,4):null} moveDuration={260}
         last={preview?preview[cursor]?.uci??null:viewedHistory?.last_uci??replyPosition?.last_uci??puzzle.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
         {celebrate&&<PuzzleSuccess label="Puzzle solved"/>}</div>
-      {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void answer({move:m})}>{m[4].toUpperCase()}</button>)}</div>}
+        {!!promotion.length&&<PromotionDialog moves={promotion} fen={fen??""} onChoose={m=>void answer({move:m})} onCancel={()=>setPromotion([])}/>}
       <div className="actions course-controls">{preview?<><button disabled={!cursor} onClick={()=>setCursor(cursor-1)}>Previous</button>
         <button disabled={cursor>=preview.length-1} onClick={()=>setCursor(cursor+1)}>Next</button><button onClick={()=>setPreview(null)}>Return</button></>:
         puzzle.status==="active"?<>{puzzle.history.length>1&&<><button disabled={historyIndex<=0} onClick={()=>setHistoryCursor(Math.max(0,historyIndex-1))}>← Previous</button>

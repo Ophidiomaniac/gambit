@@ -187,8 +187,8 @@ def test_cancel_running_review_removes_analysis_data(client, review_coach_model)
         row = db.get(GameAnalysis, run["id"])
         row.status = "running"
         db.commit()
-        assert reviews.review_lock.acquire(blocking=False)
-        token = review_progress.register_cancel(row.id)
+        token = review_progress.try_register_cancel(row.id)
+        assert token is not None
         response = client.post("/api/reviews/" + str(row.id) + "/cancel")
         assert response.status_code == 202 and token.event.is_set()
         reviews.finish_review_job(row.id, db.get_bind())

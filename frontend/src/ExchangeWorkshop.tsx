@@ -1,3 +1,4 @@
+import { PromotionDialog } from "./PromotionDialog";
 import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
@@ -82,7 +83,7 @@ export function ExchangeWorkshop({onClose,backLabel="All midgame lessons",reflec
         <div className="course-board-title"><strong>{state.title}</strong><span>{state.colour} to move at start</span></div>
         {fen&&<Board fen={fen} info={playable?info:null} flipped={state.colour==="black"} selected={selected}
           last={position?.uci??null} onSelect={select} onMove={move} arrows={[]} free={false}/>}
-        {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void act("move",state.stage,m)}>{m[4].toUpperCase()}</button>)}</div>}
+        {!!promotion.length&&<PromotionDialog moves={promotion} fen={fen??""} onChoose={m=>void act("move",state.stage,m)} onCancel={()=>setPromotion([])}/>}
         {line.length>1&&<div className="actions course-controls">
           <button disabled={!ply} onClick={()=>setPly(p=>p-1)}>← Previous move</button>
           <span className="hint">{ply?position?.san:"Start"} · {ply}/{line.length-1}</span>

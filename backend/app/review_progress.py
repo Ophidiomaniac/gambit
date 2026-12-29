@@ -140,3 +140,31 @@ def finish_cancel(run_id):
     with _lock:
         token = _cancellations.pop(run_id, None)
         return bool(token and token.event.is_set())
+
+
+def try_register_cancel(run_id):
+    """Claim a review exactly once, including while it is queued."""
+    with _lock:
+        if run_id in _cancellations:
+            return None
+        token = Cancellation()
+        _cancellations[run_id] = token
+        return token
+
+
+_events = []
+_event_sequence = 0
+
+
+def notify_complete(run_id, opponent):
+    global _event_sequence
+    with _lock:
+        _event_sequence += 1
+        _events.append({"id": _event_sequence, "analysis_id": run_id, "opponent": opponent})
+        del _events[:-100]
+
+
+def notifications(after=None):
+    with _lock:
+        return {"cursor": _event_sequence,
+                "events": [e for e in _events if e["id"] > after] if after is not None else []}

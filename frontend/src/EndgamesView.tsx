@@ -1,3 +1,4 @@
+import { PromotionDialog } from "./PromotionDialog";
 import { useTabState } from "./tabState";
 import React, { useEffect, useState, useRef } from "react";
 import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
@@ -82,7 +83,7 @@ export function EndgamesView(){
       <div className="course-layout"><section className="course-board">
         <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>{state.unit_count>0&&<span>Position {state.unit+1} / {state.unit_count}</span>}</div>
         <Board fen={state.stage<5?studyPosition?.fen??state.fen:state.fen} info={state.stage<5?null:info} flipped={state.stage<5?course.colour==="black":state.fen.split(" ")[1]==="b"} selected={selected} last={state.stage<5?studyPosition?.uci??null:state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
-        {!!promotion.length&&<div className="actions">{promotion.map(m=><button key={m} onClick={()=>void action(course,"move",state.stage,m)}>{m[4].toUpperCase()}</button>)}</div>}
+        {!!promotion.length&&<PromotionDialog moves={promotion} fen={state.fen} onChoose={m=>void action(course,"move",state.stage,m)} onCancel={()=>setPromotion([])}/>}
         <div className="actions course-controls"><button disabled={busy} onClick={()=>void action(course,"reset",state.stage)}>Restart stage</button>
           {[5,6].includes(state.stage)&&!state.done&&state.hint&&<button onClick={()=>setHint(!hint)}>{hint?"Hide hint":"Show hint"}</button>}
           {hint&&<span className="hint">Consider {state.hint}</span>}</div>

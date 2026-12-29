@@ -1,5 +1,6 @@
 """Compact old reviews into durable statistics before removing their full game data."""
 import hashlib
+import threading
 from sqlalchemy import delete, select
 
 from app.models import AccountGame, Activity, AnalyzedMove, Game, GameAnalysis
@@ -60,7 +61,16 @@ def archive(db, run):
     db.flush()
 
 
+_retention_lock = threading.Lock()
+
+
 def enforce(db):
+    # Several reviews can finish together. Archive each batch only once.
+    with _retention_lock:
+        return _enforce_locked(db)
+
+
+def _enforce_locked(db):
     # On reaching 30 completed reviews, archive the oldest ten together.
     runs = list(db.scalars(select(GameAnalysis).where(GameAnalysis.status == "complete")
                            .order_by(GameAnalysis.finished_at, GameAnalysis.id)))

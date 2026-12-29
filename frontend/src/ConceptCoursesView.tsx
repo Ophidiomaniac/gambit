@@ -1,3 +1,4 @@
+import { PromotionDialog } from "./PromotionDialog";
 import { ExchangeWorkshop } from "./ExchangeWorkshop";
 import { useTabState } from "./tabState";
 import React, { useEffect, useState, useRef } from "react";
@@ -117,7 +118,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
             {state.unit_count > 1 ? ` · Position ${state.unit + 1} / ${state.unit_count}` : ""}</span></div>
         <Board fen={state.stage < 5 ? studyPosition?.fen ?? state.fen : state.fen} info={playable ? info : null} flipped={state.colour === "black"}
           selected={playable ? selected : null} last={state.stage < 5 ? studyPosition?.uci ?? null : state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
-        {!!promotion.length && <div className="actions">{promotion.map(m => <button key={m} onClick={() => void action(lesson, "move", state.stage, m)}>{m[4].toUpperCase()}</button>)}</div>}
+        {!!promotion.length&&<PromotionDialog moves={promotion} fen={state.fen} onChoose={m=>void action(lesson, "move", state.stage, m)} onCancel={()=>setPromotion([])}/>}
         <div className="actions course-controls">
           {state.stage === 5 && <><button disabled={busy || !state.cursor} onClick={() => void action(lesson, "back", 5)}>← Previous</button>
             <button disabled={busy || state.cursor >= state.line_length} onClick={() => void action(lesson, "forward", 5)}>Next →</button></>}

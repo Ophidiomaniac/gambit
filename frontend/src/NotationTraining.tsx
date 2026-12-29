@@ -1,3 +1,4 @@
+import { PromotionDialog } from "./PromotionDialog";
 import { useAdvanceShortcut } from "./useAdvanceShortcut";
 import React, { useEffect, useRef, useState } from "react";
 import { Board } from "./Board";
@@ -124,9 +125,8 @@ export function NotationTraining(){
         {exercise?<><div className="puzzle-board-wrap"><Board fen={exercise.kind==="square"?"8/8/8/8/8/8/8/8 w - - 0 1":preview?.fen??exercise.fen} info={preview||exercise.kind==="square"?null:info} flipped={false} selected={selected}
           last={preview?.uci??exercise.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
           {celebrate&&<PuzzleSuccess label="Correct notation"/>}</div>
-          {promotion&&<div className="actions">Promote to {["q","r","b","n"].map(p=>
-            <button key={p} onClick={()=>void answer(promotion.from+promotion.to+p)}>{p.toUpperCase()}</button>)}
-            <button onClick={()=>setPromotion(null)}>Cancel</button></div>}</>:
+          {promotion&&<PromotionDialog moves={["q","r","b","n"].map(p=>promotion.from+promotion.to+p)}
+            fen={exercise.fen} onChoose={m=>void answer(m)} onCancel={()=>setPromotion(null)}/>}</>:
           <div className="notation-start-board"><span>Ready to train?</span><p>Start with square names and simple moves.</p>
             <button className="primary" disabled={busy||!stats} onClick={()=>void next()}>Start training</button></div>}
       </section>

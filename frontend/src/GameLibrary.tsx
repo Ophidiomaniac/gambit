@@ -65,8 +65,31 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
       setPgn("");setRevision(r=>r+1);setOffset(0);
     }catch(e){setError((e as Error).message)}
   }
+  useEffect(()=>{
+    if(!active||!games.some(g=>["pending","running"].includes(g.analysis_status??"")))return;
+    let live=true,timer:ReturnType<typeof setTimeout>;
+    async function poll(){
+      try{
+        const ids=games.map(g=>g.id).join(",");
+        const statuses=await reviewRequest<Record<string,{status:string;ready:boolean}>>("statuses?ids="+ids);
+        if(!live)return;
+        let changed=false,refresh=false;
+        const next=games.map(g=>{
+          const st=statuses[String(g.id)];
+          if(!st||st.status===g.analysis_status&&st.ready===g.analysis_ready)return g;
+          changed=true;
+          if(st.ready!==g.analysis_ready||st.status==="complete")refresh=true;
+          return {...g,analysis_status:st.status,analysis_ready:st.ready};
+        });
+        if(changed){setGames(next);if(refresh)setRevision(r=>r+1);return}
+      }catch{/* Retry on the next poll. */}
+      if(live)timer=setTimeout(()=>void poll(),2500);
+    }
+    timer=setTimeout(()=>void poll(),2500);
+    return ()=>{live=false;clearTimeout(timer)};
+  },[active,games]);
   async function openOrAnalyze(g:LibraryGame){
-    if(g.analysis_status==="complete"){openGame(g.id);return}
+    if(g.analysis_status==="complete"||g.analysis_ready||["pending","running"].includes(g.analysis_status??"")){openGame(g.id);return}
     try{
       await reviewRequest("games/"+g.id,{mode:"deep",depth:analysisDepth});
       setRevision(r=>r+1);openGame(g.id);
@@ -94,12 +117,13 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
     </nav>
   }
   function gameAction(game:LibraryGame){
-    const analyzing=game.analysis_status==="pending"||game.analysis_status==="running";
+    const analyzing=["pending","running"].includes(game.analysis_status??"");
     const reviewed=game.analysis_status==="complete";
-    return <button className={"library-game-action "+(analyzing?"is-analyzing":reviewed?"is-review":"is-analyze")}
-      disabled={analyzing} onClick={()=>void openOrAnalyze(game)}>
-      {analyzing?"Analyzing…":game.analysis_status==="complete"?"Review":"Analyze"}
-    </button>
+    const ready=!!game.analysis_ready&&!reviewed;
+    return <button className={"library-game-action "+(reviewed?"is-review":ready?"is-classification-ready":analyzing?"is-analyzing":"is-analyze")}
+      onClick={()=>void openOrAnalyze(game)}>
+      {reviewed?"Review":ready?"Classification ready":analyzing?"Analyzing…":"Analyze"}
+    </button>;
   }
   const entries=games.map(game=>({
     game,

@@ -1,3 +1,4 @@
+from app.review_state import engine_ready
 from collections import defaultdict
 import hashlib
 import io
@@ -228,9 +229,10 @@ def games(account_id: int | None = None, colour: str | None = None, outcome: str
                             (Game.opening.like(term, escape="!")))
     total = db.scalar(select(func.count()).select_from(query.subquery()))
     rows = db.execute(query.order_by(Game.played_at.desc(), Game.id.desc()).offset(offset).limit(limit)).all()
-    statuses = dict(db.execute(select(GameAnalysis.game_id, GameAnalysis.status).where(
-        GameAnalysis.game_id.in_([g.id for g, _, _ in rows]))).all())
-    completed_ids = [game_id for game_id, status in statuses.items() if status == "complete"]
+    analyses = {run.game_id: run for run in db.scalars(select(GameAnalysis).where(
+        GameAnalysis.game_id.in_([g.id for g, _, _ in rows])))}
+    statuses = {game_id: run.status for game_id, run in analyses.items()}
+    completed_ids = [game_id for game_id, run in analyses.items() if engine_ready(run)]
     label_counts = defaultdict(dict)
     if completed_ids:
         for game_id, side, label, count in db.execute(
@@ -243,12 +245,12 @@ def games(account_id: int | None = None, colour: str | None = None, outcome: str
     rapid = rapid_changes(db) if any(g.source == "chesscom" for g, _, _ in rows) else {}
     gambit = gambit_changes(db) if any(g.source == "bot" for g, _, _ in rows) else {}
     return {"total": total, "games": [
-        {"id": g.id, "analysis_status": statuses.get(g.id), "account_id": a.id if a else None, "username": a.username if a else None,
+        {"id": g.id, "analysis_status": statuses.get(g.id), "analysis_ready": engine_ready(analyses.get(g.id)), "account_id": a.id if a else None, "username": a.username if a else None,
          "source": g.source, "played_at": g.played_at,
          "white": g.white, "black": g.black, "white_rating": g.white_rating, "black_rating": g.black_rating,
          "colour": link.colour if link else g.owner_colour, "outcome": link.outcome if link else g.owner_outcome,
          "accuracy": accuracy_from_counts(label_counts.get((g.id, link.colour if link else g.owner_colour), {}))
-                     if statuses.get(g.id) == "complete" else None,
+                     if g.id in completed_ids else None,
          "opening": g.opening, "rated": g.rated, "time_control": g.time_control, "url": g.url,
          **game_metrics(g, link, rapid, gambit)}
         for g, link, a in rows

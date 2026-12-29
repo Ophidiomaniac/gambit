@@ -1,3 +1,4 @@
+import { PromotionDialog } from "./PromotionDialog";
 import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
 import { post, type BoardInfo, type Position } from "./api";
@@ -104,7 +105,7 @@ export function BotPlayView(){
     </section>:<div className="workspace bot-workspace">
       <section className="board-area"><Board fen={fen!} info={info} flipped={game.colour==="black"} selected={selected} last={position?.uci??null}
         onSelect={select} onMove={move} arrows={[]} free={false}/>
-        {promotion.length>0&&<div className="actions">Promote {promotion.map(m=><button key={m} onClick={()=>void play(m)}>{m[4].toUpperCase()}</button>)}</div>}
+        {!!promotion.length&&<PromotionDialog moves={promotion} fen={fen??""} onChoose={m=>void play(m)} onCancel={()=>setPromotion([])}/>}
         <div className="actions practice-board-controls"><button disabled={busy||cursor===0} onClick={()=>navigate(cursor-1)}>‹</button>
           <button disabled={busy||cursor===game.positions.length-1} onClick={()=>navigate(cursor+1)}>›</button></div>
       </section>

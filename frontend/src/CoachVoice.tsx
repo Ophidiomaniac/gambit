@@ -62,11 +62,15 @@ function installNarrator(){
   let timer:ReturnType<typeof setTimeout>|undefined;
   let active:{el:Element;text:string;offset:number;changed:number;speaking:boolean;token:number}|null=null;
   let generation=0;
+  function narrationComplete(el:Element,text:string){
+    window.dispatchEvent(new CustomEvent("gambit-coach-narration-complete",{detail:{element:el,text}}));
+  }
   function stop(){
     generation++;
     if(active){
       window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:active.el,index:active.offset,finished:true}}));
       active.el.removeAttribute("data-narrating");
+      narrationComplete(active.el,active.text);
     }
     active=null;synth.cancel();document.body.classList.remove("coach-speaking");
   }
@@ -85,7 +89,8 @@ function installNarrator(){
     if(!active){
       for(const el of Array.from(document.querySelectorAll("[data-coach-speech]"))){
         const text=visibleText(el);
-        if(!text||seen.includes(fingerprint(text))||/^Coach is (preparing|reviewing)/i.test(text))continue;
+        if(!text||/^Coach is (preparing|reviewing)/i.test(text))continue;
+        if(seen.includes(fingerprint(text))){narrationComplete(el,text);continue;}
         active={el,text,offset:0,changed:Date.now(),speaking:false,token:++generation};break;
       }
     }
@@ -142,6 +147,7 @@ function installNarrator(){
         if(state.token!==generation)return;
         // Skip this passage if speech is unavailable.
         window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:state.el,index:state.offset,finished:true}}));
+        narrationComplete(state.el,state.text);
         seen.push(fingerprint(state.text));state.el.removeAttribute("data-narrating");
         active=null;document.body.classList.remove("coach-speaking");schedule();
       };
@@ -150,7 +156,7 @@ function installNarrator(){
     if(settled&&!state.el.hasAttribute("data-coach-live")&&state.offset>=state.text.length){
       const key=fingerprint(state.text);
       seen=[...seen.filter(x=>x!==key),key].slice(-500);
-      write(historyKey,JSON.stringify(seen));active=null;schedule();return;
+      write(historyKey,JSON.stringify(seen));narrationComplete(state.el,state.text);active=null;schedule();return;
     }
     schedule();
   }

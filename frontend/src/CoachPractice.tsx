@@ -1,3 +1,4 @@
+import { PromotionDialog } from "./PromotionDialog";
 import { SavedCoachText } from "./SavedCoachText";
 import { useAdvanceShortcut } from "./useAdvanceShortcut";
 import React, { useEffect, useRef, useState } from "react";
@@ -124,7 +125,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
               last={line[cursor]?.uci??item.last_uci??null} onSelect={select} onMove={move} free={false} warningArrow={!result?.correct&&!line.length?item.played_uci:null} arrows={result?.correct&&showLines?lines.map(l=>l.uci[0]).filter(Boolean):[]}/>
               {result?.correct&&<PuzzleSuccess label="Position solved"/>}</div>
           </div>
-          {promotion.length>0&&<div className="actions">Promote {promotion.map(m=><button key={m} onClick={()=>void play(m)}>{m[4].toUpperCase()}</button>)}</div>}
+        {!!promotion.length&&<PromotionDialog moves={promotion} fen={fen??""} onChoose={m=>void play(m)} onCancel={()=>setPromotion([])}/>}
           <div className="practice-board-controls">
             <div className="actions"><button aria-label={result&&!result.correct?"Back to retry":"Previous explored move"}
               title={result&&!result.correct?"Back to retry":"Previous move"} disabled={busy||(!cursor&&(!result||result.correct))}

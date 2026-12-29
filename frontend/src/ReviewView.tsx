@@ -1,3 +1,4 @@
+import { PromotionDialog } from "./PromotionDialog";
 import { SavedCoachText } from "./SavedCoachText";
 import { readTab, writeTab } from "./tabState";
 import React, { useEffect, useRef, useState } from "react";
@@ -5,7 +6,7 @@ import { post, type BoardInfo, type Game, type Position } from "./api";
 import { Board } from "./Board";
 import { Icon, MoveSymbol } from "./Icon";
 import { libraryRequest } from "./libraryApi";
-import { evaluation, reviewRequest, reviewStreamRequest, type ReviewDetail, type ReviewRun, type StudyLine } from "./reviewApi";
+import { evaluation, reviewRequest, reviewStreamRequest, type ReviewDetail, type ReviewRun, type StudyLine, type ReviewScore } from "./reviewApi";
 import { labels, quality } from "./classifications";
 import { moveRows, moveSound, sound, unlockAudio } from "./study";
 import { LineChart } from "./LineChart";
@@ -34,10 +35,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[promote,setPromote]=useState<string[]>([]);
   const [annotation,setAnnotation]=useState<Annotation|null>(null),[annotationError,setAnnotationError]=useState(""),[humanError,setHumanError]=useState(""),[humanLoading,setHumanLoading]=useState(false);
   const annotations=useRef(new Map<string,Promise<Annotation>>()),activeAnnotation=useRef("");
+  const engineQueue=useRef<Promise<unknown>>(Promise.resolve());
+  const [exploredScore,setExploredScore]=useState<{fen:string;score:ReviewScore}|null>(null);
+  const [explorationLoading,setExplorationLoading]=useState(false),[explorationError,setExplorationError]=useState("");
   const returnIndex=useRef(0),requestId=useRef(0),previous=useRef(""),muteRef=useRef(false);
   muteRef.current=muted;
   const current=branch?branch.positions[branch.index]:positions[index],fen=current?.fen;
-  const moves=run?.status==="complete"?run.moves:[];
+  const moves=run?.moves??[];
   const selectedMove=coachPly?moves[coachPly-1]:undefined;
   // Engine lines belong to the displayed board, while coachPly identifies
   // the recorded move being explained (the preceding ply).
@@ -65,7 +69,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     return ()=>{live=false};
   },[runId,coachPly,step,activeStep?.human_pending,humanRetry]);
   const currentMain=branch?undefined:index?moves[index-1]:undefined;
-  const badge=currentMain&&current?.uci?{square:current.uci.slice(2,4),label:currentMain.label}:null;
+  const badge=current?.uci&&(currentMain?.label||branchAnnotation?.label)
+    ?{square:current.uci.slice(2,4),label:(currentMain?.label??branchAnnotation?.label)!}:null;
 
   useEffect(()=>{
     let live=true;annotations.current.clear();setError("");setRun(null);setIndex(0);setBranch(null);setRunId(null);setPositions([]);
@@ -123,12 +128,12 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     const key=annotationKey(root,uci),cached=annotations.current.get(key);if(cached)return cached;
     const task=(async()=>{
       const payload={root_ply:root,moves:uci};
-      let data:{san:string;lines:Continuation[]};
+      let data:{san:string;lines:Continuation[];label:string|null};
       for(let attempt=0;;attempt++){
         try{data=await reviewRequest(""+runId+"/explore",payload);break}
         catch(e){if(attempt>=3)throw e;await new Promise(r=>setTimeout(r,500*(attempt+1)))}
       }
-      const base={ply:uci.length,uci:uci[uci.length-1],model:"Local coach",lines:data.lines,streaming:true};
+      const base={ply:uci.length,uci:uci[uci.length-1],model:"Local coach",lines:data.lines,label:data.label,streaming:true};
       if(activeAnnotation.current===key)setAnnotation({...base,body:""});
       const body=await reviewStreamRequest(""+runId+"/explore/coach",payload,text=>{
         if(activeAnnotation.current===key)setAnnotation({...base,body:text});
@@ -139,15 +144,45 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   }
   useEffect(()=>{
     let live=true;activeAnnotation.current="";setAnnotation(null);setAnnotationError("");
+    setExplorationLoading(false);setExplorationError("");
     if(branch&&branch.index>0&&runId){
       const uci=branch.positions.slice(1,branch.index+1).map(p=>p.uci!).filter(Boolean);
-      activeAnnotation.current=annotationKey(branch.root,uci);
-      if(branch.guided){
-        void reviewRequest<{lines:Continuation[]}>(""+runId+"/explore",{root_ply:branch.root,moves:uci}).then(a=>{if(live)setAnnotation({ply:uci.length,uci:uci[uci.length-1],body:"",model:"",lines:a.lines})}).catch(()=>{});
-      }else void getAnnotation(branch.root,uci).then(a=>{if(live)setAnnotation(a)}).catch(e=>{if(live)setAnnotationError(e.message)});
+      const key=annotationKey(branch.root,uci);
+      activeAnnotation.current=key;
+      // Coalesce rapid moves/navigation. The shared short Stockfish engine
+      // must not accumulate a backlog of obsolete exploration requests.
+      const timer=window.setTimeout(()=>{
+        const task=engineQueue.current.catch(()=>{}).then(async()=>{
+          if(!live)return;
+          const a=await reviewRequest<{lines:Continuation[];label:string|null;score:ReviewScore}>(""+runId+"/explore",{root_ply:branch.root,moves:uci});
+          if(live){
+            setExploredScore({fen:branch.positions[branch.index].fen,score:a.score});
+            setAnnotation(old=>({...old,ply:uci.length,uci:uci[uci.length-1],
+              body:old?.body??"",model:old?.model??"",lines:a.lines,label:a.label}));
+          }
+        }).catch(e=>{if(live)setAnnotationError(e.message)});
+        engineQueue.current=task;
+      },250);
+      const saved=annotations.current.get(key);
+      if(saved&&!branch.guided)void saved.then(a=>{if(live)setAnnotation(a)}).catch(()=>{});
+      return ()=>{live=false;window.clearTimeout(timer)};
     }
     return ()=>{live=false};
   },[branch,runId]);
+  async function explainExploration(){
+    if(!branch||!runId||branch.index<1)return;
+    const uci=branch.positions.slice(1,branch.index+1).map(p=>p.uci!).filter(Boolean);
+    const key=annotationKey(branch.root,uci);
+    setExplorationLoading(true);setExplorationError("");
+    try{
+      const result=await getAnnotation(branch.root,uci);
+      if(activeAnnotation.current===key)setAnnotation(result);
+    }catch(e){
+      if(activeAnnotation.current===key)setExplorationError((e as Error).message||"Coach could not explain this move.");
+    }finally{
+      if(activeAnnotation.current===key)setExplorationLoading(false);
+    }
+  }
   function mainGo(n:number){
     requestId.current++;setBusy(false);setBranch(null);
     const at=Math.max(0,Math.min(positions.length-1,n));setIndex(at);setCoachPly(at);setStep(0);setHumanError("");
@@ -167,7 +202,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     window.addEventListener("keydown",key,true);return ()=>window.removeEventListener("keydown",key,true);
   });
   async function explore(uci:string){
-    if(!fen||busy||!runId||run?.status!=="complete")return;
+    if(!fen||busy||!runId||!moves.length)return;
     const token=++requestId.current;setBusy(true);setError("");
     try{
       const data=await post<{positions:Position[]}>("line",{fen,moves:[uci]});
@@ -203,15 +238,29 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   function returnGame(){mainGo(returnIndex.current)}
   async function saveLine(){
     if(!branch||!runId)return;
+    const analysisId=runId,root=branch.root;
+    const uci=branch.positions.slice(1,branch.index+1).map(p=>p.uci!).filter(Boolean);
+    if(!uci.length)return;
     setBusy(true);setError("");
     try{
-      const uci=branch.positions.slice(1,branch.index+1).map(p=>p.uci!).filter(Boolean);
-      const pending=uci.map((_,i)=>annotations.current.get(annotationKey(branch.root,uci.slice(0,i+1))));
-      pending[pending.length-1]??=getAnnotation(branch.root,uci);
-      const saved=(await Promise.all(pending.map(p=>p??Promise.resolve(null)))).filter((a):a is Annotation=>a!==null);
-      const line=await reviewRequest<StudyLine>(runId+"/branches",{root_ply:branch.root,moves:uci,title:"My exploration",annotations:saved});
+      // Persist the moves first. Coach generation must never block saving.
+      const line=await reviewRequest<StudyLine>(analysisId+"/branches",{
+        root_ply:root,moves:uci,title:"My exploration",annotations:[]
+      });
       setRun(old=>old?{...old,branches:[...old.branches.filter(b=>b.id!==line.id),line]}:old);
-      setBranch(old=>old&&old.root===branch.root&&old.index===branch.index&&old.positions===branch.positions?{...old,id:line.id,title:line.title}:old);
+      setBranch(old=>old&&old.root===root&&old.index===branch.index&&old.positions===branch.positions
+        ?{...old,id:line.id,title:line.title}:old);
+
+      // Save only explanations already requested; saving never starts a coach call.
+      const pending=uci.map((_,i)=>annotations.current.get(annotationKey(root,uci.slice(0,i+1))));
+      void Promise.allSettled(pending.filter((p):p is Promise<Annotation>=>!!p)).then(async results=>{
+        const saved=results.flatMap(r=>r.status==="fulfilled"?[r.value]:[]);
+        if(!saved.length)return;
+        const updated=await reviewRequest<StudyLine>(analysisId+"/branches",{
+          root_ply:root,moves:uci,title:"My exploration",annotations:saved
+        });
+        setRun(old=>old&&old.id===analysisId?{...old,branches:old.branches.map(b=>b.id===updated.id?updated:b)}:old);
+      }).catch(()=>{/* The move line is already saved; coaching can be retried on reopening. */});
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   async function retryCoach(){
@@ -274,16 +323,29 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     if(!move)return b.title;
     return `${move.move_number}${move.colour==="black"?"...":"."} ${b.title.replace(/^\d+\.(?:\.\.)?\s*/,"")}`;
   }
-  const score=branch?null:index?moves[index-1]?.after_score:moves[0]?.before_score;
+  const score=branch&&branch.index>0
+    ? (exploredScore?.fen===fen?exploredScore.score:null)
+    : branch?moves[branch.root]?.before_score??moves[branch.root-1]?.after_score
+    : index?moves[index-1]?.after_score:moves[0]?.before_score;
   const working=run&&["pending","running","cancelling"].includes(run.status);
+  const coachPending=!!coachPly&&!!run?.coach_pending_plies?.includes(coachPly);
   const coachPanel=branch&&!branch.guided&&branch.index===0
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · Exploration</h2><p className="hint">Play a move to explore its purpose.</p></section>
     : branch&&!branch.guided
     ? <section className="card coach-panel">
         <div className="row"><h2><TeacherIcon/> Coach · Exploration</h2></div>
-        {annotation?.body?<SavedCoachText key={annotation.uci+":"+branch.index} className="lesson-content" text={annotation.body} complete={!annotation.streaming}/>:<p className="hint">{annotationError||"Coach is reviewing this move…"}</p>}
-        {annotationError&&<button onClick={()=>setBranch({...branch})}>Retry</button>}
+        {annotation?.body
+          ? <SavedCoachText key={annotation.uci+":"+branch.index} className="lesson-content" text={annotation.body} complete={!annotation.streaming}/>
+          : <p className="hint">{explorationLoading?"Coach is reviewing this move…":"Request an explanation for this move when you need one."}</p>}
+        {explorationError&&<p className="error" role="alert">{explorationError}</p>}
+        {(!annotation?.body||explorationError)&&<button className="primary compact-explain" disabled={explorationLoading}
+          onClick={()=>void explainExploration()}>{explorationLoading?"Explaining…":explorationError?"Retry explanation":"Explain move"}</button>}
+        {annotationError&&<p className="hint">Engine details unavailable: {annotationError}</p>}
       </section>
+    : selectedMove&&coachPending
+      ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · {selectedMove.san}</h2>
+          <p className="hint" role="status">{run?.status==="coach_failed"?"Coach explanation unavailable. Retry coaching below.":"Coach is thinking…"}</p>
+        </section>
     : selectedMove&&lesson
       ? <section className="card coach-panel">
           <div className="row"><h2><TeacherIcon/> Coach · {activeStep?.section==="played"?"Played move: "+selectedMove.san:activeStep?.section==="alternative"?"Alternative":selectedMove.san}</h2></div>
@@ -322,7 +384,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     <div className="workspace">
       {mobileLayout&&coachPanel}
       <section className="board-area">
-        <div className="row"><span className="pill">{branch?"Exploring line":"Actual game"}</span><div className="actions">
+        <div className="row"><div className="actions"><span className="pill">{branch?"Exploring line":"Actual game"}</span>
+          {!branch&&coachPending&&run?.status!=="coach_failed"&&<span className="pill coach-thinking" role="status">Coach is thinking</span>}</div><div className="actions">
           <label className="switch"><input type="checkbox" checked={arrows} onChange={e=>setArrows(e.target.checked)}/>Show lines</label>
           <button className="icon-control" onClick={()=>setFlipped(!flipped)}><Icon name="flip"/> Flip</button>
           <button className="icon-control" aria-label={muted?"Enable sound":"Mute sound"} onClick={()=>{setMuted(!muted);unlockAudio()}}><Icon name={muted?"muted":"sound"}/></button>
@@ -332,7 +395,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <Board fen={fen} info={info} flipped={flipped} selected={selected} last={current?.uci??null} badge={badge}
             onSelect={select} onMove={move} free={false} arrows={arrows?boardLines.map(l=>l.uci[0]).filter(Boolean):[]}/>
         </div>}
-        {promote.length>0&&<div className="actions">Promote {promote.map(m=><button key={m} onClick={()=>void explore(m)}>{m[4].toUpperCase()}</button>)}</div>}
+        {!!promote.length&&<PromotionDialog moves={promote} fen={fen??""} onChoose={m=>void explore(m)} onCancel={()=>setPromote([])}/>}
         <div className="row bottom"><div className="actions nav">
           <button onClick={()=>navigate(0)}>|‹</button><button onClick={()=>navigate((branch?.index??index)-1)}>‹</button>
           <button onClick={()=>navigate((branch?.index??index)+1)}>›</button>

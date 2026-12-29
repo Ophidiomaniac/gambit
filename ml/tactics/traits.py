@@ -148,6 +148,7 @@ def move_traits(board, move, continuation=()):
 
 
 @lru_cache(maxsize=20000)
+@lru_cache(maxsize=8192)
 def stored_traits(fen, uci, continuation=""):
     try:
         return tuple(move_traits(chess.Board(fen), chess.Move.from_uci(uci), continuation.split()))

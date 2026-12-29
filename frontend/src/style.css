@@ -266,3 +266,12 @@ main,.topbar{padding-inline:15vw}
 .lesson-title-row h3{margin:0;min-width:0}
 .pin-indicator{display:inline-flex;align-items:center;gap:3px;flex:none;color:#91d7bb;font-size:var(--type-small)}
 .pin-indicator svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.compact-explain { width: fit-content; min-height: 0; padding: 5px 10px; font-size: 12px; line-height: 1.3; align-self: flex-start; }
+
+.coach-thinking { color:#b8d9cd; background:#263e37; border:1px solid #42685a; font-size:12px; }
+
+.review-notifications { position:fixed; right:16px; bottom:16px; z-index:1000; display:grid; gap:8px; max-width:min(420px, calc(100vw - 32px)); }
+.review-notice { display:flex; align-items:center; gap:10px; padding:12px; border:1px solid #456859; border-radius:12px; background:#20342d; color:#e8f5ef; box-shadow:0 5px 20px #0006; }
+.review-notice p { margin:3px 0 0; font-size:13px; }
+.review-notice button { padding:5px 9px; font-size:12px; flex:none; }

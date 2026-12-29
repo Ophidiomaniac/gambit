@@ -1,3 +1,5 @@
+from app.review_state import engine_ready
+from app.review_capacity import coach_slot
 """Persistent single-game branches and one-way coaching lessons."""
 import hashlib
 import json
@@ -60,7 +62,7 @@ def line_data(row):
 
 def save_line(db, analysis_id, root, moves, title, annotations=None):
     run = db.get(GameAnalysis, analysis_id)
-    if not run or run.status != "complete":
+    if not engine_ready(run):
         raise CoachError(404, "Completed analysis not found")
     move = db.get(AnalyzedMove, (analysis_id, root + 1))
     if move:
@@ -318,7 +320,7 @@ def apply_explanation(position, move, result):
     return True
 
 
-def refine_position(analysis_id, finished_at, bind, ply, strict=False, progress=None):
+def refine_position(analysis_id, finished_at, bind, ply, strict=False, progress=None, cancel=None):
     with Session(bind) as db:
         run = db.get(GameAnalysis, analysis_id)
         if not run or run.finished_at != finished_at or not (
@@ -329,10 +331,12 @@ def refine_position(analysis_id, finished_at, bind, ply, strict=False, progress=
         game = db.get(Game, run.game_id)
         colour = owner_colour(db, game) if game else None
     try:
-        payload = infer_explanation(move, colour)
+        with coach_slot("inference", cancel):
+            payload = infer_explanation(move, colour)
         if progress:
             progress.finish_inference()
-        result = format_explanation(payload)
+        with coach_slot("format", cancel):
+            result = format_explanation(payload)
         if result and progress:
             progress.finish_coach()
     except (llm.CoachUnavailable, ValueError, KeyError, TypeError):
@@ -362,7 +366,7 @@ def refine(analysis_id, finished_at, bind, strict=False, progress=None, cancel=N
             with ThreadPoolExecutor(max_workers=workers_count, thread_name_prefix="saved-coach") as pool:
                 def work(ply):
                     if cancel: cancel.check()
-                    return refine_position(analysis_id, finished_at, bind, ply, True, progress)
+                    return refine_position(analysis_id, finished_at, bind, ply, True, progress, cancel)
                 futures = {pool.submit(work, ply): ply for ply in plies}
                 for future in as_completed(futures):
                     try:

@@ -1,3 +1,6 @@
+import { reviewRequest, type ReviewDetail } from "./reviewApi";
+import { ReviewNotifications } from "./ReviewNotifications";
+import { PromotionDialog } from "./PromotionDialog";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { post, type Position, type BoardInfo, type Game, type Analysis } from "./api";
@@ -228,6 +231,12 @@ function App(){
     human[arrowEngine]?.fen===fen?human[arrowEngine]!.lines:[];
   const branched=positions.length!==original.length||positions.some((p,i)=>p.fen!==original[i]?.fen);
   return <div className="shell">
+    <ReviewNotifications openGame={analysisId=>{
+      // Resolve the game through the review detail before opening it.
+      void reviewRequest<ReviewDetail>(String(analysisId)).then(r=>{
+        writeTab("review-position:"+r.game_id,0);setReviewTarget(null);setReviewId(r.game_id);setView("review");
+      }).catch(()=>{});
+    }}/>
     <header className="topbar"><div className="brand"><span className="brand-icon">♞</span>Gambit</div>
       <span className="divider"/><nav className="main-nav" aria-label="Workspace">
         {(["analysis","games","bot","openings","puzzles","notation"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
@@ -260,7 +269,7 @@ function App(){
               arrows={arrows&&draft===null?selectedLines.map(l=>l.uci[0]).filter(Boolean):[]} arrowTheme={arrowEngine} badge={draft===null&&positions[index]?.quality&&positions[index]?.uci
                 ? {square:positions[index].uci!.slice(2,4),label:positions[index].quality!}:null} badgeAtEdge free={draft!==null}/>
           </div>
-          {promote.length>0&&<div className="actions">Promote to {promote.map(m=><button key={m} onClick={()=>void play([m])}>{m[4].toUpperCase()}</button>)}</div>}
+        {!!promote.length&&<PromotionDialog moves={promote} fen={fen} onChoose={m=>void play([m])} onCancel={()=>setPromote([])}/>}
           <div className="row bottom"><div className="actions nav">
             <button disabled={!index} title="First position" onClick={()=>go(0)}>|‹</button>
             <button disabled={!index} title="Previous move" onClick={()=>go(index-1)}>‹</button>

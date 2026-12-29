@@ -1,6 +1,6 @@
 """Bounded, ordered game analysis with independent Stockfish workers."""
 from concurrent.futures import ThreadPoolExecutor, as_completed, wait, FIRST_COMPLETED
-from contextlib import ExitStack
+from app.review_engines import shared_engines
 import threading
 from types import SimpleNamespace
 import os
@@ -39,53 +39,15 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
     policy = adaptive.POLICIES[settings["mode"]]
     remaining = policy["game_extra_seconds"]
     refinements = 0
-    count = worker_count("GAMBIT_STOCKFISH_WORKERS", 4, 8)
-    with ExitStack() as stack:
-        available = []
-        condition = threading.Condition()
-        waiting_baselines = waiting_verifications = active_verifications = 0
-        for i in range(count):
-            engine = stack.enter_context(chess.engine.SimpleEngine.popen_uci(
-                os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=15))
-            engine.configure(syzygy.engine_options(engine, {"Threads": 1, "Hash": 64}, positions[0]))
-            if cancellation:
-                cancellation.register(engine)
-                stack.callback(cancellation.unregister, engine)
-            available.append(engine)
-        engine_name = engine.id.get("name", "Stockfish")[:128]
+    count = worker_count("GAMBIT_STOCKFISH_WORKERS", 6, 8)
+    verify_count = worker_count("GAMBIT_STOCKFISH_VERIFY_WORKERS", 6, 8)
+    with shared_engines(count, verify_count) as engines:
         def with_engine(function, *args, verification=False):
-            nonlocal waiting_baselines, waiting_verifications, active_verifications
-            with condition:
-                if verification:
-                    waiting_verifications += 1
-                else:
-                    waiting_baselines += 1
-                try:
-                    while (not available
-                           or (verification and waiting_baselines and active_verifications >= 1)
-                           or (not verification and waiting_verifications and not active_verifications
-                               and len(available) == 1)):
-                        condition.wait()
-                    engine = available.pop()
-                    if verification:
-                        active_verifications += 1
-                finally:
-                    if verification:
-                        waiting_verifications -= 1
-                    else:
-                        waiting_baselines -= 1
-                    condition.notify_all()
-            try:
+            with engines.lease(verification, cancellation, positions[0]) as engine:
                 check()
                 return function(engine, *args)
-            finally:
-                with condition:
-                    available.append(engine)
-                    if verification:
-                        active_verifications -= 1
-                    condition.notify_all()
         with ThreadPoolExecutor(max_workers=count, thread_name_prefix="stockfish-review") as pool, \
-             ThreadPoolExecutor(max_workers=count, thread_name_prefix="stockfish-verify") as verifiers:
+             ThreadPoolExecutor(max_workers=verify_count, thread_name_prefix="stockfish-verify") as verifiers:
             # Baselines and verification complete independently. A slow position
             # must not prevent later, already available positions from progressing.
             baselines, verification, results, rows = {}, {}, {}, {}
@@ -183,4 +145,4 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
                 raise ValueError("Incomplete game analysis")
             return [rows[p] for p in sorted(rows)], {"refined_positions": refinements,
                           "extra_budget_used": round(policy["game_extra_seconds"] - remaining, 2),
-                          "stockfish_workers": count, "engine": engine_name}
+                          "stockfish_workers": count, "stockfish_verify_workers": verify_count, "engine": engines.name}
