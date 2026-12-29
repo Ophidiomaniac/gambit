@@ -1,7 +1,7 @@
 import math
 import chess
 
-CLASSIFIER_VERSION = "gambit-v3"
+CLASSIFIER_VERSION = "gambit-v4"
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 BOOK_LINES = [
     "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7",
@@ -54,6 +54,73 @@ def material(board, colour):
                         for piece, value in VALUES.items())
 
 
+def captures_moved_piece(board, reply, square):
+    if not board.is_capture(reply):
+        return False
+    captured_square = reply.to_square
+    if board.is_en_passant(reply):
+        captured_square += -8 if board.turn == chess.WHITE else 8
+    return captured_square == square
+
+
+def mate_in_one(board):
+    """Return a legal mating move, if one exists, without relying on the PV."""
+    cursor = board.copy(stack=False)
+    for move in list(cursor.legal_moves):
+        if not cursor.gives_check(move):
+            continue
+        cursor.push(move)
+        mate = cursor.is_checkmate()
+        cursor.pop()
+        if mate:
+            return move
+    return None
+
+
+def decisive_pawn_sacrifice(board, move):
+    """Allow pawn sacrifices only for a verified immediate pawn-ending win.
+
+    Require a genuine offer and a winning promotion or mate on the next move
+    against every reply. Syzygy must confirm promotions when they do not mate.
+    """
+    if board.piece_type_at(move.from_square) != chess.PAWN:
+        return False
+    if any(p.piece_type not in (chess.KING, chess.PAWN) for p in board.piece_map().values()):
+        return False
+    if not genuine_offer(board, move):
+        return False
+    from ml.endgames import syzygy
+    cursor = board.copy(stack=False)
+    cursor.push(move)
+    replies = list(cursor.legal_moves)
+    if not replies:
+        return False
+    table = syzygy.tables()
+    for reply in replies:
+        cursor.push(reply)
+        wins = False
+        for continuation in list(cursor.legal_moves):
+            if not continuation.promotion and not cursor.gives_check(continuation):
+                continue
+            cursor.push(continuation)
+            try:
+                wins = cursor.is_checkmate()
+                if (not wins and continuation.promotion and table is not None
+                        and len(cursor.piece_map()) <= 5):
+                    # WDL is from the defender's perspective after promotion.
+                    wins = table.probe_wdl(cursor) == -2
+            except (KeyError, OSError, ValueError):
+                wins = False
+            finally:
+                cursor.pop()
+            if wins:
+                break
+        cursor.pop()
+        if not wins:
+            return False
+    return True
+
+
 def sacrifice(board, move, line):
     pv = line.get("uci", [])
     if len(pv) < 4 or pv[0] != move.uci():
@@ -63,7 +130,7 @@ def sacrifice(board, move, line):
     try:
         cursor.push(move)
         reply = chess.Move.from_uci(pv[1])
-        if reply not in cursor.legal_moves or not cursor.is_capture(reply) or reply.to_square != move.to_square:
+        if reply not in cursor.legal_moves or not captures_moved_piece(cursor, reply, move.to_square):
             return False
         cursor.push(reply)
         for uci in pv[2:4]:
@@ -90,7 +157,7 @@ def genuine_offer(board, move):
     cursor = board.copy(stack=False)
     cursor.push(move)
     captures = [m for m in cursor.legal_moves
-                if cursor.is_capture(m) and m.to_square == move.to_square]
+                if captures_moved_piece(cursor, m, move.to_square)]
     for capture in captures:
         reply = cursor.copy(stack=False)
         reply.push(capture)
@@ -114,12 +181,12 @@ def tactical_offer(board, move, line):
     mover = board.turn
     cursor.push(move)
     offered = cursor.piece_at(move.to_square)
-    if not offered or not any(cursor.is_capture(candidate) and candidate.to_square == move.to_square
+    if not offered or not any(captures_moved_piece(cursor, candidate, move.to_square)
                               for candidate in cursor.legal_moves):
         return False
     try:
         response = chess.Move.from_uci(pv[1])
-        if response not in cursor.legal_moves or (cursor.is_capture(response) and response.to_square == move.to_square):
+        if response not in cursor.legal_moves or captures_moved_piece(cursor, response, move.to_square):
             return False
         cursor.push(response)
         continuation = chess.Move.from_uci(pv[2])
@@ -177,9 +244,21 @@ def classify(board, move, before, after, lines):
     sign = 1 if colour else -1
     cp_loss = 0 if best else max(0, min(10000, (before["numeric"] - after["numeric"]) * sign))
     forced = board.legal_moves.count() == 1
-    if (board.fen(), move.uci()) in BOOK and loss <= .04:
+    played = board.copy(stack=False)
+    played.push(move)
+    missed_mate = not played.is_checkmate() and mate_in_one(board) is not None
+    pawn_move = board.piece_type_at(move.from_square) == chess.PAWN
+    brilliant = False
+    if best and p_before >= .4 and not forced and not missed_mate:
+        if pawn_move:
+            brilliant = decisive_pawn_sacrifice(board, move)
+        elif genuine_offer(board, move):
+            brilliant = sacrifice(board, move, lines[0]) or tactical_offer(board, move, lines[0])
+    if missed_mate:
+        label = "Miss"
+    elif (board.fen(), move.uci()) in BOOK and loss <= .04:
         label = "Book"
-    elif best and p_before >= .4 and (sacrifice(board, move, lines[0]) or tactical_offer(board, move, lines[0])):
+    elif brilliant:
         label = "Brilliant"
     elif (best and not forced and len(lines) > 1
           and p_before - perspective(lines[1], colour) >= .10
