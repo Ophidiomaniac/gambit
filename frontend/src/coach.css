@@ -141,3 +141,5 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
 @media(prefers-reduced-motion:reduce){.coach-speaking .knight-jaw{animation:none}}
 
 .classification-table .classification-phase th,.classification-table .classification-phase td{font-size:var(--type-small);color:#adcbc0;padding:3px 5px}.classification-table .classification-phase th{text-align:left;padding-left:0}
+
+.classification-table .classification-accuracy th,.classification-table .classification-accuracy td{padding-top:16px}
