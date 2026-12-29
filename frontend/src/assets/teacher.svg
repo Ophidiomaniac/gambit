@@ -28,8 +28,6 @@
 <path d="M46 38q3-3 7 0m-24-1-5-2m46 2 4-2" fill="none"/>
 </g>
 <!-- pointing arm and classroom pointer -->
-<path d="M70 79q6 0 12-7l5-6 6 5-6 10-12 11-8-3z" fill="url(#coat)" stroke="#315a52" stroke-width="1.5"/>
-<path d="M83 74q-1-5 2-8l4-5q3-2 4 0l-2 5 4-2q3 0 2 3l-5 7-5 3z" fill="url(#skin)" stroke="#a66e56" stroke-width="1.2"/>
 <!-- mouth -->
 <path d="M42 55q7 4 15-1" fill="none" stroke="#884d43" stroke-width="1.8" stroke-linecap="round"/>
 </svg>

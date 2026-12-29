@@ -287,15 +287,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       </section>
     : selectedMove&&lesson
       ? <section className="card coach-panel">
-          <div className="row"><h2><TeacherIcon/> Coach · {selectedMove.move_number}. {selectedMove.san}</h2></div>
+          <div className="row"><h2><TeacherIcon/> Coach · {activeStep?.section==="played"?"Played move: "+selectedMove.san:activeStep?.section==="alternative"?"Alternative":selectedMove.san}</h2></div>
           <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
-          <p className="hint">{steps.some(s=>s.human_rating!==undefined)?`Step ${step+1} of ${steps.length}`:`Step ${step+1} · Engine guidance`} · {lesson.model==="board-rules"?"Preparing coach":"Local coach"}</p>
-          <h3>{activeStep?.section?(
-            activeStep.section==="played"?"Played move":"Alternative"
-          )+" · "+(activeStep.page??1)+"/"+(activeStep.pages??1):step===0&&["Tricky","Great","Brilliant"].includes(selectedMove.label)?"Why this move stands out":
+          {!activeStep?.section&&<p className="hint">{steps.some(s=>s.human_rating!==undefined)?`Step ${step+1} of ${steps.length}`:`Step ${step+1} · Engine guidance`} · {lesson.model==="board-rules"?"Preparing coach":"Local coach"}</p>}
+          {!activeStep?.section&&<h3>{step===0&&["Tricky","Great","Brilliant"].includes(selectedMove.label)?"Why this move stands out":
             step===1&&["Tricky","Great","Brilliant","Book","Best","Excellent"].includes(selectedMove.label)?"What it creates":
             step===0&&["Book","Best","Excellent"].includes(selectedMove.label)?"Why this move works":
-            step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (\d+)/g," · $1 ELO")}</h3>
+            step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (\d+)/g," · $1 ELO")}</h3>}
           {activeStep?.human_pending?<p className="lesson-content" data-coach-speech>{humanText||"Coach is preparing this explanation…"}</p>:
             <SavedCoachText key={String(runId)+":"+selectedMove.ply+":"+step+":"+lesson.model}
               id={String(runId)+":"+selectedMove.ply+":"+step+":"+lesson.model}
