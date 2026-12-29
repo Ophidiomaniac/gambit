@@ -369,7 +369,14 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <p className="hint">Book, Excellent, Best, Great, Brilliant and Tricky earn full credit. Good earns half.</p>
           <table className="classification-table"><thead><tr><th>Class</th>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><th key={c}>{c==="white"?"White":"Black"} {meta?.colour===c&&"(You)"}</th>)}
-          </tr></thead><tbody><tr className="classification-accuracy"><th scope="row">Game accuracy</th>
+          </tr></thead><tbody>            {[{name:"Standout",labels:["Brilliant","Great","Tricky"]},{name:"Progress",labels:["Best","Excellent","Good","Book"]},{name:"Issues",labels:["Inaccuracy","Mistake","Miss","Blunder"]}].flatMap(group=>group.labels.map((label,i)=><tr key={label}><td><span className={quality(label)}><MoveSymbol label={label}/> {label}</span></td>
+            {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><td key={c}><button disabled={!counts[c as "white"|"black"][label]} onClick={()=>{
+              const found=[...moves.slice(index),...moves.slice(0,index)].find(m=>m.colour===c&&m.label===label);
+              if(found)mainGo(found.ply);
+            }}>{counts[c as "white"|"black"][label]??0}</button></td>)}
+            {i===0&&<td rowSpan={group.labels.length} className="classification-group">{group.name}</td>}
+          </tr>))}
+            <tr className="classification-accuracy"><th scope="row">Game accuracy</th>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><td key={c}>{run?.accuracy?.[c as "white"|"black"]==null?"-":run.accuracy[c as "white"|"black"]!.toFixed(1)+"%"}</td>)}
             <td/></tr>
             {(["opening","middlegame","endgame"] as const).map(phase=><tr className="classification-phase" key={phase}>
@@ -378,13 +385,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
                 const value=run?.phase_accuracy?.[c as "white"|"black"]?.[phase];
                 return <td key={c}>{value==null?"-":value.toFixed(1)+"%"}</td>;
               })}<td/></tr>)}
-            {[{name:"Standout",labels:["Brilliant","Great","Tricky"]},{name:"Progress",labels:["Best","Excellent","Good","Book"]},{name:"Issues",labels:["Inaccuracy","Mistake","Miss","Blunder"]}].flatMap(group=>group.labels.map((label,i)=><tr key={label}><td><span className={quality(label)}><MoveSymbol label={label}/> {label}</span></td>
-            {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><td key={c}><button disabled={!counts[c as "white"|"black"][label]} onClick={()=>{
-              const found=[...moves.slice(index),...moves.slice(0,index)].find(m=>m.colour===c&&m.label===label);
-              if(found)mainGo(found.ply);
-            }}>{counts[c as "white"|"black"][label]??0}</button></td>)}
-            {i===0&&<td rowSpan={group.labels.length} className="classification-group">{group.name}</td>}
-          </tr>))}</tbody></table>
+          </tbody></table>
         </section>}
         <section className="card"><div className="row"><h2>Saved branches</h2>
           </div>
