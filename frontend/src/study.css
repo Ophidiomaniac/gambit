@@ -396,3 +396,12 @@
 }
 
 .profile-chart-grid .profile-chart-plot svg{max-height:330px}
+
+.phase-report-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:var(--type-compact)}
+.phase-report-table th,.phase-report-table td{padding:7px 5px;border-bottom:1px solid #344149;text-align:right}
+.phase-report-table th:first-child{text-align:left;padding-left:0}
+.phase-report-table thead th{color:#a7b9bc;font-size:var(--type-small);font-weight:650}
+.phase-report-table tbody th{font-weight:600;color:#d3e1dc}
+.phase-accuracy{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.phase-accuracy .report-track{min-width:24px}
+.phase-accuracy span{white-space:nowrap;font-variant-numeric:tabular-nums}

@@ -15,13 +15,17 @@ export function StudyReports({report}:{report:Progress}){
     <div className="overall-accuracy"><strong>Overall move accuracy</strong><span>{total?report.overall_accuracy.toFixed(1)+"%":"0%"}</span></div>
     <h3>Game phases</h3>
     <p className="hint">Book, Excellent, Best, Great, Brilliant and Tricky earn full credit. Good earns half. Older archived phase summaries may use an estimate.</p>
-    {(["opening","middlegame","endgame"] as const).map(name=>{
-      const v=report.phases[name]??{moves:0,errors:0,correct:0};
-      const accuracy=v.moves?100*v.correct/v.moves:0;
-      return <div className="report-row" key={name}><span>{name[0].toUpperCase()+name.slice(1)}</span>
-        <div className="report-track accuracy-track"><i style={{width:accuracy+"%"}}/></div>
-        <small>{accuracy.toFixed(1)}% accuracy · {v.moves} moves</small></div>;
-    })}
+    <table className="phase-report-table">
+      <thead><tr><th scope="col">Phase</th><th scope="col">Accuracy</th><th scope="col">Moves</th></tr></thead>
+      <tbody>{(["opening","middlegame","endgame"] as const).map(name=>{
+        const v=report.phases[name]??{moves:0,errors:0,correct:0};
+        const accuracy=v.moves?100*v.correct/v.moves:0;
+        return <tr key={name}><th scope="row">{name[0].toUpperCase()+name.slice(1)}</th>
+          <td><div className="phase-accuracy"><div className="report-track accuracy-track" aria-hidden="true">
+            <i style={{width:accuracy+"%"}}/></div><span>{accuracy.toFixed(1)}%</span></div></td>
+          <td>{v.moves}</td></tr>;
+      })}</tbody>
+    </table>
   </section>;
 }
 
