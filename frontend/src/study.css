@@ -373,3 +373,10 @@
 @media(max-width:480px){.label-guide dl>div{grid-template-columns:1fr;gap:3px}}
 
 .theme-stats-table tbody th:first-child{padding-left:9px}
+
+.profile-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.profile-chart-grid>.card{min-width:0;margin:0}
+.move-class-chart .line-chart svg{cursor:default}
+.move-class-chart .line-chart .class-axis-label{fill:#eef3f1;font-size:12px}
+.chart-count{color:#b5d7c8;font-size:var(--type-compact);margin:10px 0 0}
+@media(max-width:1000px){.profile-chart-grid{grid-template-columns:1fr}}
