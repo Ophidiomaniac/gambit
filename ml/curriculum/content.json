@@ -2822,6 +2822,29 @@
           }
         ],
         "track": "play"
+      },
+      {
+        "id": "minor-piece-decisions",
+        "category": "calculation",
+        "title": "Bishop vs knight: calculate the trade",
+        "idea": "Compare the pieces’ actual jobs, then calculate whether exchanging them improves the resulting position.",
+        "caution": "Open and closed positions are useful clues. Check tactics, recaptures, pawn structure and king safety before deciding.",
+        "examples": [
+          {
+            "setup": "fen:5rk1/pp3ppp/4n3/8/2B5/8/PP3PPP/5RK1 w - - 0 1",
+            "line": "Bd5 Nc5",
+            "explanation": "Bd5 keeps the bishop and attacks the e6 knight. After ...Nc5, reassess the bishop diagonals and the knight’s new targets. Bxe6 fxe6 is also legal: it gives Black an isolated e-pawn but opens the f-file for the rook.",
+            "hint": "Can the bishop attack the knight while staying on the board?"
+          },
+          {
+            "setup": "fen:2b3k1/ppp2ppp/2np4/4b3/3PP3/2P2N2/PP3PPP/2B1KB2 w - - 0 1",
+            "line": "Nxe5 dxe5 dxe5 Nxe5",
+            "explanation": "Nxe5 exchanges the knight for the bishop. In the sample recaptures White retains both bishops against bishop and knight. The central pawn exchanges matter too; compare dxe5 before deciding which capture order is stronger.",
+            "hint": "Compare the knight capture with the pawn capture on e5."
+          }
+        ],
+        "theory": "Evaluate mobility, targets, outposts and the endgame after the trade. A bishop can reach both wings on open diagonals; a knight can dominate a secure square or attack both colours. Compare the opponent’s strongest recapture and the option of keeping the piece.",
+        "track": "play"
       }
     ],
     "categories": [
@@ -2942,6 +2965,20 @@
           "line": "Qxd1 Rxd1+",
           "explanation": "The queen trade reaches a rook ending. Check the back rank and passed pawn before choosing a king route.",
           "hint": "Look for the queen trade on d1."
+        }
+      ],
+      "minor-piece-decisions": [
+        {
+          "setup": "fen:5rk1/ppp2ppp/8/4p3/3n4/2B1PR2/PP3PPP/6K1 w - - 0 1",
+          "line": "Bxd4 exd4 exd4",
+          "explanation": "Bxd4 removes the knight that attacks the rook on f3. If ...exd4, exd4 recaptures the pawn. Black can also consider ...Rd8. Compare Rf4 exf4, which loses the rook to the e-pawn.",
+          "hint": "Look for the knight’s attack on the rook before choosing a trade."
+        },
+        {
+          "setup": "fen:6k1/pp3p1p/8/2p1p1p1/3pPn2/3P4/PPP2PBP/6K1 b - - 0 1",
+          "line": "Ne2+ Kf1 Nf4 Bf3",
+          "explanation": "Black can use the advanced knight with ...Ne2+ and return to f4 after Kf1. Compare ...Nxg2 Kxg2: Black gives up the active knight for a bishop restricted by the central pawns. Check the king’s activity after either choice.",
+          "hint": "Look for a forcing knight move that keeps the outpost."
         }
       ]
     }
@@ -4914,8 +4951,89 @@
         "A double check can arise when the moving piece uncovers another attack on the king.",
         "An intermediate move can change the order and value of a sequence.",
         "Calculate the opponent's forcing reply and the final material balance."
+      ],
+      "minor-piece-decisions": [
+        "Compare bishop diagonals and knight outposts in the current pawn structure.",
+        "Calculate both the exchange and the best way to retain the piece, including recaptures and forcing replies.",
+        "Check whether the trade opens a file, damages a pawn structure, gives up the bishop pair or activates the opposing king.",
+        "Reassess the remaining pieces in the endgame, including passed pawns and bishop colour."
       ]
-    }
+    },
+    "minor_piece_decisions": [
+      {
+        "title": "Read the pawn structure",
+        "example": {
+          "setup": "fen:5rk1/pp3ppp/4n3/8/2B5/8/PP3PPP/5RK1 w - - 0 1",
+          "line": "Bd5 Nc5",
+          "explanation": "Bd5 keeps the bishop and attacks the e6 knight. After ...Nc5, reassess the bishop diagonals and the knight’s new targets. Bxe6 fxe6 is also legal: it gives Black an isolated e-pawn but opens the f-file for the rook.",
+          "hint": "Can the bishop attack the knight while staying on the board?"
+        },
+        "paragraphs": [
+          "An open diagonal lets a bishop influence distant squares. A knight is often strongest on a secure central outpost, especially when pawns block diagonals. Count useful squares and targets rather than relying on the piece names alone.",
+          "In this position Bd5 attacks the e6 knight without exchanging it. Compare Bxe6 fxe6. The isolated e6 pawn may become a target, while the f-file opens for Black’s rook. Both changes belong in the evaluation."
+        ],
+        "question": "Which features change after Bxe6 fxe6?",
+        "answer": "The bishop and knight disappear, the f-file opens and Black gets an isolated e-pawn. Check rook activity before choosing."
+      },
+      {
+        "title": "Trade a bishop to remove a threat",
+        "example": {
+          "setup": "fen:5rk1/ppp2ppp/8/4p3/3n4/2B1PR2/PP3PPP/6K1 w - - 0 1",
+          "line": "Bxd4 exd4 exd4",
+          "explanation": "Bxd4 removes the knight that attacks the rook on f3. If ...exd4, exd4 recaptures the pawn. Black can also consider ...Rd8. Compare Rf4 exf4, which loses the rook to the e-pawn.",
+          "hint": "Look for the knight’s attack on the rook before choosing a trade."
+        },
+        "paragraphs": [
+          "Before trading a bishop for a knight, ask what the knight attacks and whether it can be driven away. A fork or an entrenched knight may matter more than the bishop’s potential long-term activity.",
+          "The d4 knight attacks the rook on f3. Bxd4 removes that threat. If ...exd4, exd4 recaptures; Black can also consider ...Rd8. Rf4 exf4 illustrates why merely moving the rook can fail."
+        ],
+        "question": "Why examine Bxd4 before moving the rook?",
+        "answer": "It removes the knight’s attack on f3. Calculate both ...exd4 and alternatives such as ...Rd8."
+      },
+      {
+        "title": "Trade a knight for the bishop pair",
+        "example": {
+          "setup": "fen:2b3k1/ppp2ppp/2np4/4b3/3PP3/2P2N2/PP3PPP/2B1KB2 w - - 0 1",
+          "line": "Nxe5 dxe5 dxe5 Nxe5",
+          "explanation": "Nxe5 exchanges the knight for the bishop. In the sample recaptures White retains both bishops against bishop and knight. The central pawn exchanges matter too; compare dxe5 before deciding which capture order is stronger.",
+          "hint": "Compare the knight capture with the pawn capture on e5."
+        },
+        "paragraphs": [
+          "A knight can be worth exchanging for an active bishop, especially if the resulting position leaves you with both bishops on opposite colours. The pair is most useful when diagonals can open and play spreads across the board.",
+          "Nxe5 dxe5 dxe5 Nxe5 is one possible sequence. White retains both bishops against bishop and knight. Compare dxe5 first and calculate the recaptures; the move order can change the available choices."
+        ],
+        "question": "What remains after the sample sequence?",
+        "answer": "White has both bishops; Black has a bishop and knight. The central pawns have changed, so assess the open diagonals and the knight’s new square."
+      },
+      {
+        "title": "Keep a strong knight when possible",
+        "example": {
+          "setup": "fen:6k1/pp3p1p/8/2p1p1p1/3pPn2/3P4/PPP2PBP/6K1 b - - 0 1",
+          "line": "Ne2+ Kf1 Nf4 Bf3",
+          "explanation": "Black can use the advanced knight with ...Ne2+ and return to f4 after Kf1. Compare ...Nxg2 Kxg2: Black gives up the active knight for a bishop restricted by the central pawns. Check the king’s activity after either choice.",
+          "hint": "Look for a forcing knight move that keeps the outpost."
+        },
+        "paragraphs": [
+          "From Black’s side, the knight on f4 has an advanced square in a blocked centre. A trade for the bishop on g2 may remove a restricted bishop while surrendering a more useful knight and activating White’s king.",
+          "Compare ...Ne2+ Kf1 ...Nf4 with ...Nxg2 Kxg2. The checking sequence illustrates a way to keep the knight active. Before rejecting the trade, check whether the knight can actually stay safe."
+        ],
+        "question": "What should Black compare before taking on g2?",
+        "answer": "Compare the knight’s outpost and forcing moves with the king activity White gains after Kxg2."
+      },
+      {
+        "title": "Re-evaluate the endgame",
+        "example": {
+          "setup": "fen:8/p5kp/4p3/3n4/P1B4P/8/6K1/8 w - - 0 1",
+          "line": "Bd3 Nc3"
+        },
+        "paragraphs": [
+          "With pawns on both wings, a bishop may switch targets faster than a knight. A knight can still blockade on a protected square. Check king activity, pawn breaks and passed pawns before trading.",
+          "Bd3 keeps the bishop on a useful diagonal. Bxd5 exd5 would give Black a passed d-pawn. In other endings, a bishop of the wrong colour for a rook-pawn promotion square can change the result. Opposite-coloured bishops can increase drawing chances in pure bishop endings, but the details matter."
+        ],
+        "question": "Why does the recapture matter in the ending?",
+        "answer": "After Bxd5 exd5 Black has a passed d-pawn. Compare its advance with the bishop’s ability to attack pawns on both wings."
+      }
+    ]
   },
   "patterns": {
     "catalogue": [
@@ -8654,6 +8772,12 @@
         "label": "Foundation",
         "reason": "Recognise forcing moves that change the expected order of exchanges.",
         "order": 233
+      },
+      "minor-piece-decisions": {
+        "level": 3,
+        "label": "Intermediate",
+        "reason": "Compare mobility, tactical replies and resulting pawn endings.",
+        "order": 234
       }
     }
   },
@@ -8713,7 +8837,8 @@
     ],
     "exchange decisions": [
       "exchange-decisions",
-      "exchange-workshop"
+      "exchange-workshop",
+      "minor-piece-decisions"
     ],
     "position evaluation and planning": [
       "position-evaluation"

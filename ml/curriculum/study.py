@@ -99,6 +99,14 @@ def chapters(kind, lesson_id):
             chapter("5 · Transfer to a new position", [recognition, "Set up a fresh position and name the key squares, the defender's resources and the result you expect after the next exchange."], first,
                     "What should you check before committing to the technique?", caution),
         ]
+    if kind == "concept" and lesson_id == "minor-piece-decisions":
+        from ml.curriculum.content import CONTENT
+        return [
+            chapter(f"{i} · {item['title']}", item["paragraphs"],
+                    replay(item["example"]["setup"], item["example"]["line"]),
+                    item["question"], item["answer"])
+            for i, item in enumerate(CONTENT["study_notes"]["minor_piece_decisions"], 1)
+        ]
     if kind == "concept" and lesson_id in CONCEPTS:
         lesson = CONCEPTS[lesson_id]
         from ml.learning.courses import compiled
