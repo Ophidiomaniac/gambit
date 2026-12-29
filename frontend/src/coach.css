@@ -155,7 +155,15 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
   font-display:swap;
 }
 /* A separate teacher stands beside the framed writing area. */
-.teacher-icon{object-fit:contain}
+body{
+  --teacher-idle:url("./assets/teacher-female.svg");
+  --teacher-speaking:url("./assets/teacher-female-speaking.svg");
+}
+body[data-coach-teacher="male"]{
+  --teacher-idle:url("./assets/teacher.svg");
+  --teacher-speaking:url("./assets/teacher-speaking.svg");
+}
+.teacher-icon{display:inline-block;background:var(--teacher-idle) center / contain no-repeat;vertical-align:middle}
 [data-coach-speech]{
   position:relative;
   isolation:isolate;
@@ -194,7 +202,7 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
   width:102px;
   height:96px;
   z-index:1;
-  background-image:url("./assets/teacher-arm.svg"),url("./assets/teacher.svg"),url("./assets/teacher-pointer.svg");
+  background-image:url("./assets/teacher-arm.svg"),var(--teacher-idle),url("./assets/teacher-pointer.svg");
   background-position:center bottom,center bottom,center bottom;
   background-size:contain,contain,contain;
   background-repeat:no-repeat;
@@ -204,8 +212,8 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
   animation:teacher-speaking .38s steps(1,end) infinite;
 }
 @keyframes teacher-speaking{
-  0%,100%{background-image:url("./assets/teacher-arm.svg"),url("./assets/teacher.svg"),url("./assets/teacher-pointer.svg")}
-  50%{background-image:url("./assets/teacher-arm.svg"),url("./assets/teacher-speaking.svg"),url("./assets/teacher-pointer.svg")}
+  0%,100%{background-image:url("./assets/teacher-arm.svg"),var(--teacher-idle),url("./assets/teacher-pointer.svg")}
+  50%{background-image:url("./assets/teacher-arm.svg"),var(--teacher-speaking),url("./assets/teacher-pointer.svg")}
 }
 [data-coach-speech] h4,[data-coach-speech] strong{color:#c4e3c9}
 .review-view .lesson-content[data-coach-speech],

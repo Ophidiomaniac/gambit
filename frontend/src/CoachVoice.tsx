@@ -16,6 +16,7 @@ function visibleText(el:Element){
 }
 
 const voiceKey="gambit-coach-voice-uri";
+const teacherKey="gambit-coach-teacher";
 const files:Record<string,string>={a:"A",b:"B",c:"C",d:"D",e:"E",f:"F",g:"G",h:"H"};
 const ranks=["","one","two","three","four","five","six","seven","eight"];
 const pieces:Record<string,string>={K:"king",Q:"queen",R:"rook",B:"bishop",N:"knight"};
@@ -166,6 +167,8 @@ export function CoachVoiceControl(){
   const [enabled,setEnabled]=useState(()=>read(preference)!=="off");
   const [voices,setVoices]=useState<SpeechSynthesisVoice[]>(()=>englishVoices());
   const [voiceUri,setVoiceUri]=useState(()=>read(voiceKey)??"");
+  const [teacher,setTeacher]=useState(()=>read(teacherKey)==="male"?"male":"female");
+  useEffect(()=>{document.body.dataset.coachTeacher=teacher;return ()=>{delete document.body.dataset.coachTeacher}},[teacher]);
   useEffect(()=>{
     const stop=installNarrator();
     if(!supported())return stop;
@@ -189,6 +192,9 @@ export function CoachVoiceControl(){
       <label>Coach voice<select value={voiceUri} onChange={e=>{
         const value=e.target.value;write(voiceKey,value);setVoiceUri(value);
       }}><option value="">Automatic</option>{voices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select></label>
+      <label>Teacher appearance<select value={teacher} onChange={e=>{
+        const value=e.target.value==="male"?"male":"female";write(teacherKey,value);setTeacher(value);
+      }}><option value="female">Female teacher</option><option value="male">Male teacher</option></select></label>
     </details>}
   </div>;
 }
