@@ -1,0 +1,28 @@
+.coach-panel,.course-coach{position:relative}
+.coach-repeat{position:absolute;right:12px;top:12px;display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid var(--border,#39504e);border-radius:50%;color:#83d7be;background:#233532}
+.coach-repeat:hover:not(:disabled){background:#304b43;color:#c3ffe9}
+.coach-repeat:disabled{opacity:.4}
+.coach-panel>h2,.course-coach-head,.coach-panel>.row{padding-right:34px}
+.coach-option-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0}
+.coach-option-tabs button{font-size:.8rem;padding:5px 10px;border-radius:20px}
+.coach-option-tabs .active{border-color:#6cd8b4;color:#9df0d5}
+.coach-mode-select{margin:14px 0;padding:12px 14px;border:1px solid #334747;border-radius:10px}
+.coach-mode-select label{display:flex;align-items:center;gap:12px;font-weight:600}
+.coach-mode-select p{margin:6px 0 0}
+.board .square{transition:background-color .25s ease,box-shadow .25s ease}
+.review-chat{position:fixed;left:20px;bottom:18px;z-index:100;display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+.review-chat-launch{display:flex;align-items:center;gap:8px;background:#285849;color:#d5ffeb;border:1px solid #57957d;border-radius:24px;padding:10px 16px;box-shadow:0 5px 22px #0005}
+.review-chat-window{width:min(360px,calc(100vw - 36px));max-height:min(510px,72vh);display:flex;flex-direction:column;gap:9px;background:#1c292a;border:1px solid #43605a;border-radius:14px;padding:14px;box-shadow:0 8px 35px #0008}
+.review-chat-window header{display:flex;justify-content:space-between;align-items:center}
+.review-chat-window header button{padding:2px 9px}
+.review-chat-window .hint{margin:0;font-size:.76rem}
+.review-chat-messages{overflow-y:auto;min-height:70px;flex:1}
+.chat-message{padding:9px 11px;border-radius:10px;background:#293b3b;margin:6px 0;overflow-wrap:anywhere}
+.chat-message.user{background:#275344}
+.chat-message small{color:#9bc7b8}
+.chat-message p{margin:4px 0;white-space:pre-wrap;font-size:.9rem}
+.chat-message details button{display:block;margin-top:4px;font-size:.75rem}
+.review-chat-window form{display:flex;align-items:flex-end;gap:6px}
+.review-chat-window textarea{min-width:0;flex:1;resize:vertical;min-height:42px;max-height:100px}
+@media(max-width:600px){.review-chat{left:10px;bottom:10px}.review-chat-window{width:calc(100vw - 20px);max-height:65vh}.review-chat-launch{padding:8px 12px}}
+@media(prefers-reduced-motion:reduce){.square.narration-square::before{transition:none}}

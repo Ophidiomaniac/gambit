@@ -1,3 +1,4 @@
+import { CoachModeSelect, readCoachMode, type CoachMode } from "./CoachMode";
 import { useTabState } from "./tabState";
 import React, { useEffect, useRef, useState } from "react";
 import { reviewRequest } from "./reviewApi";
@@ -15,6 +16,7 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
   const [colour,setColour]=useTabState<string>("library-colour",""),[outcome,setOutcome]=useTabState<string>("library-outcome","");
   const [search,setSearch]=useTabState<string>("library-search",""),[revision,setRevision]=useState(0);
   const [loading,setLoading]=useState(false);
+  const [coachMode,setCoachMode]=useState<CoachMode>(readCoachMode);
   const [analysisDepth,setAnalysisDepth]=useState(()=>{
     try{const current=localStorage.getItem("gambit-library-depth-v2");const n=Number(current??localStorage.getItem("gambit-library-depth"));return n>=18&&n<=32&&Number.isInteger(n)&&(current!==null||n!==23)?n:20}
     catch{return 20}
@@ -91,7 +93,7 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
   async function openOrAnalyze(g:LibraryGame){
     if(g.analysis_status==="complete"||g.analysis_ready||["pending","running"].includes(g.analysis_status??"")){openGame(g.id);return}
     try{
-      await reviewRequest("games/"+g.id,{mode:"deep",depth:analysisDepth});
+      await reviewRequest("games/"+g.id,{mode:"deep",depth:analysisDepth,coach_mode:coachMode});
       setRevision(r=>r+1);openGame(g.id);
     }catch(e){setError((e as Error).message)}
   }
@@ -162,6 +164,7 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
           {Array.from({length:15},(_,i)=>i+18).map(d=><option key={d} value={d}>Depth {d}</option>)}
         </select>
       </div>
+      <CoachModeSelect value={coachMode} onChange={setCoachMode}/>
       <div className="filters">
         <label>Search<input placeholder="Player or opening" value={search} onChange={e=>filter(setSearch,e.target.value)}/></label>
         <label>Source<select value={source} onChange={e=>filter(setSource,e.target.value)}><option value="">All</option>

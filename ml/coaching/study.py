@@ -408,3 +408,16 @@ def schedule(analysis_id, finished_at, bind):
         workers.add(key)
         attempts[key] = attempts.get(key, 0) + 1
     threading.Thread(target=refine, args=(analysis_id, finished_at, bind), daemon=True).start()
+
+
+def mark_board_ready(db, analysis_id, mode):
+    """Mark positions handled locally so the LLM workers never queue them."""
+    from ml.coaching.board_insights import use_language_model
+    rows = db.execute(select(CoachPosition, AnalyzedMove).join(AnalyzedMove,
+        (AnalyzedMove.analysis_id == CoachPosition.analysis_id) &
+        (AnalyzedMove.ply == CoachPosition.ply)).where(
+        CoachPosition.analysis_id == analysis_id, CoachPosition.model == "board-rules")).all()
+    for position, move in rows:
+        if not use_language_model(mode, move):
+            position.model = "verified-line"
+    db.flush()

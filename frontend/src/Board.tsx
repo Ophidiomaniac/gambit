@@ -17,30 +17,33 @@ function point(sq:string,flipped:boolean){
   const x=files.indexOf(sq[0]),y=8-Number(sq[1]);
   return flipped?[7-x+.5,7-y+.5]:[x+.5,y+.5];
 }
+export type InsightCue = {squares:string[];arrows:{from:string;to:string;kind:"move"|"attack"|"defend"|"control"}[];fen:string};
+const insightColors={move:"#f09a3e",attack:"#ed5058",defend:"#4698f1",control:"#ffffff"};
 export type ArrowTheme = "stockfish" | "high" | "mine";
 const arrowColors:Record<ArrowTheme,string[]> = {
   stockfish:["#167a50","#27965f","#4fae75"],
   high:["#7843bc","#9360cf","#ae83dc"],
   mine:["#008d92","#18a3a6","#52babb"]
 };
-function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish"}:{move:string;flipped:boolean;rank:number;warning?:boolean;narration?:boolean;theme?:ArrowTheme}){
+function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish",color}:{move:string;flipped:boolean;rank:number;warning?:boolean;narration?:boolean;theme?:ArrowTheme;color?:string}){
   const [x,y]=point(move.slice(0,2),flipped),[tx,ty]=point(move.slice(2,4),flipped);
   const len=Math.hypot(tx-x,ty-y); if(!len)return null;
   const dx=(tx-x)/len,dy=(ty-y)/len,nx=-dy,ny=dx;
   const ex=tx-dx*.10,ey=ty-dy*.10,bx=ex-dx*.42,by=ey-dy*.42;
   const pts=[[x+nx*.09,y+ny*.09],[bx+nx*.09,by+ny*.09],[bx+nx*.25,by+ny*.25],[ex,ey],[bx-nx*.25,by-ny*.25],[bx-nx*.09,by-ny*.09],[x-nx*.09,y-ny*.09]];
-  return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={narration?"#f09a3e":warning?"#e45252":arrowColors[theme][rank]} opacity={narration ? .62 : warning ? .48 : [.78,.57,.40][rank]}/>;
+  return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={color??(narration?"#f09a3e":warning?"#e45252":arrowColors[theme][rank])} opacity={narration ? .62 : warning ? .48 : [.78,.57,.40][rank]}/>;
 }
-export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free,badge,warningArrow,wrongSquare,hintSquare,focusSquare,moveDuration=190,arrowTheme="stockfish",badgeAtEdge=false}:{
+export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free,badge,warningArrow,wrongSquare,hintSquare,focusSquare,moveDuration=190,arrowTheme="stockfish",badgeAtEdge=false,insightCue}:{
   fen:string;info:BoardInfo|null;flipped:boolean;selected:string|null;last:string|null;
   onSelect:(sq:string)=>void;onMove:(from:string,to:string)=>void;arrows:string[];free:boolean;warningArrow?:string|null;badge?:{square:string;label:string}|null;
-  wrongSquare?:string|null;hintSquare?:string|null;focusSquare?:string|null;moveDuration?:number;arrowTheme?:ArrowTheme;badgeAtEdge?:boolean;
+  wrongSquare?:string|null;hintSquare?:string|null;focusSquare?:string|null;moveDuration?:number;arrowTheme?:ArrowTheme;badgeAtEdge?:boolean;insightCue?:InsightCue|null;
 }){
   const pieces=squares(fen),ref=useRef<HTMLDivElement>(null),previous=useRef(fen);
   const [cue,setCue]=useState<NarrationCue|null>(null);
   const cueTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   useEffect(()=>{
     function receive(event:Event){
+      if(insightCue!==undefined)return;
       const detail=(event as CustomEvent<{element:Element;text:string}>).detail;
       if(!detail?.element||!ref.current)return;
       let parent:Element|null=detail.element;
@@ -52,8 +55,9 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
     }
     window.addEventListener("gambit-coach-board-cue",receive);
     return ()=>{window.removeEventListener("gambit-coach-board-cue",receive);clearTimeout(cueTimer.current)};
-  },[fen,info,last]);
+  },[fen,info,last,insightCue]);
   useEffect(()=>{setCue(null);clearTimeout(cueTimer.current)},[fen]);
+  const visibleInsight=insightCue?.fen===fen?insightCue:null;
   const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
   const columns=flipped?[...files].reverse():[...files];
   useLayoutEffect(()=>{
@@ -77,7 +81,7 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
       const sq=file+rank,piece=pieces[sq],dark=(files.indexOf(file)+rank)%2===1;
       const checked=!!info?.check && piece===(info.turn==="white"?"K":"k");
       return <button key={sq} data-square={sq}
-        className={["square",dark?"dark":"light",selected===sq||hintSquare===sq?"selected":"",focusSquare===sq?"focus-piece":"",cue?.squares.includes(sq)?"narration-square":"",checked?"in-check":"",last&&(last.slice(0,2)===sq||last.slice(2,4)===sq)?"last":""].join(" ")}
+        className={["square",dark?"dark":"light",selected===sq||hintSquare===sq?"selected":"",focusSquare===sq?"focus-piece":"",(visibleInsight?.squares.includes(sq)||cue?.squares.includes(sq))?"narration-square":"",checked?"in-check":"",last&&(last.slice(0,2)===sq||last.slice(2,4)===sq)?"last":""].join(" ")}
         aria-label={sq+(piece?" "+(piece===piece.toUpperCase()?"white ":"black ")+piece.toUpperCase():"")}
         onClick={()=>onSelect(sq)}
         onDragOver={e=>{if(free||targets.has(sq)){e.preventDefault();e.dataTransfer.dropEffect="move"}}}
@@ -92,7 +96,8 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
         {targets.has(sq)&&<span className={piece?"capture":"target"}/>}
       </button>
     }))}
-    {(!!arrows.length||!!warningArrow||!!cue?.arrow)&&<svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
+    {(!!arrows.length||!!warningArrow||!!cue?.arrow||!!visibleInsight?.arrows.length)&&<svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
+      {visibleInsight?.arrows.map((a,i)=><Arrow key={i} move={a.from+a.to} flipped={flipped} rank={0} color={insightColors[a.kind]}/>)}
       {cue?.arrow&&<Arrow move={cue.arrow} flipped={flipped} rank={0} narration/>}
       {warningArrow&&<Arrow move={warningArrow} flipped={flipped} rank={0} warning/>}
       {arrows.slice(0,3).map((m,i)=><Arrow key={i} move={m} rank={i} flipped={flipped} theme={arrowTheme}/>)}

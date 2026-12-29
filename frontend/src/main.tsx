@@ -27,6 +27,7 @@ import { TablebasePanel } from "./TablebasePanel";
 import { editFen, pgnFrom, unlockAudio, sound, moveSound } from "./study";
 import "./style.css";
 import "./coach.css";
+import "./boardCoach.css";
 import "./study.css";
 import "./typography.css";
 

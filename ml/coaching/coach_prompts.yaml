@@ -230,6 +230,11 @@ tasks:
   question:
     inference: |
       Address the user's question using supplied position evidence and context.
+      For review chat, focus on the explicitly resolved move. The game score
+      is context only. Use verified_lines for legal continuations and distinguish
+      hypothetical lines from moves actually played. Do not claim a capture,
+      pin, fork, defense or castle without supporting evidence. If the evidence
+      is insufficient, say so. History belongs only to this focus move.
       When relevant, include the selected move, its effect, the supported
       opponent response and its threat. Do not claim a later move was played.
     format: |

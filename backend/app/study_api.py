@@ -68,3 +68,26 @@ def human_step_explain(analysis_id: int, ply: int, index: int, db: Session = Dep
     return StreamingResponse(events(call(human_steps.stream_step, db, analysis_id, ply, index)),
                              media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post("/{analysis_id}/explore/insights")
+def explore_insights(analysis_id: int, body: ExploreRequest, db: Session = Depends(get_db)):
+    from ml.coaching import board_insights
+    from types import SimpleNamespace
+    import chess
+    def run():
+        _, before = exploration.resolve(db, analysis_id, body.root_ply, body.moves)
+        board = chess.Board(before)
+        move = chess.Move.from_uci(body.moves[-1])
+        run = db.get(GameAnalysis, analysis_id)
+        mode = (run.settings or {}).get("coach_mode", "board")
+        use_llm = mode == "llm"
+        if mode == "hybrid":
+            data = exploration.context(before, move.uci())
+            row = SimpleNamespace(fen_before=before, uci=move.uci(), label=data["label"] or "",
+                                  lines=data["before_lines"], after_lines=data["lines"])
+            use_llm = board_insights.use_language_model(mode, row)
+        return {"played": [{"title": "Explored move", "moves": [move.uci()],
+                           "insights": board_insights.move_insights(board, move, [move.uci()])}],
+                "alternatives": [], "use_llm": use_llm}
+    return call(run)

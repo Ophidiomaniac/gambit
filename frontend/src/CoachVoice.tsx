@@ -74,8 +74,13 @@ function installNarrator(){
     window.dispatchEvent(new CustomEvent("gambit-coach-narration-complete",{detail:{element:el,text,spoken}}));
     window.dispatchEvent(new CustomEvent("gambit-coach-narration-state",{detail:{element:el,speaking:false}}));
   }
-  function repeat(){
-    const target=active?{el:active.el,text:active.text}:lastSpoken;
+  function repeat(event:Event){
+    const scope=(event as CustomEvent<{scope:Element}>).detail?.scope;
+    if(!scope)return;
+    const candidate=Array.from(scope.querySelectorAll("[data-coach-speech]")).find(el=>!!visibleText(el));
+    const target=active&&scope.contains(active.el)?{el:active.el,text:active.text}:
+      lastSpoken&&scope.contains(lastSpoken.el)?lastSpoken:
+      candidate?{el:candidate,text:visibleText(candidate)}:null;
     if(!target?.el.isConnected)return;
     stop();
     seen=seen.filter(k=>k!==fingerprint(target.text));
@@ -244,8 +249,6 @@ export function CoachVoiceControl(){
     <button className="coach-voice-toggle" type="button" aria-pressed={enabled}
       disabled={!supported()} title={supported()?"Read new coach explanations aloud":"Speech is unavailable in this browser"}
       onClick={toggle}>Voice {enabled?"on":"off"}</button>
-    {supported()&&<button className="coach-voice-toggle" type="button" disabled={!enabled}
-      title="Repeat the last coach explanation" onClick={()=>window.dispatchEvent(new Event("gambit-coach-repeat"))}>Repeat</button>}
     {supported()&&<details className="coach-voice-options"><summary aria-label="Choose coach voice" title="Choose coach voice">⋯</summary>
       <label>Coach voice<select value={voiceUri} onChange={e=>{
         const value=e.target.value;write(voiceKey,value);setVoiceUri(value);

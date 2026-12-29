@@ -22,7 +22,7 @@ from app.classification import CLASSIFIER_VERSION, classify, score_data, accurac
 from app.database import get_db
 from app.models import Activity, AnalyzedMove, Game, GameAnalysis, utcnow
 from app.study_models import CoachPosition, StudyLine
-from ml.coaching import ratings, study, adaptive
+from ml.coaching import ratings, study, adaptive, board_insights
 from ml.coaching.learner import owner_colour
 from app.review_pipeline import analyse_game, worker_count
 from app import review_progress
@@ -55,6 +55,7 @@ def review_statuses(ids: str, db: Session = Depends(get_db)):
 class ReviewRequest(BaseModel):
     mode: str = Field(default="deep", pattern=r"^(quick|standard|deep)$")
     depth: int | None = Field(default=None, ge=18, le=32)
+    coach_mode: str = Field(default="board", pattern=r"^(board|hybrid|llm)$")
 
 
 def parse_game(pgn):
@@ -152,7 +153,7 @@ def run_review(run_id, db_engine):
                 def on_move(row, following):
                     cancel.check()
                     progress.classify()
-                    if row.label.lower() in study.COACHED_LABELS:
+                    if row.label.lower() in study.COACHED_LABELS and board_insights.use_language_model(settings.get("coach_mode", "board"), row):
                         snapshot = SimpleNamespace(**{key: getattr(row, key) for key in (
                             "ply", "fen_before", "fen_after", "san", "uci", "colour", "move_number",
                             "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")})
@@ -178,6 +179,7 @@ def run_review(run_id, db_engine):
                                 "record_review": True, "adaptive": stats}
                 db.commit()
                 study.build_positions(db, run_id)
+                study.mark_board_ready(db, run_id, run.settings.get("coach_mode", "board"))
                 run.settings = {**run.settings, "study_built": True}
                 db.commit()
                 # Drain inference callbacks before taking the final set of formatting futures.
@@ -262,6 +264,7 @@ def finish_coaching(run_id, bind, record_review=False, cancel=None):
             if not run:
                 return
             study.build_positions(db, run_id)
+            study.mark_board_ready(db, run_id, run.settings.get("coach_mode", "llm"))
             run.settings = {**run.settings, "study_built": True, "phase": "coaching"}
             db.commit()
             finished_at = run.finished_at
@@ -429,7 +432,7 @@ def start_review(game_id: int, body: ReviewRequest, tasks: BackgroundTasks, db: 
             raise HTTPException(409, "This game is already being analyzed")
         claimed = run.id
         run.status, run.mode, run.total, run.completed, run.error = "pending", body.mode, len(moves), 0, None
-        run.settings = {**MODES[body.mode], "classifier": CLASSIFIER_VERSION}
+        run.settings = {**MODES[body.mode], "classifier": CLASSIFIER_VERSION, "coach_mode": body.coach_mode}
         if body.depth is not None:
             run.settings = {**run.settings, "depth": body.depth, "requested_depth": body.depth}
         db.commit()
@@ -495,7 +498,7 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
         result["coach_pending_plies"] = [
             m.ply for m in moves if m.label.lower() in study.COACHED_LABELS
             and (str(m.ply) not in result["coaching"]
-                 or result["coaching"][str(m.ply)]["model"] in ("board-rules", "verified-line"))
+                 or result["coaching"][str(m.ply)]["model"] == "board-rules")
         ]
         from ml.tactics.traits import stored_traits
         result["accuracy"] = {side: accuracy_percent(m.label for m in moves if m.colour == side)
@@ -513,3 +516,63 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
             "move_number", "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")},
             "traits": stored_traits(m.fen_before, m.uci, " ".join((m.after_lines or [{}])[0].get("uci") or []))} for m in moves]
     return result
+
+
+@router.get("/{run_id}/insights/{ply}")
+def review_board_insights(run_id: int, ply: int, db: Session = Depends(get_db)):
+    from ml.coaching.service import CoachError
+    from ml.coaching import review_chat
+    try:
+        moves = review_chat.review_moves(db, run_id)
+        move = next((m for m in moves if m.ply == ply), None)
+        if not move:
+            raise CoachError(404, "Move not found")
+        run = db.get(GameAnalysis, run_id)
+        mode = (run.settings or {}).get("coach_mode", "board")
+        return {**board_insights.review_insights(move),
+                "use_llm": board_insights.use_language_model(mode, move)}
+    except CoachError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+class ChatResolve(BaseModel):
+    selected_ply: int = Field(ge=0, le=500)
+    question: str = Field(min_length=1, max_length=1200)
+
+
+class ChatRequest(ChatResolve):
+    history: list[dict] = Field(default_factory=list, max_length=12)
+
+
+@router.post("/{run_id}/chat/resolve")
+def resolve_review_chat(run_id: int, body: ChatResolve, db: Session = Depends(get_db)):
+    from ml.coaching.service import CoachError
+    from ml.coaching import review_chat
+    try:
+        moves = review_chat.review_moves(db, run_id)
+        ply = review_chat.resolve(moves, body.selected_ply, body.question)
+        move = next(m for m in moves if m.ply == ply)
+        choices = board_insights.review_insights(move)
+        return {"ply": ply, "label": str(move.move_number) + ("... " if move.colour == "black" else ". ") + move.san,
+                "lines": [{"title": o["title"], "moves": o["moves"]}
+                          for o in choices["played"] + choices["alternatives"]]}
+    except CoachError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+@router.post("/{run_id}/chat")
+def review_chat_stream(run_id: int, body: ChatRequest, db: Session = Depends(get_db)):
+    from fastapi.responses import StreamingResponse
+    from app.coach_stream import events
+    from ml.coaching.service import CoachError
+    from ml.coaching import review_chat
+    try:
+        moves = review_chat.review_moves(db, run_id)
+        ply = review_chat.resolve(moves, body.selected_ply, body.question)
+        history = [{"role": h["role"], "content": str(h.get("content", ""))[:1400]}
+                   for h in body.history if h.get("role") in ("user", "assistant")]
+        data, _ = review_chat.focus_data(moves, ply, body.question, history)
+    except CoachError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+    return StreamingResponse(events(review_chat.stream(data)), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
