@@ -380,3 +380,9 @@
 .move-class-chart .line-chart .class-axis-label{fill:#eef3f1;font-size:12px}
 .chart-count{color:#b5d7c8;font-size:var(--type-compact);margin:10px 0 0}
 @media(max-width:1000px){.profile-chart-grid{grid-template-columns:1fr}}
+
+/* Keep classification badges legible across tables and board overlays. */
+.quality[class*="q-"]{color:#fff}
+.q-inaccuracy{background:#926b17;color:#fff}
+.q-mistake{background:#a75015;color:#fff}
+.q-miss{background:#b64c2e;color:#fff}

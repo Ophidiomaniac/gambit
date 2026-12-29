@@ -1,8 +1,8 @@
 import React, { useId, useState } from "react";
 import type { Progress } from "./progressApi";
 
-const classes=["Blunder","Miss","Mistake","Inaccuracy","Good","Book","Excellent","Best","Tricky","Great","Brilliant"];
-const colors=["#ed505d","#f16b44","#f49340","#e7ad49","#d5c562","#b7cf73","#8dce80","#60c69d","#779eeb","#a68af2"];
+const classes=["Blunder","Miss","Mistake","Inaccuracy","Good","Book","Excellent","Best","Great","Brilliant"];
+const colors=["#ed505d","#ef7045","#f49340","#e7ad49","#d5c562","#b7cf73","#8dce80","#60c69d","#42c4b6","#32d5c5"];
 
 // Monotone cubic interpolation keeps the curve smooth without inventing peaks
 // above or below the actual category percentages.
@@ -31,19 +31,20 @@ export function MoveClassChart({counts}:{counts:Progress["retained_labels"]}){
   const values=classes.map(c=>total?100*(counts?.[c]??0)/total:0);
   const ceiling=Math.max(10,Math.ceil(Math.max(...values)/10)*10);
   const left=55,right=620,top=17,bottom=170;
-  const x=(i:number)=>left+i*(right-left)/(classes.length-1);
+  const x=(i:number)=>left+(i+1)*(right-left)/(classes.length+1);
   const y=(v:number)=>bottom-v/ceiling*(bottom-top);
   const points=values.map((v,i)=>({x:x(i),y:y(v)}));
+  const curve=[{x:left,y:bottom},...points,{x:right,y:bottom}];
   const tipX=active===null?left:Math.max(left,Math.min(right-145,x(active)-72));
   const tipY=active===null?top:Math.max(top+2,Math.min(bottom-43,y(values[active])-49));
   function inspect(clientX:number,svg:SVGSVGElement){
     const matrix=svg.getScreenCTM();if(!matrix)return;
     const p=svg.createSVGPoint();p.x=clientX;p.y=0;
     const sx=p.matrixTransform(matrix.inverse()).x;
-    setActive(Math.max(0,Math.min(classes.length-1,Math.round((sx-left)/(right-left)*(classes.length-1)))));
+    setActive(Math.max(0,Math.min(classes.length-1,Math.round((sx-left)/(right-left)*(classes.length+1)-1))));
   }
   return <section className="card move-class-chart"><h2>Move classification distribution</h2>
-    <p className="hint">Share of your moves across all analyzed games.</p>
+    <p className="hint">Share of all analyzed moves, with Tricky omitted from the curve.</p>
     <p className="chart-count">{total.toLocaleString()} analyzed moves</p>
     {!total?<p className="empty">No analyzed moves yet.</p>:
       <div className="line-chart"><svg viewBox="0 0 640 260" role="img" tabIndex={0}
@@ -64,7 +65,8 @@ export function MoveClassChart({counts}:{counts:Progress["retained_labels"]}){
           <line x1={x(i)} x2={x(i)} y1={bottom} y2={bottom+5} stroke="#718087"/>
           <text className="class-axis-label" transform={`translate(${x(i)} ${bottom+14}) rotate(-38)`} textAnchor="end">{label}</text>
         </g>)}
-        <path d={smoothPath(points)} stroke={`url(#${id}line)`} strokeWidth="3" strokeLinecap="round" fill="none"/>
+        <path d={smoothPath(curve)} stroke={`url(#${id}line)`} strokeWidth="1.7" strokeLinecap="round" fill="none"/>
+        {points.map((p,i)=><circle key={classes[i]} cx={p.x} cy={p.y} r="3.3" fill={colors[Math.round((i+1)/(classes.length+1)*(colors.length-1))]} stroke="#192629" strokeWidth="1"/>)}
         <text transform="translate(13 95) rotate(-90)" textAnchor="middle" className="axis-title">Moves (%)</text>
         <text x={(left+right)/2} y="255" textAnchor="middle" className="axis-title">Classification</text>
         {active!==null&&<g pointerEvents="none">
