@@ -191,6 +191,10 @@ def advice(db, kind, ident, board, move):
     """Explain a flagged scripted move without changing the teaching line."""
     if move not in board.legal_moves:
         return ""
+    from ml.curriculum.screened import comparison
+    screened = comparison(kind, ident, board, move)
+    if screened:
+        return screened
     _, warnings = status(db, kind, ident)
     fen, san = board.fen(), board.san(move)
     match = next((w for w in warnings if w["fen"] == fen and w["played"] == san), None)

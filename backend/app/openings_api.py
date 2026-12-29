@@ -73,7 +73,7 @@ def play(lesson_id: str, body: Attempt, db: Session = Depends(get_db)):
 
 
 class CurriculumAction(BaseModel):
-    action: str = Field(pattern=r"^(open|reset|undo|next|move)$")
+    action: str = Field(pattern=r"^(open|reset|undo|next|move|finish_study)$")
     stage: int | None = Field(default=None, ge=0, le=10)
     move: str | None = Field(default=None, pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
 

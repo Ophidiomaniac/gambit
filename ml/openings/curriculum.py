@@ -360,7 +360,11 @@ def session(db, lesson_id, action, stage=None, move=None):
                 while len(path) > minimum and board_at(path).turn != (lesson.colour == "white"):
                     path.pop()
             state.update(path=path, done=False)
-    elif action == "next":
+    elif action in ("next", "finish_study"):
+        if action == "finish_study":
+            if at not in (2, 4):
+                raise CoachError(422, "No guided study to finish")
+            finish_stage(db, lesson, at, state)
         if at in READING:
             finish_stage(db, lesson, at, state)
         if not state["done"]:
@@ -426,7 +430,7 @@ def session(db, lesson_id, action, stage=None, move=None):
     row.details = data
     db.commit()
     result = view(lesson, at, state, data, feedback, wrong)
-    if at in (2, 3, 4, 5, 6, 8) and not state["done"]:
+    if at in (2, 3, 4, 5, 6) and not state["done"]:
         from ml.curriculum import verify
         options = units(lesson, at)
         if options:

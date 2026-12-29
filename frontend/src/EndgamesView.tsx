@@ -1,3 +1,4 @@
+import { CourseBackLinks } from "./LearningNav";
 import { PromotionDialog } from "./PromotionDialog";
 import { useTabState } from "./tabState";
 import React, { useEffect, useState, useRef } from "react";
@@ -79,7 +80,7 @@ export function EndgamesView(){
           </article>)}</div>
         </section>)}
     </section>:<>
-      <div className="course-title"><h2>{course.title}</h2><button onClick={()=>{setRemembered(null);setCourse(null);setState(null);refresh()}}>All endgames</button></div>
+      <div className="course-title"><h2>{course.title}</h2><CourseBackLinks label="All endgames" onClose={()=>{setRemembered(null);setCourse(null);setState(null);refresh()}}/></div>
       <div className="course-layout"><section className="course-board">
         <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>{state.unit_count>0&&<span>Position {state.unit+1} / {state.unit_count}</span>}</div>
         <Board fen={state.stage<5?studyPosition?.fen??state.fen:state.fen} info={state.stage<5?null:info} flipped={state.stage<5?course.colour==="black":state.fen.split(" ")[1]==="b"} selected={selected} last={state.stage<5?studyPosition?.uci??null:state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
@@ -92,8 +93,8 @@ export function EndgamesView(){
         <CourseStageList kind="endgame" stages={state.stages} current={state.stage} completed={state.completed}
           busy={busy} onOpen={i=>void action(course,"open",i)}/>
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
-          {state.stage<5?<StudyChapters kind="endgame" lessonId={course.id} onPosition={setStudyPosition}
-            stageIndex={state.stage} onStage={i=>void action(course,"open",i)} onNext={()=>void action(course,"next",state.stage)}/>:
+          {state.stage<5?<StudyChapters key={state.stage} kind="endgame" lessonId={course.id} onPosition={setStudyPosition}
+            chapterIndices={[[0],[1],[2],[3,5],[4]][state.stage]} onNext={()=>void action(course,"next",state.stage)}/>:
             <p data-coach-speech className="course-feedback" role="status">{state.coach}</p>}
           {state.stage>=5&&<p className="hint">{state.stage>=7?"Challenge mode has no hints.":"Play the move on the board. The opponent replies automatically."}</p>}
           {state.attempts>0&&<p className="hint">Correct moves {state.correct} / {state.attempts}</p>}

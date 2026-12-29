@@ -17,7 +17,8 @@ types, validation, interactive behaviour and generated explanations.
 | `notation` | Tutorial examples and exercise starting positions |
 | `difficulty` | Editorial difficulty levels and ordering |
 | `references` | Maintainer research references, hidden from learners |
-| `fundamentals_checklist` | Core topics mapped to existing course IDs |
+| `study_examples` | Editable positions, move sequences, teaching points and screened comparisons |
+| `screened_lines` | Reviewed engine comparisons for scripted lesson and masterclass lines |
 | `miscellaneous_watches` | Optional video library and topic descriptions |
 
 Keep course IDs stable because saved progress refers to them. When adding a
@@ -45,3 +46,23 @@ does not write to the application database.
 
 The development server watches JSON changes. Restart the backend after editing
 if running without the development reloader.
+
+## Study slides and screening
+
+Study examples are stored as six-field FEN positions and UCI moves. Each slide
+uses the position at that move, with descriptions calculated from legal board
+state. Edit the teaching point and source note alongside a line when changing
+its purpose. Keep the positions distinct within a lesson.
+
+Run the catalogue audit and the study screening before changing examples:
+
+```sh
+docker compose exec backend python -m ml.curriculum.audit_catalog --depth 12 --workers 4
+docker compose exec backend python -m ml.curriculum.audit_study_slides --depth 12 --workers 4
+```
+
+Screening is depth-limited. Deliberate mistakes in trap demonstrations may be
+flagged. The stored comparisons explain selected alternatives in context.
+The build script is a starting point for generating cases, and hand-authored
+cases and comparisons should be preserved when editing the catalogue.
+See [STUDY_AUDIT.md](STUDY_AUDIT.md) for the audit scope and counts.

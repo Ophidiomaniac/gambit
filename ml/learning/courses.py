@@ -144,7 +144,11 @@ def session(db, lesson_id, action, stage=None, move=None, reflection=None):
             state["cursor"] = max(0, min(len(line), state["cursor"] + (1 if action == "forward" else -1)))
             if state["cursor"] == len(line):
                 state["done"] = True
-        elif action == "next":
+        elif action in ("next", "finish_study"):
+            if action == "finish_study":
+                if at != 5:
+                    raise CoachError(422, "No guided study to finish")
+                state["done"] = True
             if at in READING or at == 8:
                 state["done"] = True
             if not state["done"]:

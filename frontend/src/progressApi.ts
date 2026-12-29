@@ -9,7 +9,7 @@ export type Progress={notation_progress:NotationProgress;analyzed_games:number;i
   recent_games:RecentGame[];practice:{attempts:number;correct:number};rating_note:string;
     training_progress:{game_puzzles:{total:number;solved:number;remaining:number};general_puzzle_bank:{total:number;solved:number};
       lesson_totals:Record<string,number>;lesson_stages:Record<string,{done:number;total:number}>;general_puzzles:number;opening_lessons:number;endgame_lessons:number;
-      fundamentals_lessons:number;gambits_lessons:number;traps_lessons:number;midgame_lessons:number;calculation_lessons:number;defense_lessons:number;structures_lessons:number}};
+      gambits_lessons:number;traps_lessons:number;midgame_lessons:number;calculation_lessons:number;defense_lessons:number;structures_lessons:number}};
 export async function progressRequest():Promise<Progress>{
   const r=await fetch("/api/coach/progress");
   if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));

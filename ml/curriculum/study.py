@@ -12,7 +12,7 @@ from ml.openings.details import DETAILS
 from ml.endgames.course import BY_ID as ENDGAMES_BY_ID, TECHNIQUES
 from ml.coaching.service import CoachError
 
-REVISION = "2026-12-28-1"
+REVISION = "2026-12-29-slides-1"
 
 
 @lru_cache(maxsize=128)
@@ -62,6 +62,10 @@ def chapter(title, paragraphs, positions=None, question=None, answer=None):
 
 @lru_cache(maxsize=256)
 def chapters(kind, lesson_id):
+    from ml.curriculum.study_slides import chapters_for
+    authored = chapters_for(kind, lesson_id)
+    if authored is not None:
+        return authored
     if kind == "opening" and lesson_id in OPENINGS_BY_ID:
         lesson = OPENINGS_BY_ID[lesson_id]
         structure, plan, comparison, variants, challenges = DETAILS[lesson_id]

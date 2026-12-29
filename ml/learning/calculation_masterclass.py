@@ -42,13 +42,14 @@ def study_lines(case):
 
 
 def reading_steps(group, mode, case, line, alternative):
+    from ml.curriculum.screened import line_review
     if mode == "theory":
         return [step(title, body, line[:1]) for title, body in THEORY[group]]
     _, _, _, _, why, contrast, question, _ = case
     return [
         step("Read the position", read_position(line, question, group), line[:1]),
-        step("Calculate the candidate", why + " " + describe_line(line), line),
-        step("Test the alternative", contrast + " " + describe_line(alternative), alternative),
+        step("Calculate the candidate", why + " " + describe_line(line) + line_review("concept", "strong-moves-masterclass", line), line),
+        step("Test the alternative", contrast + " " + describe_line(alternative) + line_review("concept", "strong-moves-masterclass", alternative), alternative),
         step("Apply the routine", THEORY[group][-1][1], line[:1]),
     ]
 

@@ -50,7 +50,12 @@ def test_study_chapters_and_replays(kind, lesson):
     assert len(material) >= 4
     for chapter in material:
         assert len(chapter["paragraphs"]) >= 2
-        assert chapter["question"] and chapter["answer"]
+        if "slides" in chapter:
+            assert len(chapter["slides"]) == len(chapter["positions"]) + 2
+            assert all(0 <= slide["position"] < len(chapter["positions"]) and slide["text"]
+                       for slide in chapter["slides"])
+        else:
+            assert chapter["question"] and chapter["answer"]
         positions = chapter["positions"]
         assert chess.Board(positions[0]["fen"]).is_valid()
         board = chess.Board(positions[0]["fen"])
@@ -115,3 +120,56 @@ def test_coach_retry_keeps_completed_chapters(isolated_database, monkeypatch):
     finally:
         session_gen.close()
         enrich._failed.pop(key, None)
+
+
+def test_study_cases_use_distinct_boards():
+    from ml.curriculum.content import CONTENT
+    for kind, lessons in CONTENT["study_examples"].items():
+        for ident, cases in lessons.items():
+            keys = [" ".join(case["fen"].split()[:4]) for case in cases]
+            assert len(keys) == len(set(keys)), (kind, ident)
+            assert len(keys) >= 3, (kind, ident)
+            for case in cases:
+                board = chess.Board(case["fen"])
+                assert board.is_valid(), (kind, ident)
+                for uci in case["moves"]:
+                    move = chess.Move.from_uci(uci)
+                    assert move in board.legal_moves, (kind, ident, uci)
+                    board.push(move)
+
+
+def test_study_has_no_background_coach_or_audit(client, monkeypatch):
+    from ml.curriculum import verify
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Study slides should be available without background work")
+    monkeypatch.setattr(enrich, "schedule", unexpected)
+    monkeypatch.setattr(verify, "schedule", unexpected)
+    response = client.get("/api/course-study/opening/scotch")
+    response.raise_for_status()
+    assert len(response.json()["chapters"]) == 6
+    assert "audit_status" not in response.json()
+
+
+def test_guided_study_can_finish_without_quiz_answers(client):
+    for path, stage in [
+        ("/api/openings/scotch/session", 2),
+        ("/api/openings/scotch/session", 4),
+        ("/api/learning/minority-attack/session", 5),
+    ]:
+        response = client.post(path, json={"action": "finish_study", "stage": stage})
+        response.raise_for_status()
+        assert response.json()["stage"] == stage + 1
+        assert stage in response.json()["completed"]
+
+
+def test_screened_alternatives_are_legal():
+    from ml.curriculum.content import CONTENT
+    for lessons in CONTENT["study_examples"].values():
+        for cases in lessons.values():
+            for case in cases:
+                board = chess.Board(case["fen"])
+                comparisons = {item["ply"]: item for item in case.get("comparisons", [])}
+                for ply, uci in enumerate(case["moves"]):
+                    if ply in comparisons:
+                        assert chess.Move.from_uci(comparisons[ply]["alternative_uci"]) in board.legal_moves
+                    board.push_uci(uci)

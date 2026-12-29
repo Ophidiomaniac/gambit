@@ -43,6 +43,7 @@ def study_lines(case):
 
 
 def reading_steps(group, mode, case, main, alternative):
+    from ml.curriculum.screened import line_review
     if mode == "theory":
         return [step(title, body, main[:1]) for title, body in THEORY[group]]
     title, _, note, question = case
@@ -51,9 +52,9 @@ def reading_steps(group, mode, case, main, alternative):
     return [
         step("Position features", note + " " + read_position(main, question, group), main[:1]),
         step("Reference assessment", "The reference assessment is " + reference.lower() +
-             ". This is a guide to compare with your own judgment. " + main_note + " " + describe_line(main), main),
+             ". This is a guide to compare with your own judgment. " + main_note + " " + describe_line(main) + line_review("concept", "self-analysis-masterclass", main), main),
         step("Compare another line", alternative_note + " " +
-             describe_line(alternative), alternative),
+             describe_line(alternative) + line_review("concept", "self-analysis-masterclass", alternative), alternative),
         step("Write the takeaway", THEORY[group][-1][1], main[:1]),
     ]
 

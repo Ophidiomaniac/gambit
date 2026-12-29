@@ -1,3 +1,4 @@
+import { CourseBackLinks } from "./LearningNav";
 import { lessonTitle } from "./lessonText";
 import { PromotionDialog } from "./PromotionDialog";
 import React, { useEffect, useState } from "react";
@@ -77,7 +78,7 @@ export function ExchangeWorkshop({onClose,backLabel="All midgame lessons",reflec
     {name:"3 · Challenges",start:24,end:30}];
   return <div className="course-view">
     <div className="course-title"><div><div className="eyebrow">{eyebrow}</div>
-      <h2>{title}</h2></div><button onClick={onClose}>← {backLabel}</button></div>
+      <h2>{title}</h2></div><CourseBackLinks onClose={onClose} label={backLabel}/></div>
     {error&&<p className="error" role="alert">{error}</p>}
     <div className="course-layout">
       <section className="course-board">

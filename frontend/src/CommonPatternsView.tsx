@@ -1,3 +1,4 @@
+import { CourseBackLinks } from "./LearningNav";
 import React, { useEffect, useMemo, useState } from "react";
 import { Board, squares } from "./Board";
 import { Piece } from "./Piece";
@@ -119,7 +120,7 @@ function PatternStudy({id,onClose}:{id:string;onClose:()=>void}){
   const frame=step?.line[Math.min(ply,Math.max(0,step.line.length-1))];
   return <div className="course-view">
     <div className="course-title"><div><div className="eyebrow">COMMON PATTERNS / {data.phase.toUpperCase()}</div><h2>{data.title}</h2></div>
-      <button onClick={onClose}>← All patterns</button></div>
+      <CourseBackLinks onClose={onClose} label="All patterns"/></div>
     {error&&<p className="error" role="alert">{error}</p>}
     <div className="course-layout"><section className="course-board">
       <div className="course-board-title"><strong>{section.title.replace(/^\d{2} · /,"")}</strong><span>{section.group??(section.title.startsWith("White ·")?"White perspective":section.title.startsWith("Black ·")?"Black perspective":step?.videos?"Optional viewing":"Study position")}</span></div>

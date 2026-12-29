@@ -20,8 +20,8 @@ def test_minor_piece_lesson_has_replayable_contrasts():
             assert chess.Move.from_uci(uci) in board.legal_moves
             board.push_uci(uci)
     study = chapters("concept", lesson.id)
-    assert len(study) == 5
-    assert all(c["positions"] and c["question"] and c["answer"] for c in study)
+    assert len(study) == 6
+    assert all(c["positions"] and c["slides"] for c in study)
     assert {chess.Board(c["positions"][0]["fen"]).turn for c in study} == {chess.WHITE, chess.BLACK}
     for chapter in CONTENT["study_notes"]["minor_piece_decisions"]:
         example = chapter["example"]

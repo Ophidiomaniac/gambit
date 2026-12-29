@@ -69,8 +69,19 @@ function installNarrator(){
   let timer:ReturnType<typeof setTimeout>|undefined;
   let active:{el:Element;text:string;offset:number;changed:number;speaking:boolean;token:number}|null=null;
   let generation=0;
-  function narrationComplete(el:Element,text:string){
-    window.dispatchEvent(new CustomEvent("gambit-coach-narration-complete",{detail:{element:el,text}}));
+  let lastSpoken:{el:Element;text:string}|null=null;
+  function narrationComplete(el:Element,text:string,spoken=false){
+    window.dispatchEvent(new CustomEvent("gambit-coach-narration-complete",{detail:{element:el,text,spoken}}));
+    window.dispatchEvent(new CustomEvent("gambit-coach-narration-state",{detail:{element:el,speaking:false}}));
+  }
+  function repeat(){
+    const target=active?{el:active.el,text:active.text}:lastSpoken;
+    if(!target?.el.isConnected)return;
+    stop();
+    seen=seen.filter(k=>k!==fingerprint(target.text));
+    write(historyKey,JSON.stringify(seen));
+    active={el:target.el,text:target.text,offset:0,changed:Date.now(),speaking:false,token:++generation};
+    schedule();
   }
   function stop(){
     generation++;
@@ -141,6 +152,9 @@ function installNarrator(){
       state.speaking=true;
       utterance.onstart=()=>{if(state.token===generation){
         state.el.setAttribute("data-narrating","");document.body.classList.add("coach-speaking");
+        lastSpoken={el:state.el,text:state.text};
+        window.dispatchEvent(new CustomEvent("gambit-coach-narration-state",{detail:{element:state.el,speaking:true}}));
+        window.dispatchEvent(new CustomEvent("gambit-coach-board-cue",{detail:{element:state.el,text:raw}}));
       }};
       utterance.onend=()=>{
         if(state.token!==generation)return;
@@ -149,7 +163,7 @@ function installNarrator(){
         document.body.classList.remove("coach-speaking");
         const heading=state.el.querySelector("h1,h2,h3,h4,h5,h6")?.textContent?.trim();
         const afterHeading=!!heading&&raw.trim().replace(/[.!?]$/,"")===heading.replace(/[.!?]$/,"");
-        clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;scan()},afterHeading?300:0);
+        clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;scan()},afterHeading?300:/\b(?:plays?|played|moves?|moved|captures?|repl(?:y|ies))\b/i.test(raw)?500:0);
       };
       utterance.onerror=()=>{
         if(state.token!==generation)return;
@@ -164,18 +178,19 @@ function installNarrator(){
     if(settled&&!state.el.hasAttribute("data-coach-live")&&state.offset>=state.text.length){
       const key=fingerprint(state.text);
       seen=[...seen.filter(x=>x!==key),key].slice(-500);
-      write(historyKey,JSON.stringify(seen));narrationComplete(state.el,state.text);active=null;schedule();return;
+      write(historyKey,JSON.stringify(seen));narrationComplete(state.el,state.text,true);active=null;schedule();return;
     }
     schedule();
   }
   const observer=new MutationObserver(schedule);
   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","data-coach-source","data-coach-live"]});
   window.addEventListener("gambit-voice-change",schedule);
+  window.addEventListener("gambit-coach-repeat",repeat);
   window.addEventListener("pointerdown",scan,{once:true});
   window.addEventListener("keydown",scan,{once:true});
   synth.addEventListener("voiceschanged",schedule);
   schedule();
-  return ()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener("gambit-voice-change",schedule);
+  return ()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener("gambit-voice-change",schedule);window.removeEventListener("gambit-coach-repeat",repeat);
     window.removeEventListener("pointerdown",scan);window.removeEventListener("keydown",scan);
     synth.removeEventListener("voiceschanged",schedule);stop()};
 }
@@ -229,6 +244,8 @@ export function CoachVoiceControl(){
     <button className="coach-voice-toggle" type="button" aria-pressed={enabled}
       disabled={!supported()} title={supported()?"Read new coach explanations aloud":"Speech is unavailable in this browser"}
       onClick={toggle}>Voice {enabled?"on":"off"}</button>
+    {supported()&&<button className="coach-voice-toggle" type="button" disabled={!enabled}
+      title="Repeat the last coach explanation" onClick={()=>window.dispatchEvent(new Event("gambit-coach-repeat"))}>Repeat</button>}
     {supported()&&<details className="coach-voice-options"><summary aria-label="Choose coach voice" title="Choose coach voice">⋯</summary>
       <label>Coach voice<select value={voiceUri} onChange={e=>{
         const value=e.target.value;write(voiceKey,value);setVoiceUri(value);

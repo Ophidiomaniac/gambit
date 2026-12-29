@@ -72,9 +72,12 @@ def theory_steps(group, root):
 
 def worked_steps(group, case, line, alternative):
     title, _, _, _, why, contrast, question, _ = case
+    from ml.curriculum.screened import line_review
+    main_review = line_review("concept", "exchange-workshop", line)
+    alternate_review = line_review("concept", "exchange-workshop", alternative)
     return [
         step("Read the position", read_position(line, question, group), line[:1]),
-        step("Study the decision", why + " " + describe_line(line), line),
-        step("Compare the alternative", contrast + " " + describe_line(alternative), alternative),
+        step("Study the decision", why + " " + describe_line(line) + main_review, line),
+        step("Compare the alternative", contrast + " " + describe_line(alternative) + alternate_review, alternative),
         step("Takeaway", THEORY[group][-1][1], line[:1]),
     ]

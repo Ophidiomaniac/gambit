@@ -2,7 +2,7 @@ import React from "react";
 import type { Progress, NotationProgress } from "./progressApi";
 
 export function TrainingProgress({progress,notation}:{progress:Progress["training_progress"];notation?:NotationProgress}){
-  const lessons=[["Chess fundamentals","fundamentals_lessons"],["Openings","opening_lessons"],["Midgame strategies","midgame_lessons"],
+  const lessons=[["Openings","opening_lessons"],["Midgame strategies","midgame_lessons"],
     ["Calculation","calculation_lessons"],["Defensive technique","defense_lessons"],
     ["Pawn structures","structures_lessons"],["Endgames","endgame_lessons"],
     ["Common patterns","patterns_lessons"],["Gambits","gambits_lessons"],["Traps","traps_lessons"]] as const;

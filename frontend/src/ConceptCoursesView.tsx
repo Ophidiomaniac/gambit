@@ -1,3 +1,4 @@
+import { CourseBackLinks } from "./LearningNav";
 import { lessonTitle } from "./lessonText";
 import { PromotionDialog } from "./PromotionDialog";
 import { ExchangeWorkshop } from "./ExchangeWorkshop";
@@ -9,11 +10,9 @@ import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo } from "./api";
 import { StudyChapters, type StudyPosition } from "./StudyChapters";
 import { CourseStageList } from "./CourseStageList";
-import { FundamentalsCoverage } from "./FundamentalsCoverage";
 
-export type ConceptCategory = "fundamentals" | "gambits" | "traps" | "midgame" | "calculation" | "defense" | "structures";
+export type ConceptCategory = "gambits" | "traps" | "midgame" | "calculation" | "defense" | "structures";
 export const conceptPaths = {
-  fundamentals: { title: "Chess fundamentals", description: "Build a foundation in rules, development, tactics, planning and practical play." },
   gambits: { title: "Gambits", description: "Study each gambit from both perspectives: how to play it and how to meet it." },
   traps: { title: "Traps", description: "Spot tactical patterns, calculate the follow-up and learn how to avoid them." },
   midgame: { title: "Midgame strategies", description: "Build plans around pawn breaks, piece activity, exchanges and king safety." },
@@ -25,7 +24,7 @@ type Lesson = { stage_total?: number; track?: "play" | "counter"; difficulty: Di
 type CourseState = { stage: number; stages: string[]; completed: number[]; fen: string; last_uci: string | null;
   colour: "white" | "black"; done: boolean; cursor: number; line_length: number; attempts: number; correct: number;
   coach: string; reading: { title: string; body: string }[]; hint: string | null; wrong: boolean; unit: number; unit_count: number };
-type Action = "open" | "reset" | "next" | "move" | "forward" | "back";
+type Action = "open" | "reset" | "next" | "move" | "forward" | "back" | "finish_study";
 const masterclasses = new Set(["exchange-workshop", "strong-moves-masterclass", "self-analysis-masterclass"]);
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
@@ -97,7 +96,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
       <p>{path.description}</p></div></div>
     {error && <p className="error" role="alert">{error}</p>}
     {!lesson || !state ? <section className="card concept-catalog"><h2>{path.title} catalogue</h2>
-      <p className="hint">{path.description}</p>{category==="fundamentals"&&<FundamentalsCoverage/>}{category==="gambits"&&<div className="gambit-track-tabs" role="group" aria-label="Gambit study perspective">
+      <p className="hint">{path.description}</p>{category==="gambits"&&<div className="gambit-track-tabs" role="group" aria-label="Gambit study perspective">
         <button type="button" aria-pressed={gambitTrack==="play"} className={gambitTrack==="play"?"active":""} onClick={()=>setGambitTrack("play")}>Playing gambits</button>
         <button type="button" aria-pressed={gambitTrack==="counter"} className={gambitTrack==="counter"?"active":""} onClick={()=>setGambitTrack("counter")}>Countering gambits</button>
       </div>}<div className="opening-grid">{[
@@ -112,17 +111,16 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
             <button className="primary" disabled={busy} onClick={() => l.opening?onOpenGambit?.(l.id):void action(l, "open", l.completed.length === (l.stage_total??9) ? 0 : undefined)}>
               {l.completed.length === (l.opening?10:(l.stage_total??9)) ? "Revisit" : l.started ? "Resume" : "Start"}</button></div>
         </article>)}</div></section> : <>
-      <div className="course-title"><h2>{lesson.title}</h2><button onClick={close}>All {path.title.toLowerCase()}</button></div>
+      <div className="course-title"><h2>{lesson.title}</h2><CourseBackLinks onClose={close} label={"All "+path.title.toLowerCase()}/></div>
       <div className="course-layout"><section className="course-board">
         <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>
           <span>Playing as {state.colour}{state.stage === 5 ? ` · ${state.cursor} / ${state.line_length} plies` : ""}
             {state.unit_count > 1 ? ` · Position ${state.unit + 1} / ${state.unit_count}` : ""}</span></div>
-        <Board fen={state.stage < 5 ? studyPosition?.fen ?? state.fen : state.fen} info={playable ? info : null} flipped={state.colour === "black"}
-          selected={playable ? selected : null} last={state.stage < 5 ? studyPosition?.uci ?? null : state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+        <Board fen={state.stage <= 5 ? studyPosition?.fen ?? state.fen : state.fen} info={playable ? info : null} flipped={state.colour === "black"}
+          selected={playable ? selected : null} last={state.stage <= 5 ? studyPosition?.uci ?? null : state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
         {!!promotion.length&&<PromotionDialog moves={promotion} fen={state.fen} onChoose={m=>void action(lesson, "move", state.stage, m)} onCancel={()=>setPromotion([])}/>}
         <div className="actions course-controls">
-          {state.stage === 5 && <><button disabled={busy || !state.cursor} onClick={() => void action(lesson, "back", 5)}>← Previous</button>
-            <button disabled={busy || state.cursor >= state.line_length} onClick={() => void action(lesson, "forward", 5)}>Next →</button></>}
+
           {state.stage >= 5 && state.stage <= 7 &&
             <button disabled={busy} onClick={() => void action(lesson, "reset", state.stage)}>Restart stage</button>}
           {state.hint && <button disabled={busy} onClick={() => setHint(!hint)}>{hint ? "Hide hint" : "Show hint"}</button>}
@@ -132,12 +130,12 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
         <CourseStageList kind="concept" stages={state.stages} current={state.stage} completed={state.completed}
           busy={busy} onOpen={i => void action(lesson, "open", i)}/>
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
-          {state.stage < 5 ? <StudyChapters kind="concept" lessonId={lesson.id} onPosition={setStudyPosition}
-            stageIndex={state.stage} onStage={i => void action(lesson, "open", i)} onNext={() => void action(lesson, "next", state.stage)}/> : <>
+          {state.stage <= 5 ? <StudyChapters kind="concept" lessonId={lesson.id} onPosition={setStudyPosition}
+            stageIndex={state.stage} onStage={i => void action(lesson, "open", i)} onNext={() => void action(lesson, state.stage === 5 ? "finish_study" : "next", state.stage)}/> : <>
             {state.reading.map(r => <div className="course-reading" data-coach-speech key={r.title}><h4>{lessonTitle(r.title)}</h4><p>{r.body}</p></div>)}
             <p data-coach-speech role="status" className={"course-feedback" + (state.wrong ? " wrong" : "")}>{state.coach}</p></>}
           {state.stage === 7 && !state.done && <p className="hint">Challenge mode has no hints. You can retry freely.</p>}
-          {state.stage >= 5 && (state.stage === 8 || state.done) && <button className="primary" disabled={busy}
+          {state.stage > 5 && (state.stage === 8 || state.done) && <button className="primary" disabled={busy}
             onClick={() => void action(lesson, "next", state.stage)}>{state.stage === 8 ? "Finish lesson" : "Next stage"}</button>}
           {state.stage === 8 && state.completed.length === 9 && <p className="course-complete">Lesson completed.</p>}
         </section>

@@ -1,5 +1,6 @@
+import { LearningNavigation } from "./LearningNav";
 import { useTabState, writeTab } from "./tabState";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, type ReactNode } from "react";
 import type { Difficulty } from "./DifficultyBadge";
 import { OpeningsView } from "./OpeningsView";
 import { CommonPatternsView } from "./CommonPatternsView";
@@ -10,6 +11,13 @@ import { MiscellaneousWatches } from "./MiscellaneousWatches";
 type Gambit = {id:string;title:string;idea:string;started:boolean;stage:number;completed:number[];difficulty:Difficulty;parent:string};
 
 type Section = "openings" | "endgames" | "patterns" | "exchange" | "watches" | ConceptCategory;
+
+function LearningPage({ onAll, children }: { onAll: () => void; children: ReactNode }) {
+  const [slot,setSlot]=useState<HTMLDivElement|null>(null);
+  return <LearningNavigation.Provider value={slot}><div className="learning-subpage">
+    <div className="learning-top-nav"><button onClick={onAll}>← All learnings</button><div ref={setSlot} className="learning-back-slot"/></div>
+    {children}</div></LearningNavigation.Provider>;
+}
 
 export function LearningsView(){
   const [section,setSection]=useTabState<Section|null>("learnings-section",null,true);
@@ -40,13 +48,13 @@ export function LearningsView(){
       });
     return()=>{live=false};
   },[selectedGambit]);
-  if(selectedGambit)return <><button className="back-learnings" onClick={()=>setSelectedGambit(null)}>← Gambits</button>
-    <OpeningsView initialLessonId={selectedGambit} onExit={()=>setSelectedGambit(null)}/></>;
-  if(section)return <><button className="back-learnings" onClick={()=>setSection(null)}>← All learnings</button>
+  const allLearnings=()=>{setSelectedGambit(null);setSection(null)};
+  if(selectedGambit)return <LearningPage onAll={allLearnings}>
+    <OpeningsView initialLessonId={selectedGambit} onExit={()=>setSelectedGambit(null)}/></LearningPage>;
+  if(section)return <LearningPage onAll={allLearnings}>
     {section==="exchange"?null:section==="watches"?<MiscellaneousWatches/>:section==="openings"?<OpeningsView/>:section==="endgames"?<EndgamesView/>:section==="patterns"?<CommonPatternsView/>:<ConceptCoursesView category={section} openingGambits={openingGambits}
-      onOpenGambit={setSelectedGambit}/>}</>;
+      onOpenGambit={setSelectedGambit}/>}</LearningPage>;
   const paths:{id:Section;title:string;description:string}[]=[
-    {id:"fundamentals",...conceptPaths.fundamentals},
     {id:"openings",title:"Openings",description:"Practise White and Black repertoires with guided lines and challenges."},
     {id:"midgame",...conceptPaths.midgame},
     {id:"calculation",...conceptPaths.calculation},

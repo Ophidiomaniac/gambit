@@ -28,12 +28,8 @@ def get_study(kind: Kind, lesson_id: str, tasks: BackgroundTasks, db: Session = 
     material = call(chapters, kind, lesson_id)
     key = progress_key(kind, lesson_id)
     row = db.scalar(select(Activity).where(Activity.event_key == key))
-    verify.schedule(tasks, db, kind, lesson_id)
-    enrich.schedule(tasks, db, kind, lesson_id)
-    audit_status, warnings = verify.status(db, kind, lesson_id)
-    status, notes = enrich.status(db, kind, lesson_id)
     return {"chapters": material, "read": row.details.get("read", []) if row else [],
-            "coach_status": status, "coach_notes": notes, "audit_status": audit_status, "audit_warnings": warnings, "revision": REVISION}
+            "revision": REVISION}
 
 
 @router.post("/{kind}/{lesson_id}/read")

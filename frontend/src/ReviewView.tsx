@@ -39,6 +39,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const [exploredScore,setExploredScore]=useState<{fen:string;score:ReviewScore}|null>(null);
   const [explorationLoading,setExplorationLoading]=useState(false),[explorationError,setExplorationError]=useState("");
   const returnIndex=useRef(0),requestId=useRef(0),previous=useRef(""),muteRef=useRef(false);
+  const [coachSpeaking,setCoachSpeaking]=useState(false);
+  const autoTimers=useRef<ReturnType<typeof setTimeout>[]>([]),autoGeneration=useRef(0);
+  function cancelAuto(){
+    autoGeneration.current++;
+    autoTimers.current.forEach(clearTimeout);autoTimers.current=[];
+  }
+
   muteRef.current=muted;
   const current=branch?branch.positions[branch.index]:positions[index],fen=current?.fen;
   const moves=run?.moves??[];
@@ -54,6 +61,39 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const steps=lesson?.steps??[];
   const activeStep=steps[step];
   const [humanText,setHumanText]=useState(""),[humanRetry,setHumanRetry]=useState(0);
+  useEffect(()=>{
+    function state(event:Event){
+      const d=(event as CustomEvent<{element:Element;speaking:boolean}>).detail;
+      if(d?.element?.closest(".review-view .coach-panel"))setCoachSpeaking(d.speaking);
+    }
+    function complete(event:Event){
+      const d=(event as CustomEvent<{element:Element;spoken:boolean}>).detail;
+      if(!d?.spoken||!d.element.closest(".review-view .coach-panel")||!activeStep?.line_id||activeStep.line_ready===false)return;
+      const line=run?.branches.find(b=>b.id===activeStep.line_id);
+      if(!line||!positions[line.root_ply])return;
+      cancelAuto();
+      const generation=autoGeneration.current;
+      const later=(fn:()=>void,ms:number)=>{autoTimers.current.push(setTimeout(fn,ms))};
+      later(()=>{
+        void (async()=>{
+          try{
+            const result=await post<{positions:Position[]}>("line",{fen:positions[line.root_ply].fen,moves:line.moves});
+            if(generation!==autoGeneration.current||result.positions.length<2)return;
+            returnIndex.current=index;
+            setBranch({root:line.root_ply,positions:result.positions,index:0,title:line.title,guided:true});
+            for(let i=1;i<result.positions.length;i++){
+              later(()=>setBranch(b=>b?.guided?{...b,index:i}:b),i*500);
+            }
+            later(()=>{setBranch(null);setIndex(returnIndex.current);setSelected(null)},(result.positions.length-1)*500+1000);
+          }catch{/* Manual line playback remains available. */}
+        })();
+      },1000);
+    }
+    window.addEventListener("gambit-coach-narration-state",state);
+    window.addEventListener("gambit-coach-narration-complete",complete);
+    return()=>{window.removeEventListener("gambit-coach-narration-state",state);
+      window.removeEventListener("gambit-coach-narration-complete",complete);cancelAuto();setCoachSpeaking(false)};
+  },[runId,coachPly,step,activeStep?.line_id,activeStep?.line_ready]);
   useEffect(()=>{
     if(!runId||!coachPly||!activeStep?.human_pending)return;
     let live=true;
@@ -184,6 +224,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     }
   }
   function mainGo(n:number){
+    cancelAuto();
     requestId.current++;setBusy(false);setBranch(null);
     const at=Math.max(0,Math.min(positions.length-1,n));setIndex(at);setCoachPly(at);setStep(0);setHumanError("");
     returnIndex.current=at;writeTab("review-position:"+gameId,at);setSelected(null);
@@ -235,7 +276,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       if(whichStep!==undefined)setStep(whichStep);
     }catch(e){setError((e as Error).message)}finally{if(token===requestId.current)setBusy(false)}
   }
-  function returnGame(){mainGo(returnIndex.current)}
+  function returnGame(){cancelAuto();setBranch(null);setIndex(returnIndex.current);setSelected(null)}
   async function saveLine(){
     if(!branch||!runId)return;
     const analysisId=runId,root=branch.root;
@@ -289,20 +330,19 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     }catch(e){setError((e as Error).message)}
   }
   async function goStep(n:number){
+    cancelAuto();
     if(n>=steps.length&&runId&&coachPly){
       setHumanLoading(true);setHumanError("");
       try{
         const result=await reviewRequest<{steps:typeof steps;branches:StudyLine[]}>(runId+"/human-steps/"+coachPly,{});
         setRun(old=>old?{...old,coaching:{...old.coaching,[String(coachPly)]:{steps:result.steps,model:lesson?.model??"board-rules"}},branches:[...old.branches.filter(b=>!result.branches.some(x=>x.id===b.id)),...result.branches]}:old);
         const line=result.branches.find(b=>b.id===result.steps[n]?.line_id);
-        if(line){setStep(n);void openLine(line,n)}
+        if(line){setStep(n)}
       }catch(e){setHumanError((e as Error).message)}finally{setHumanLoading(false)}
       return;
     }
     setStep(n);
-    // Review pages stay on the game until the learner chooses Show line.
-    const line=steps[n]?.human_rating!==undefined?run?.branches.find(b=>b.id===steps[n]?.line_id):undefined;
-    if(line)void openLine(line,n);
+    // Narration completes before the guided line is played. Manual playback remains available.
   }
   async function playContinuation(line:Continuation,upto:number){
     if(branch){
@@ -376,7 +416,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             moves.length?"Select a game move for coaching, or play a move to explore from here.":"Analyse the game to see move-by-move coaching."}</p>
         </section>;
   const continuationLines=boardLines;
-  return <div className="review-view">
+  return <div className="review-view" onPointerDownCapture={cancelAuto}>
     <div className="heading"><div><div className="eyebrow">LIBRARY / GAME REVIEW</div>
       <h1>{meta?meta.white+" vs "+meta.black:"Game review"}</h1><p>{meta?meta.source+" · "+meta.played_at.slice(0,10):"Loading game…"}</p></div>
       <div className="actions"><button onClick={back}>Back to {target?"coach":"library"}</button></div></div>
@@ -393,7 +433,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         {fen&&<div className="board-with-eval"><div className="eval-column"><div className="eval-score">{score?evaluation(score.cp,score.mate):"-"}</div>
           <div className={"vertical-eval "+(flipped?"flipped":"")}><div className="white-share" style={{height:(score?.white_probability??.5)*100+"%"}}/></div></div>
           <Board fen={fen} info={info} flipped={flipped} selected={selected} last={current?.uci??null} badge={badge}
-            onSelect={select} onMove={move} free={false} arrows={arrows?boardLines.map(l=>l.uci[0]).filter(Boolean):[]}/>
+            onSelect={select} onMove={move} free={false} arrows={arrows&&!coachSpeaking?boardLines.map(l=>l.uci[0]).filter(Boolean):[]}/>
         </div>}
         {!!promote.length&&<PromotionDialog moves={promote} fen={fen??""} onChoose={m=>void explore(m)} onCancel={()=>setPromote([])}/>}
         <div className="row bottom"><div className="actions nav">
@@ -421,8 +461,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         </section>
 
         {!mobileLayout&&coachPanel}
-        <ContinuationLines lines={continuationLines} fen={fen}
-          onPlay={(line,upto)=>void playContinuation(line,upto)}/>
+        {!coachSpeaking&&<ContinuationLines lines={continuationLines} fen={fen}
+          onPlay={(line,upto)=>void playContinuation(line,upto)}/>}
         {selectedMove&&selectedMove.traits?.length>0&&<section className="card"><h2>Move themes</h2>
           <p className="hint">Board features of {selectedMove.san}.</p><div className="theme-pills">{selectedMove.traits.map(t=><span className="pill" key={t}>{t}</span>)}</div></section>}
         {!!moves.length&&<section className="card"><div className="row"><h2>Move classifications</h2>
