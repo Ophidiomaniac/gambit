@@ -17,6 +17,8 @@ types, validation, interactive behaviour and generated explanations.
 | `notation` | Tutorial examples and exercise starting positions |
 | `difficulty` | Editorial difficulty levels and ordering |
 | `references` | Maintainer research references, hidden from learners |
+| `fundamentals_checklist` | Core topics mapped to existing course IDs |
+| `miscellaneous_watches` | Optional video library and topic descriptions |
 
 Keep course IDs stable because saved progress refers to them. When adding a
 course, copy a nearby entry of the same kind and update its notes, difficulty

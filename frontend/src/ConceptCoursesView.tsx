@@ -7,9 +7,11 @@ import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo } from "./api";
 import { StudyChapters, type StudyPosition } from "./StudyChapters";
 import { CourseStageList } from "./CourseStageList";
+import { FundamentalsCoverage } from "./FundamentalsCoverage";
 
-export type ConceptCategory = "gambits" | "traps" | "midgame" | "calculation" | "defense" | "structures";
+export type ConceptCategory = "fundamentals" | "gambits" | "traps" | "midgame" | "calculation" | "defense" | "structures";
 export const conceptPaths = {
+  fundamentals: { title: "Chess fundamentals", description: "Build a foundation in rules, development, tactics, planning and practical play." },
   gambits: { title: "Gambits", description: "Study each gambit from both perspectives: how to play it and how to meet it." },
   traps: { title: "Traps", description: "Spot tactical patterns, calculate the follow-up and learn how to avoid them." },
   midgame: { title: "Midgame strategies", description: "Build plans around pawn breaks, piece activity, exchanges and king safety." },
@@ -93,7 +95,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
       <p>{path.description}</p></div></div>
     {error && <p className="error" role="alert">{error}</p>}
     {!lesson || !state ? <section className="card concept-catalog"><h2>{path.title} catalogue</h2>
-      <p className="hint">{path.description}</p>{category==="gambits"&&<div className="gambit-track-tabs" role="group" aria-label="Gambit study perspective">
+      <p className="hint">{path.description}</p>{category==="fundamentals"&&<FundamentalsCoverage/>}{category==="gambits"&&<div className="gambit-track-tabs" role="group" aria-label="Gambit study perspective">
         <button type="button" aria-pressed={gambitTrack==="play"} className={gambitTrack==="play"?"active":""} onClick={()=>setGambitTrack("play")}>Playing gambits</button>
         <button type="button" aria-pressed={gambitTrack==="counter"} className={gambitTrack==="counter"?"active":""} onClick={()=>setGambitTrack("counter")}>Countering gambits</button>
       </div>}<div className="opening-grid">{[

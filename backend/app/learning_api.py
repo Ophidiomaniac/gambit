@@ -7,9 +7,28 @@ from sqlalchemy.orm import Session
 from app.coach_api import call
 from app.database import get_db
 from ml.learning import courses
+from ml.curriculum.content import CONTENT
 
 router = APIRouter(prefix="/api/learning", tags=["learning"])
-Category = Literal["gambits", "traps", "midgame", "calculation", "defense", "structures"]
+Category = Literal["fundamentals", "gambits", "traps", "midgame", "calculation", "defense", "structures"]
+
+
+@router.get("/watches")
+def watches():
+    return CONTENT["miscellaneous_watches"]
+
+
+@router.get("/coverage")
+def coverage():
+    from ml.learning.catalog import BY_ID as concepts
+    from ml.openings.course import BY_ID as openings
+    from ml.endgames.course import BY_ID as endgames
+    titles = {**{k: v.title for k, v in concepts.items()},
+              **{k: v.title for k, v in openings.items()},
+              **{k: v[1] for k, v in endgames.items()},
+              "notation:tutorial": "Notation tutorial"}
+    return [{"topic": topic, "lessons": [{"id": ident, "title": titles[ident]} for ident in ids]}
+            for topic, ids in CONTENT["fundamentals_checklist"].items()]
 
 
 class Reflection(BaseModel):

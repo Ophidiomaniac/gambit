@@ -38,7 +38,7 @@ def test_counter_gambits_are_catalogued_with_their_own_tracks(client):
 
 
 def test_guided_learning_progress_and_challenge(client):
-    lesson = LESSONS[0]
+    lesson = next(lesson for lesson in LESSONS if lesson.id == "kings-gambit")
     endpoint = f"/api/learning/{lesson.id}/session"
 
     def act(action, stage=None, move=None):

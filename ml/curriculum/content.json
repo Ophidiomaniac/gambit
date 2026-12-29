@@ -1145,6 +1145,75 @@
   "concepts": {
     "lessons": [
       {
+        "id": "forcing-tactics",
+        "category": "fundamentals",
+        "track": "play",
+        "title": "Double check and intermediate moves",
+        "idea": "Recognise forcing moves that change the expected order of exchanges.",
+        "theory": "A double check attacks the king with two pieces at once; the king must move. An intermediate move, or zwischenzug, interrupts an expected recapture with a stronger threat such as a check. Look for these resources for both sides.",
+        "caution": "An intermediate check is useful only if the resulting position works. Calculate the reply and the eventual recapture.",
+        "examples": [
+          {
+            "setup": "fen:4k3/8/8/8/8/8/4B3/4R1K1 w - - 0 1",
+            "line": "Bb5+ Kd8",
+            "explanation": "Bb5 gives check with the bishop and uncovers the rook's e-file check. Only a king move can answer a double check.",
+            "hint": "Move the bishop with check."
+          },
+          {
+            "setup": "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5",
+            "line": "Bb5+ c6 dxc6 bxc6",
+            "explanation": "The bishop checks on b5 before the central capture. The reply ...c6 blocks the check and attacks the bishop, so calculate the pawn exchanges.",
+            "hint": "Look for a check before deciding how to respond to the attack on the bishop."
+          }
+        ]
+      },
+      {
+        "id": "piece-movement",
+        "category": "fundamentals",
+        "track": "play",
+        "title": "How the pieces move and capture",
+        "idea": "Learn the movement of each piece and distinguish attacks from legal moves.",
+        "theory": "Rooks move along ranks and files, bishops along diagonals, and queens combine both. Knights jump in an L shape. Kings move one square without entering attack. Pawns advance straight and capture diagonally; their first move may advance two clear squares.",
+        "caution": "Sliding pieces cannot jump over blockers. A pinned piece may have fewer legal moves than its movement pattern suggests.",
+        "examples": [
+          {
+            "setup": "fen:4k3/8/8/8/8/2N5/4P3/4K3 w - - 0 1",
+            "line": "Nd5 Kd7 e4",
+            "explanation": "The knight jumps to d5. The e-pawn can then advance two squares from its starting rank.",
+            "hint": "Move the knight in an L shape."
+          },
+          {
+            "setup": "fen:4k3/8/8/3p4/2B2R2/8/8/4K3 w - - 0 1",
+            "line": "Bxd5 Kd8",
+            "explanation": "The bishop captures diagonally on d5. The rook instead travels along ranks and files.",
+            "hint": "Capture the pawn along the diagonal."
+          }
+        ]
+      },
+      {
+        "id": "special-pawn-rules",
+        "category": "fundamentals",
+        "title": "En passant and promotion",
+        "idea": "Recognise the two special pawn moves and their timing.",
+        "theory": "En passant is available only on the move immediately after an adjacent enemy pawn advances two squares from its starting rank. Capture it as if it had moved one square. On the last rank, a pawn must become a queen, rook, bishop or knight.",
+        "caution": "An en passant capture is illegal if removing the pawns exposes your king. Promotion can cause stalemate, and a knight can give a check a queen cannot.",
+        "examples": [
+          {
+            "setup": "fen:4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2",
+            "line": "exd6 Kd7 Kd2",
+            "explanation": "The e5 pawn captures en passant on d6 and the black pawn on d5 disappears. The right expires after this turn.",
+            "hint": "Capture the pawn that just advanced two squares."
+          },
+          {
+            "setup": "fen:8/P1k5/8/8/8/8/8/6K1 w - - 0 1",
+            "line": "a8=N+",
+            "explanation": "Promoting to a knight gives check on c7. This is a notation example; a queen promotion is normally stronger here, and king and knight alone cannot force mate.",
+            "hint": "Promote to a knight with check."
+          }
+        ],
+        "track": "play"
+      },
+      {
         "id": "kings-gambit",
         "category": "gambits",
         "title": "King's Gambit",
@@ -2569,9 +2638,194 @@
         ],
         "theory": "",
         "track": "play"
+      },
+      {
+        "id": "chess-rules",
+        "category": "fundamentals",
+        "title": "Legal moves and special rules",
+        "idea": "Recognise check, castling, en passant, promotion and stalemate.",
+        "theory": "A king may not move into attack or remain in check. Castling requires an unmoved king and rook, a clear path, and a king that does not start in, cross or land in check. En passant is available only immediately after a neighbouring pawn advances two squares. A pawn reaching the last rank must promote to a queen, rook, bishop or knight. Stalemate is a draw when the side to move has no legal move and is not in check.",
+        "caution": "A move that exposes your king is illegal even when the piece normally moves that way. Under FIDE rules, a player may claim a draw for threefold repetition or after 50 moves by each side without a pawn move or capture. Fivefold repetition and 75 such moves by each side draw automatically, with checkmate taking precedence.",
+        "examples": [
+          {
+            "setup": "e4 e5 Nf3 Nc6 Bc4 Nf6",
+            "line": "O-O Be7 d3",
+            "explanation": "White castles kingside. The king crosses f1 and the rook lands on f1. Check the king's path before castling.",
+            "hint": "Move the king and rook together."
+          },
+          {
+            "setup": "fen:7k/8/6K1/5Q2/8/8/8/8 w - - 0 1",
+            "line": "Qf8#",
+            "explanation": "The queen gives mate on f8. Compare this with Qf7, which leaves Black stalemated in this position.",
+            "hint": "Give check while covering the king's escape squares."
+          }
+        ],
+        "track": "play"
+      },
+      {
+        "id": "opening-principles",
+        "category": "fundamentals",
+        "title": "Opening principles and development",
+        "idea": "Develop toward the centre, protect the king and prepare a useful pawn break.",
+        "theory": "Central influence, development and king safety work together. Develop pieces to useful squares, avoid unnecessary repeat moves, and castle when safe. A forcing threat or a concrete tactical opportunity can change the order.",
+        "caution": "Do not castle automatically into an attack or open the centre while your king is exposed.",
+        "examples": [
+          {
+            "setup": "e4 e5 Nf3 Nc6 Bc4 Nf6",
+            "line": "O-O Be7 d3",
+            "explanation": "Castling protects the king and connects the rook to central play. d3 supports the centre.",
+            "hint": "Secure the king before expanding."
+          },
+          {
+            "setup": "d4 d5 c4 e6 Nc3 Nf6",
+            "line": "Nf3 Be7 Bg5",
+            "explanation": "Developing the knight and bishop increases pressure on the centre while preparing to castle.",
+            "hint": "Bring a piece into play."
+          }
+        ],
+        "track": "play"
+      },
+      {
+        "id": "forks-and-pins",
+        "category": "fundamentals",
+        "title": "Tactical fundamentals: forks and pins",
+        "idea": "Recognise attacks on multiple targets and pieces restricted by a pin.",
+        "theory": "A fork attacks two or more targets at once. A pin restricts a piece because moving it would expose a more important target. An absolute pin to the king makes moves exposing check illegal. A relative pin can be broken at a material cost.",
+        "caution": "A geometric attack alone does not win material. Check captures, checks, counterattacks and whether the forked targets can be saved.",
+        "examples": [
+          {
+            "setup": "fen:3q3k/8/8/4N3/8/8/8/6K1 w - - 0 1",
+            "line": "Nf7+ Kg8 Nxd8",
+            "explanation": "Nf7+ attacks the king and queen. After the shown king move, the knight can capture the queen.",
+            "hint": "Look for a knight check that attacks a second target."
+          },
+          {
+            "setup": "fen:4k3/3q4/8/1B6/8/8/8/4K3 w - - 0 1",
+            "line": "Bxd7+ Kxd7",
+            "explanation": "The queen on d7 is pinned to the king along the bishop's diagonal. The bishop can take it, although the king can recapture. Compare the material before choosing a capture.",
+            "hint": "Trace the diagonal through the queen to the king."
+          }
+        ],
+        "track": "play"
+      },
+      {
+        "id": "skewers-and-discovery",
+        "category": "fundamentals",
+        "title": "Tactical fundamentals: skewers and discoveries",
+        "idea": "Find attacks created by alignment or by moving a blocking piece.",
+        "theory": "A skewer attacks a valuable front target with a less protected target behind it. A discovered attack occurs when a move uncovers a line for another piece. A discovered check can force the king to respond while the moving piece creates another threat.",
+        "caution": "Check whether the line can be blocked or the attacking piece captured. A discovered attack is useful only when the resulting threats matter.",
+        "examples": [
+          {
+            "setup": "fen:3q4/3k4/8/8/8/8/8/R5K1 w - - 0 1",
+            "line": "Rd1+ Ke6 Rxd8",
+            "explanation": "Rd1+ skewers the king and queen on the d-file. In the shown line the king moves and the rook takes the queen.",
+            "hint": "Place the rook on the king's file."
+          },
+          {
+            "setup": "fen:4k3/8/8/8/8/8/4B3/4R1K1 w - - 0 1",
+            "line": "Bc4+ Kd8",
+            "explanation": "Moving the bishop uncovers the rook's check on the e-file. The bishop can choose a square with another useful threat.",
+            "hint": "Move the blocker with tempo."
+          }
+        ],
+        "track": "play"
+      },
+      {
+        "id": "tactical-defenders",
+        "category": "fundamentals",
+        "title": "Deflection, loose pieces and defensive resources",
+        "idea": "Find overloaded defenders and test forcing replies before capturing.",
+        "theory": "A loose piece lacks adequate protection. A defender can be overloaded when it must perform two incompatible jobs. Deflection drives a defender away, removal captures it, and interference blocks its line. Look for checks, captures and threats for both sides, then calculate the resulting exchanges.",
+        "caution": "Counting attackers and defenders is only a starting point. Pins, checks and intermediate moves can change the result.",
+        "examples": [
+          {
+            "setup": "e4 e5 Bc4 Bc5",
+            "line": "Qh5 Nf6 Qxf7#",
+            "explanation": "Black's natural-looking knight move ignores the threat on f7. The queen and bishop cooperate to mate.",
+            "hint": "Find the immediate threat against the king."
+          },
+          {
+            "setup": "fen:r2b2k1/5ppp/8/8/8/8/3Q1PPP/3R2K1 w - - 0 1",
+            "line": "Qxd8+ Rxd8 Rxd8#",
+            "explanation": "The queen captures on d8 to draw the a8 rook away. After the forced recapture, the white rook delivers mate on the back rank.",
+            "hint": "Find a way to deflect the back-rank defender."
+          }
+        ],
+        "track": "play"
+      },
+      {
+        "id": "position-evaluation",
+        "category": "fundamentals",
+        "title": "Evaluate a position and choose a plan",
+        "idea": "Use material, king safety, activity and pawn structure to choose candidates.",
+        "theory": "Start with material and immediate threats. Compare king safety, piece activity, pawn weaknesses and space. Identify the worst-placed piece and a realistic improvement. Generate candidate moves, test the opponent's strongest replies, then reassess the resulting position.",
+        "caution": "A general positional preference never overrides a forcing tactical reply.",
+        "examples": [
+          {
+            "setup": "e4 e5 Nf3 Nc6 Bc4 Nf6 O-O Be7 d3 d6",
+            "line": "Re1 O-O c3",
+            "explanation": "Re1 supports the e-pawn and prepares central play. c3 can support a later d4 break.",
+            "hint": "Improve the rook before opening the centre."
+          },
+          {
+            "setup": "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6 Nf3 O-O",
+            "line": "Bd3 Be6 O-O",
+            "explanation": "White develops toward the king while preparing a safe position. Compare the central structure before choosing a queenside plan.",
+            "hint": "Finish development and assess the pawn breaks."
+          }
+        ],
+        "track": "play"
+      },
+      {
+        "id": "pawn-endgame-basics",
+        "category": "fundamentals",
+        "title": "Pawn endings, opposition and promotion",
+        "idea": "Use the square rule, king activity and opposition to assess pawn endings.",
+        "theory": "In pawn endings the king is an active fighting piece. Use the square of a passed pawn to judge whether the enemy king can catch it, accounting for the first double step. Opposition can force a king to yield a key square. Check pawn tempi, breakthroughs and stalemate before pushing.",
+        "caution": "The square rule assumes a clear path and no other pieces interfering. Opposition is a means to reach key squares, and its value depends on the position.",
+        "examples": [
+          {
+            "setup": "fen:8/8/4k3/8/4K3/4P3/8/8 w - - 0 1",
+            "line": "Kd4 Kd6 e4",
+            "explanation": "The kings approach the central squares. The pawn advance changes which side can gain opposition.",
+            "hint": "Improve the king before pushing the pawn."
+          },
+          {
+            "setup": "fen:7k/P7/6K1/8/8/8/8/8 w - - 0 1",
+            "line": "a8=Q#",
+            "explanation": "The pawn promotes with mate. Underpromotion can matter when a queen would cause stalemate or a knight gives a needed check.",
+            "hint": "Promote the passed pawn."
+          }
+        ],
+        "track": "play"
+      },
+      {
+        "id": "practical-game-study",
+        "category": "fundamentals",
+        "title": "Practical play and game review",
+        "idea": "Build a repeatable thinking routine and turn mistakes into useful practice.",
+        "theory": "During a game, check the opponent's last move, identify threats, compare candidates and verify the chosen move. Allocate more clock time to irreversible or forcing decisions. Afterward, annotate the game from memory before checking the engine, then select a recurring mistake to practise.",
+        "caution": "Avoid spending all your time on an unimportant choice. When short of time, prioritise legal moves and immediate threats.",
+        "examples": [
+          {
+            "setup": "e4 e5 Nf3 Nc6 Bc4 Bc5",
+            "line": "O-O Nf6 d3",
+            "explanation": "White can choose a safe developing plan. Before castling, check the king's route and Black's threats.",
+            "hint": "Check king safety and development."
+          },
+          {
+            "setup": "e4 e5 Nf3 Nc6 Bc4 Nf6",
+            "line": "Ng5 d5 exd5",
+            "explanation": "Ng5 creates pressure on f7, and ...d5 counters in the centre. Review both the threat and the defensive reply.",
+            "hint": "Compare the forcing attack with the central counter."
+          }
+        ],
+        "track": "play"
       }
     ],
     "categories": [
+      "fundamentals",
       "gambits",
       "traps",
       "midgame",
@@ -4594,6 +4848,72 @@
         "Accepting the e-pawn is the main response. White develops with Nc3 and gains time, so develop and be ready to return material if White's pieces become active.",
         "White wants open lines and quick development. Avoid creating targets with unnecessary pawn grabs or weakening your king.",
         "Declining with ...e6 supports d5 and keeps the centre sound. Develop while White has spent a tempo offering the pawn."
+      ],
+      "chess-rules": [
+        "Check means the king is attacked; mate means no legal defence exists.",
+        "Look for a legal king move, capture of the attacker or interposition when applicable.",
+        "A pinned piece can sometimes defend along the pin line. Test legality on the resulting board.",
+        "Compare checkmate with stalemate before promoting or restricting the last escape square."
+      ],
+      "opening-principles": [
+        "The centre provides access to both wings and useful squares for pieces.",
+        "Develop with a purpose and compare forcing replies before making a pawn move.",
+        "A safe king and connected pieces matter more than memorising a fixed order.",
+        "When development is complete, assess the position before choosing a central break."
+      ],
+      "forks-and-pins": [
+        "A fork creates simultaneous threats. Checks often make the threat more forcing.",
+        "Trace a line from bishop, rook or queen through the pinned piece to the target behind it.",
+        "A pin to the king restricts legal moves; a pin to a queen is a tactical constraint.",
+        "Calculate the opponent's best defence and the final material balance."
+      ],
+      "skewers-and-discovery": [
+        "For a skewer, find the more valuable target in front of the second target.",
+        "For a discovery, identify the long-range piece and the piece blocking its line.",
+        "A double check attacks the king with two pieces; the king must move.",
+        "Check interpositions and captures before assuming the rear target falls."
+      ],
+      "tactical-defenders": [
+        "Identify what each defending piece protects and whether it has another duty.",
+        "Look for forcing moves that remove, deflect or block a defender.",
+        "An intermediate check or capture can change the expected recapture order.",
+        "Before committing, compare the final position and the opponent's strongest reply."
+      ],
+      "position-evaluation": [
+        "Check material and urgent threats before making a positional plan.",
+        "Compare the activity of both sides and identify weak squares and pawn targets.",
+        "Choose a small set of candidates and calculate the most forcing reply to each.",
+        "Reassess after the line. A good plan must survive the opponent's counterplay."
+      ],
+      "pawn-endgame-basics": [
+        "Count the king's route to the promotion square and account for the side to move.",
+        "Identify key squares in front of the pawn and use opposition to enter them.",
+        "A passed pawn can be stopped by a king even when it is far advanced.",
+        "Before promoting, check for stalemate and possible underpromotions."
+      ],
+      "practical-game-study": [
+        "Before each move, ask what changed and what the opponent threatens.",
+        "Spend time on critical decisions and verify your intended move against forcing replies.",
+        "After the game, write down your candidate moves and the point where your thinking changed.",
+        "Use engine analysis to check the diagnosis, then practise the recurring pattern."
+      ],
+      "special-pawn-rules": [
+        "Check the last move and the en passant square before choosing a pawn capture.",
+        "En passant moves the capturing pawn diagonally and removes the pawn beside it.",
+        "Promotion is mandatory on the last rank; compare checks, stalemate and the resulting material.",
+        "Test the resulting board for king safety after every special move."
+      ],
+      "piece-movement": [
+        "Trace the movement pattern from each piece's square.",
+        "Check blockers for bishops, rooks and queens. Knights can jump.",
+        "Pawns attack diagonally and move forward when the square is clear.",
+        "After choosing a move, check that your king is safe."
+      ],
+      "forcing-tactics": [
+        "Check forcing moves before an automatic recapture.",
+        "A double check can arise when the moving piece uncovers another attack on the king.",
+        "An intermediate move can change the order and value of a sequence.",
+        "Calculate the opponent's forcing reply and the final material balance."
       ]
     }
   },
@@ -8268,6 +8588,72 @@
         "label": "Advanced",
         "reason": "Judge sustained initiative against a developed defence.",
         "order": 101
+      },
+      "chess-rules": {
+        "level": 1,
+        "label": "Beginner",
+        "reason": "Recognise check, castling, en passant, promotion and stalemate.",
+        "order": 110
+      },
+      "opening-principles": {
+        "level": 1,
+        "label": "Beginner",
+        "reason": "Develop toward the centre, protect the king and prepare a useful pawn break.",
+        "order": 111
+      },
+      "forks-and-pins": {
+        "level": 1,
+        "label": "Beginner",
+        "reason": "Recognise attacks on multiple targets and pieces restricted by a pin.",
+        "order": 112
+      },
+      "skewers-and-discovery": {
+        "level": 2,
+        "label": "Foundation",
+        "reason": "Find attacks created by alignment or by moving a blocking piece.",
+        "order": 113
+      },
+      "tactical-defenders": {
+        "level": 2,
+        "label": "Foundation",
+        "reason": "Find overloaded defenders and test forcing replies before capturing.",
+        "order": 114
+      },
+      "position-evaluation": {
+        "level": 2,
+        "label": "Foundation",
+        "reason": "Use material, king safety, activity and pawn structure to choose candidates.",
+        "order": 115
+      },
+      "pawn-endgame-basics": {
+        "level": 2,
+        "label": "Foundation",
+        "reason": "Use the square rule, king activity and opposition to assess pawn endings.",
+        "order": 116
+      },
+      "practical-game-study": {
+        "level": 1,
+        "label": "Beginner",
+        "reason": "Build a repeatable thinking routine and turn mistakes into useful practice.",
+        "order": 117
+      },
+      "special-pawn-rules": {
+        "level": 1,
+        "label": "Beginner",
+        "reason": "Learn the timing and notation of special pawn moves.",
+        "order": 120
+      },
+      "piece-movement": {
+        "level": 1,
+        "label": "Beginner",
+        "reason": "Learn the movement of each piece and distinguish attacks from legal moves.",
+        "order": 232
+      },
+      "forcing-tactics": {
+        "level": 2,
+        "label": "Foundation",
+        "reason": "Recognise forcing moves that change the expected order of exchanges.",
+        "order": 233
       }
     }
   },
@@ -8286,7 +8672,173 @@
       "https://www.chess.com/article/view/beginner-chess-strategy",
       "https://www.chess.com/terms/exchanging-pieces",
       "https://www.chess.com/terms/chess-tactics",
-      "https://lichess.org/en/practice"
+      "https://lichess.org/en/practice",
+      "https://handbook.fide.com/chapter/e012023"
     ]
-  }
+  },
+  "fundamentals_checklist": {
+    "rules and special moves": [
+      "chess-rules",
+      "special-pawn-rules",
+      "piece-movement"
+    ],
+    "check, mate and stalemate": [
+      "chess-rules",
+      "queen-mate",
+      "rook-mate"
+    ],
+    "notation and board vision": [
+      "notation:tutorial"
+    ],
+    "opening development and centre": [
+      "opening-principles"
+    ],
+    "king safety": [
+      "king-safety",
+      "king-escape"
+    ],
+    "forks and pins": [
+      "forks-and-pins"
+    ],
+    "skewers and discovered attacks": [
+      "skewers-and-discovery"
+    ],
+    "deflection and loose pieces": [
+      "tactical-defenders"
+    ],
+    "forcing moves and calculation": [
+      "forcing-moves",
+      "reply-tree",
+      "forcing-tactics"
+    ],
+    "exchange decisions": [
+      "exchange-decisions",
+      "exchange-workshop"
+    ],
+    "position evaluation and planning": [
+      "position-evaluation"
+    ],
+    "pawn structure and breaks": [
+      "pawn-chains",
+      "pawn-breaks",
+      "isolated-pawn"
+    ],
+    "piece activity and coordination": [
+      "piece-coordination",
+      "open-files",
+      "bishop-activity"
+    ],
+    "defence and prophylaxis": [
+      "meet-threats",
+      "prophylaxis"
+    ],
+    "pawn endings and promotion": [
+      "pawn-endgame-basics",
+      "opposition",
+      "pawn-race"
+    ],
+    "rook and minor-piece endings": [
+      "rook-activity",
+      "minor-ending",
+      "lucena",
+      "philidor"
+    ],
+    "practical play and review": [
+      "practical-game-study",
+      "self-analysis-masterclass"
+    ]
+  },
+  "miscellaneous_watches": [
+    {
+      "id": "ej_fnsdsksA",
+      "title": "How to Play Chess",
+      "creator": "Chess.com",
+      "topic": "Rules",
+      "description": "Review the board, piece movements, checkmate and special moves."
+    },
+    {
+      "id": "iNCZVy9INuc",
+      "title": "A Scientific Approach to Understanding Chess",
+      "creator": "ChessNetwork",
+      "topic": "Thinking",
+      "description": "A structured way to assess a position and ask useful questions."
+    },
+    {
+      "id": "Nf6Nhce5Cyk",
+      "title": "Beginner's Guide to Calculation and Move Selection",
+      "creator": "Saint Louis Chess Club",
+      "topic": "Calculation",
+      "description": "Identify threats and compare candidate moves before committing."
+    },
+    {
+      "id": "phbYrGwgjHk",
+      "title": "Chess Tactics and Terminology",
+      "creator": "ChessNetwork",
+      "topic": "Tactics",
+      "description": "Recognise tactical motifs and how they combine."
+    },
+    {
+      "id": "851pCMJv2Sg",
+      "title": "The Power of the Pin",
+      "creator": "ChessNetwork",
+      "topic": "Tactics",
+      "description": "See why a pin restricts a piece and how to exploit it."
+    },
+    {
+      "id": "aEFLHE5E-F8",
+      "title": "What are Good and Bad Bishops?",
+      "creator": "ChessNetwork",
+      "topic": "Strategy",
+      "description": "Connect bishop activity to pawn structure and exchange decisions."
+    },
+    {
+      "id": "WljySK5GZ0o",
+      "title": "Minority Attack",
+      "creator": "Saint Louis Chess Club",
+      "topic": "Strategy",
+      "description": "Understand how a pawn minority creates a lasting target."
+    },
+    {
+      "id": "aPmQ1tNctjk",
+      "title": "Zugzwang: I'd Prefer Not to Move",
+      "creator": "Saint Louis Chess Club",
+      "topic": "Endgames",
+      "description": "Explore positions where having to move is a disadvantage."
+    },
+    {
+      "id": "XLOzK5gnjwI",
+      "title": "Understanding the Square of the Pawn",
+      "creator": "IM Andrey Ostrovskiy",
+      "topic": "Endgames",
+      "description": "Judge pawn races and understand the limits of the square rule."
+    },
+    {
+      "id": "B_pwkYeRrlU",
+      "title": "King and Pawn vs King: Opposition",
+      "creator": "NM Robert Ramirez",
+      "topic": "Endgames",
+      "description": "Use opposition and key squares in a basic pawn ending."
+    },
+    {
+      "id": "KhqslboBUug",
+      "title": "Basic Rook Endgames",
+      "creator": "Saint Louis Chess Club",
+      "topic": "Endgames",
+      "description": "Study Lucena and Philidor positions and rook activity."
+    },
+    {
+      "id": "shma5hsckww",
+      "title": "How To Analyze Your Chess Games (the simple way)",
+      "creator": "Noël Studer",
+      "topic": "Game review",
+      "description": "Build a practical review routine that identifies recurring decisions."
+    },
+    {
+      "id": "pOjzvVVrxWw",
+      "title": "What to Do in a Chess Opening",
+      "creator": "ChessNetwork",
+      "topic": "Opening principles",
+      "description": "Develop efficiently and coordinate the central pawns."
+    }
+  ]
 }
