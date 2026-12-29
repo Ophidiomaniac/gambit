@@ -83,6 +83,24 @@
 
 .course-controls .example-active{background:#28483d;border-color:#64bb9e;color:#c8f8e1}
 
+.course-video-stage{min-width:0}.lesson-video-playlist{display:grid;gap:12px;min-width:0}
+.lesson-video-player{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#080c0d}
+.lesson-video-player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.lesson-video-now{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.lesson-video-now a{font-size:var(--type-small);color:#8fe1c2}
+.lesson-video-list{list-style:none;padding:0;margin:0;display:grid;gap:5px;max-height:255px;overflow:auto}
+.lesson-video-list button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:9px 10px;background:#202d30;border:1px solid #34454a}
+.lesson-video-list button>span:first-child{font-variant-numeric:tabular-nums;color:#8eb8a8;font-size:var(--type-small)}
+.lesson-video-list button>span:nth-child(2){flex:1;min-width:0}.lesson-video-list button i{font-size:var(--type-small);font-style:normal;color:#89daba}
+.lesson-video-list button.active{background:#28483d;border-color:#62b99c}
+.pattern-card-labels{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pinned-pattern{border-color:#4c796b;box-shadow:0 0 14px #63caa51c,inset 0 1px 0 #85d8b51f}
+.pin-indicator{display:inline-flex;align-items:center;gap:4px;color:#91d7bb;font-size:var(--type-small);font-weight:700;white-space:nowrap}
+.pin-indicator svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.course-video-layout{grid-template-columns:minmax(0,1.3fr) minmax(280px,.7fr)}
+@media(max-width:1000px){.course-video-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.lesson-video-now{align-items:flex-start;flex-direction:column;gap:4px}.lesson-video-list{max-height:210px}}
+
 .q-tricky{background:#7149a5!important;color:#f4e8ff!important}
 
 .move-statistics{display:grid;gap:12px}.move-statistics h3{margin:0;font-size:var(--type-subheading)}

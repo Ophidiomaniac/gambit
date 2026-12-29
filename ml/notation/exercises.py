@@ -7,27 +7,11 @@ from collections import defaultdict
 from functools import lru_cache
 
 import chess
+from ml.curriculum.content import CONTENT, frozen
 
 KINDS = ("square", "move", "capture", "check", "mate", "disambiguation", "castle", "promotion", "en_passant")
-SPECIAL = (
-    "4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1",
-    "4k3/8/8/8/8/1N6/8/1N2K3 w - - 0 1",
-    "7k/3B4/8/8/8/3B4/8/4K3 w - - 0 1",
-    "4k3/8/8/8/8/8/3PP3/4K1N1 w - - 0 1",
-    "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1",
-    "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",
-    "7k/P7/6K1/8/8/8/8/8 w - - 0 1",
-    "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2",
-)
-OPENINGS = (
-    "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7",
-    "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O",
-    "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6",
-    "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O",
-    "e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7",
-    "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6",
-    "d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nf3",
-)
+SPECIAL = frozen(CONTENT["notation"]["positions"]["special"])
+OPENINGS = frozen(CONTENT["notation"]["positions"]["openings"])
 
 
 def fingerprint(exercise):

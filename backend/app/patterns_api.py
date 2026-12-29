@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from app.database import get_db
 from app.models import Activity
-from ml.patterns.catalog import PATTERNS, BY_ID
+from ml.patterns.catalog import PATTERNS, BY_ID, PINNED_IDS
 from ml.patterns import engine, lessons
 
 router = APIRouter(prefix="/api/patterns", tags=["common patterns"])
@@ -56,20 +56,22 @@ def summary(p, completed):
             "description": p.white, "fen": engine.board_for(p).fen(),
             "difficulty": {"level": p.level, "label": LEVELS[p.level],
                            "reason": "Estimated from the structure and calculation required.", "order": p.level},
-            "completed": completed, "stage_total": 10}
+            "completed": completed, "stage_total": 16 if p.id in PINNED_IDS else 10,
+            "pinned": p.id in PINNED_IDS}
 
 
 @router.get("")
 def catalog(db: Session = Depends(get_db)):
     rows = db.scalars(select(Activity).where(Activity.kind == "pattern_progress"))
     progress = {r.event_key.removeprefix("pattern-progress:"): r.details.get("completed", []) for r in rows}
-    return [summary(p, progress.get(p.id, [])) for p in PATTERNS]
+    return sorted((summary(p, progress.get(p.id, [])) for p in PATTERNS),
+                  key=lambda item: (not item["pinned"], item["difficulty"]["level"], item["title"]))
 
 
 @router.get("/{ident}")
 def detail(ident: str, tasks: BackgroundTasks, db: Session = Depends(get_db)):
     p = lookup(ident)
-    cached = engine.stored(db, p)
+    cached = True if p.id in PINNED_IDS else engine.stored(db, p)
     row = db.scalar(select(Activity).where(Activity.event_key == progress_key(ident)))
     completed = row.details.get("completed", []) if row else []
     if not cached:
@@ -80,12 +82,15 @@ def detail(ident: str, tasks: BackgroundTasks, db: Session = Depends(get_db)):
 
 
 class Progress(BaseModel):
-    stage: int = Field(ge=0, le=9)
+    stage: int = Field(ge=0, le=15)
 
 
 @router.post("/{ident}/progress")
 def mark(ident: str, body: Progress, db: Session = Depends(get_db)):
     lookup(ident)
+    stage_total = 16 if ident in PINNED_IDS else 10
+    if body.stage >= stage_total:
+        raise HTTPException(422, "Invalid pattern stage")
     with _lock:
         row = db.scalar(select(Activity).where(Activity.event_key == progress_key(ident)).with_for_update())
         if not row:
@@ -94,7 +99,7 @@ def mark(ident: str, body: Progress, db: Session = Depends(get_db)):
             db.add(row)
         completed = sorted(set(row.details.get("completed", [])) | {body.stage})
         row.details = {"completed": completed}
-        if len(completed) == 10:
+        if len(completed) == stage_total:
             event = "pattern-complete:" + ident
             if not db.scalar(select(Activity.id).where(Activity.event_key == event)):
                 db.add(Activity(event_key=event, kind="pattern_completed", count=1, details={"pattern": ident}))

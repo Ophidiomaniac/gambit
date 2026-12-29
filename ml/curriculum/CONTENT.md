@@ -1,0 +1,45 @@
+# Editing the curriculum
+
+The shared source of authored course content is [content.json](content.json).
+The application reads it through `ml.curriculum.content`. Python modules provide
+types, validation, interactive behaviour and generated explanations.
+
+## Where to edit
+
+| Section | Contents |
+| --- | --- |
+| `openings` | Courses, move orders, variations, comparisons, gambit notes and optional videos |
+| `endgames` | Lesson descriptions, positions and technique notes |
+| `concepts` | Middlegame, calculation, gambit and trap lessons and exercises |
+| `masterclasses` | Exchange, calculation and self-analysis workshop material |
+| `study_notes` | Recognition, plans, defensive resources and transitions |
+| `patterns` | Common-pattern positions, routes and pinned curricula |
+| `notation` | Tutorial examples and exercise starting positions |
+| `difficulty` | Editorial difficulty levels and ordering |
+| `references` | Maintainer research references, hidden from learners |
+
+Keep course IDs stable because saved progress refers to them. When adding a
+course, copy a nearby entry of the same kind and update its notes, difficulty
+and any related comparison or exercise entries. Use standard algebraic notation
+for moves and six-field FEN for positions. Check that every line is legal from
+its stated starting position. JSON uses double-quoted strings and escaped
+newlines; triple-quoted strings are available in Python, not JSON.
+
+## Validate changes
+
+Run these commands inside the backend container from the repository root.
+
+```sh
+docker compose exec backend python -m ml.curriculum.audit_catalog
+docker compose exec backend python -m ml.curriculum.audit_catalog --depth 12 --workers 4
+docker compose exec backend python -m pytest -q
+```
+
+The optional Stockfish pass compares scripted moves with engine alternatives.
+Its warnings include deliberately weak moves in traps and comparison lines.
+Review them in context; a depth-limited score alone does not establish that
+an example is wrong. Use `--report PATH` to save detailed results. The audit
+does not write to the application database.
+
+The development server watches JSON changes. Restart the backend after editing
+if running without the development reloader.

@@ -3,6 +3,7 @@ from sqlalchemy import select
 from app.models import Activity
 from ml.curriculum.progress import upgrade
 from ml.openings.course import BY_ID as OPENINGS
+from ml.openings.videos import VIDEOS as OPENING_VIDEOS
 from ml.openings.extra import GAMBIT_PARENTS
 from ml.endgames.course import BY_ID as ENDGAMES
 from ml.learning.catalog import LESSONS, CATEGORIES
@@ -14,6 +15,7 @@ def stage_progress(db):
     from ml.learning.self_analysis import STAGES as SELF_ANALYSIS_STAGES
     totals = {"exchange-workshop": len(WORKSHOP_STAGES), "strong-moves-masterclass": len(CALCULATION_STAGES),
               "self-analysis-masterclass": len(SELF_ANALYSIS_STAGES)}
+    opening_totals = {ident: 10 + int(bool(OPENING_VIDEOS.get(ident))) for ident in OPENINGS}
     groups = {
         "opening_lessons": ("course_progress", "course:", set(OPENINGS) - set(GAMBIT_PARENTS), 10),
         "endgame_lessons": ("endgame_progress", "endgame-course:", set(ENDGAMES), 9),
@@ -34,18 +36,18 @@ def stage_progress(db):
             data = row.details or {}
             if kind != "course_progress":
                 data = upgrade_workshop(data) if ident == "exchange-workshop" else upgrade(data, endgame=kind == "endgame_progress")
-            limit = totals.get(ident, stage_count)
+            limit = totals.get(ident, opening_totals.get(ident, stage_count))
             completed[ident] = sum(1 for k, state in data.get("stages", {}).items()
                                    if k.isdigit() and 0 <= int(k) < limit and state.get("done"))
-        result[name] = {"done": sum(completed.values()), "total": sum(totals.get(i, stage_count) for i in ids)}
+        result[name] = {"done": sum(completed.values()), "total": sum(totals.get(i, opening_totals.get(i, stage_count)) for i in ids)}
     gambits = result["gambits_lessons"]
-    gambits["total"] += 10 * len(GAMBIT_PARENTS)
+    gambits["total"] += sum(opening_totals[i] for i in GAMBIT_PARENTS)
     for row in rows:
         if row.kind == "course_progress" and row.event_key.removeprefix("course:") in GAMBIT_PARENTS:
             gambits["done"] += sum(1 for k, state in (row.details or {}).get("stages", {}).items()
-                                   if k.isdigit() and 0 <= int(k) < 10 and state.get("done"))
+                                   if k.isdigit() and 0 <= int(k) < opening_totals[row.event_key.removeprefix("course:")] and state.get("done"))
     pattern_rows = list(db.scalars(select(Activity).where(Activity.kind == "pattern_progress")))
-    from ml.patterns.catalog import PATTERNS
+    from ml.patterns.catalog import PATTERNS, PINNED_IDS
     result["patterns_lessons"] = {"done": sum(len(set(r.details.get("completed", []))) for r in pattern_rows),
-                                  "total": len(PATTERNS) * 10}
+                                  "total": len(PATTERNS) * 10 + len(PINNED_IDS) * 6}
     return result

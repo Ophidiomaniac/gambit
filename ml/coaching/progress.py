@@ -187,5 +187,4 @@ def report(db):
                                                     "remaining": puzzle_remaining},
                                   "lesson_totals": lesson_totals, "lesson_stages": lesson_stages,
                                   "general_puzzle_bank": {"solved": puzzle_solved, "total": puzzle_total}, **other},
-            "rating_note": "Ratings are provisional estimates. "
-                           "Gambit combines analyzed move quality and practice, starting from Chess.com or 1200."}
+            "rating_note": """Ratings are provisional estimates. Gambit combines analyzed move quality and practice, starting from Chess.com or 1200."""}

@@ -1,5 +1,5 @@
 import chess
-from ml.patterns.catalog import PATTERNS, BY_ID
+from ml.patterns.catalog import PATTERNS, BY_ID, PINNED_IDS
 from ml.patterns import engine, lessons
 
 
@@ -12,10 +12,17 @@ def test_catalog_and_piece_steps():
     for pattern in PATTERNS:
         assert 1 <= pattern.level <= 5
         sections = lessons.sections(pattern)
-        assert len(sections) == 10
+        assert len(sections) == (16 if pattern.id in PINNED_IDS else 10)
+        if pattern.id in PINNED_IDS:
+            assert all(section["steps"] for section in sections)
+            for section in sections:
+                for step in section["steps"]:
+                    assert step["body"]
+                    assert chess.Board(step["fen"]).is_valid()
+            continue
         assert sections[0]["title"].startswith("White")
-        assert sections[5]["title"].startswith("Black")
-        for side, index in ((chess.WHITE, 1), (chess.BLACK, 6)):
+        black_start = next(i for i, section in enumerate(sections) if section["title"].startswith("Black"))
+        for side, index in ((chess.WHITE, 1), (chess.BLACK, black_start + 1)):
             board = engine.board_for(pattern, side)
             assert board.is_valid() and not board.is_game_over(), pattern.id
             steps = sections[index]["steps"]
@@ -26,7 +33,7 @@ def test_catalog_and_piece_steps():
 
 def test_pattern_api_and_progress(client, monkeypatch):
     from app import patterns_api
-    pattern = PATTERNS[0]
+    pattern = next(p for p in PATTERNS if p.id not in PINNED_IDS)
     data = {}
     for side, key in ((chess.WHITE, "white"), (chess.BLACK, "black")):
         board = engine.board_for(pattern, side)

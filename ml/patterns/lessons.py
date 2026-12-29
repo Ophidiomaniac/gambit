@@ -2,13 +2,13 @@
 import chess
 from ml.patterns.engine import board_for
 from ml.patterns.routes import ORIGINS
+from ml.openings.videos import BISHOP_PIN_VIDEOS
+from ml.patterns.catalog import PINNED_IDS
 
 PIECE = {chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop",
          chess.ROOK: "rook", chess.QUEEN: "queen", chess.KING: "king"}
 CENTRE = {chess.D4, chess.E4, chess.D5, chess.E5, chess.C3, chess.F3, chess.C6, chess.F6}
 ORDER = {chess.KING: 0, chess.QUEEN: 1, chess.ROOK: 2, chess.BISHOP: 3, chess.KNIGHT: 4, chess.PAWN: 5}
-
-
 def colour(side):
     return "White" if side else "Black"
 
@@ -226,17 +226,25 @@ def position_checklist(board, side):
     return text
 
 
+def pin_curriculum(pattern):
+    from ml.curriculum.content import CONTENT
+    return CONTENT["patterns"]["pinned_curricula"][pattern.id]
+
+
 def sections(pattern, analysis=None):
+    if pattern.id in PINNED_IDS:
+        return pin_curriculum(pattern)
     base = board_for(pattern)
     groups = []
     for side, key, plan in ((chess.WHITE, "white", pattern.white), (chess.BLACK, "black", pattern.black)):
         board = board_for(pattern, side)
         prefix = colour(side)
-        groups.append({"title": prefix + " · Position overview", "steps": [
+        overview = [
             step(pattern.title, "Study " + pattern.context + " with " + prefix +
                  " to move. First identify the important features of the diagram.", board),
             step("Position checklist", position_checklist(board, side), board),
-            step(prefix + "'s plan", plan, board)]})
+            step(prefix + "'s plan", plan, board)]
+        groups.append({"title": prefix + " · Position overview", "steps": overview})
         squares = sorted(board.piece_map(), key=lambda sq: (
             board.color_at(sq) != side, ORDER[board.piece_at(sq).piece_type], square(sq)))
         groups.append({"title": prefix + " · One piece at a time", "steps": [

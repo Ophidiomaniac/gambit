@@ -32,6 +32,7 @@ def catalog(db: Session = Depends(get_db)):
     progress = {e.event_key.removeprefix("course:"): e.details for e in db.scalars(
         select(Activity).where(Activity.kind == "course_progress"))}
     return easiest_first([{"id": l.id, "title": l.title, "colour": l.colour, "idea": l.idea, "difficulty": difficulty(l.id), "parent": GAMBIT_PARENTS.get(l.id),
+             "stage_total": len(curriculum.stages_for(l)),
              "lesson_done": (l.id, "lesson") in done, "challenge_done": (l.id, "challenge") in done,
              "started": l.id in progress, "stage": progress.get(l.id, {}).get("stage", 0),
              "completed": [int(k) for k,v in progress.get(l.id, {}).get("stages", {}).items() if v.get("done")]}
@@ -73,7 +74,7 @@ def play(lesson_id: str, body: Attempt, db: Session = Depends(get_db)):
 
 class CurriculumAction(BaseModel):
     action: str = Field(pattern=r"^(open|reset|undo|next|move)$")
-    stage: int | None = Field(default=None, ge=0, le=9)
+    stage: int | None = Field(default=None, ge=0, le=10)
     move: str | None = Field(default=None, pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
 
 
