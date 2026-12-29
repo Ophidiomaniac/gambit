@@ -146,27 +146,54 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
 
 .coach-voice-control{display:flex;align-items:center;gap:3px}.coach-voice-options{position:relative}.coach-voice-options summary{cursor:pointer;list-style:none;color:#a7c9bd;padding:4px 7px;border-radius:6px}.coach-voice-options summary::-webkit-details-marker{display:none}.coach-voice-options[open] label{position:absolute;right:0;top:100%;z-index:30;display:grid;gap:6px;width:240px;padding:12px;background:#202e31;border:1px solid #40524e;border-radius:9px;color:#c9dbd3;font-size:var(--type-small)}.coach-voice-options select{width:100%;padding:7px;font-size:var(--type-small)}
 
-/* The teacher sits beside the writing area in each narrated passage. */
+
+@font-face{
+  font-family:Handlee;
+  src:url("./assets/handlee/Handlee-Regular.ttf") format("truetype");
+  font-style:normal;
+  font-weight:400;
+  font-display:swap;
+}
+/* A separate teacher stands beside the framed writing area. */
 .teacher-icon{object-fit:contain}
 [data-coach-speech]{
   position:relative;
-  min-height:80px;
-  padding:12px 14px 12px 78px;
-  border:1px solid #52665d;
-  border-radius:10px;
+  isolation:isolate;
+  min-height:94px;
+  padding:14px 17px 14px 108px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  color:#e5e9d9;
+  font-family:Handlee,"Chalkboard SE","Segoe Print",cursive;
+  font-size:16px;
+  line-height:1.5;
+  text-shadow:0 0 1px #dbe6d45c;
+}
+[data-coach-speech]::after{
+  content:"";
+  position:absolute;
+  inset:0 0 0 88px;
+  z-index:-1;
+  border:5px solid transparent;
+  border-radius:7px;
   background:
-    radial-gradient(ellipse at 75% 15%,#43605544,transparent 65%),
-    linear-gradient(145deg,#263c34,#1b3029);
-  box-shadow:inset 0 0 14px #14282055,0 2px 5px #0b151733;
-  color:#e3ece0;
+    radial-gradient(ellipse at 70% 25%,#b4c5a00b,transparent 55%) padding-box,
+    repeating-linear-gradient(2deg,#ffffff05 0px,#ffffff05 1px,transparent 2px,transparent 7px) padding-box,
+    linear-gradient(145deg,#283c33,#172b23) padding-box,
+    repeating-linear-gradient(0deg,#765033 0px,#8a6040 2px,#674429 4px,#805538 7px) border-box;
+  box-shadow:inset 0 0 10px #10201877,0 2px 4px #0a130f55;
+  pointer-events:none;
 }
 [data-coach-speech]::before{
   content:"";
   position:absolute;
-  left:7px;
-  bottom:6px;
-  width:61px;
-  height:72px;
+  left:0;
+  bottom:1px;
+  width:102px;
+  height:96px;
+  z-index:1;
   background:url("./assets/teacher.svg") center bottom / contain no-repeat;
   pointer-events:none;
 }
@@ -177,10 +204,18 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
   0%,100%{background-image:url("./assets/teacher.svg")}
   50%{background-image:url("./assets/teacher-speaking.svg")}
 }
-[data-coach-speech] h4,[data-coach-speech] strong{color:#b8e5c9}
+[data-coach-speech] h4,[data-coach-speech] strong{color:#c4e3c9}
+.review-view .lesson-content[data-coach-speech],
+.practice-workspace .lesson-content[data-coach-speech],
+.course-feedback[data-coach-speech],.course-reading[data-coach-speech] p{
+  font-family:Handlee,"Chalkboard SE","Segoe Print",cursive;
+  font-size:16px;
+  line-height:1.5;
+}
 @media(max-width:600px){
-  [data-coach-speech]{padding:10px 10px 10px 62px;min-height:66px}
-  [data-coach-speech]::before{width:47px;height:56px;left:6px;bottom:5px}
+  [data-coach-speech]{padding:10px 11px 10px 76px;min-height:70px}
+  [data-coach-speech]::after{left:62px;border-width:4px}
+  [data-coach-speech]::before{width:72px;height:68px}
 }
 @media(prefers-reduced-motion:reduce){
   .coach-speaking [data-narrating]::before{animation:none}

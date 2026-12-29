@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 112" role="img">
 <defs>
   <linearGradient id="coat" x2=".8" y2="1"><stop stop-color="#78a99d"/><stop offset="1" stop-color="#355d58"/></linearGradient>
   <linearGradient id="skin" x2=".8" y2="1"><stop stop-color="#f4c49b"/><stop offset=".7" stop-color="#d99874"/><stop offset="1" stop-color="#b77157"/></linearGradient>
@@ -27,6 +27,11 @@
 <rect x="29" y="33" width="17" height="13" rx="5"/><rect x="53" y="33" width="17" height="13" rx="5"/>
 <path d="M46 38q3-3 7 0m-24-1-5-2m46 2 4-2" fill="none"/>
 </g>
+<!-- pointing arm and classroom pointer -->
+<path d="M70 79q6 0 12-7l5-6 6 5-6 10-12 11-8-3z" fill="url(#coat)" stroke="#315a52" stroke-width="1.5"/>
+<path d="M78 91l40-63" stroke="#593c27" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M78 90l40-63" stroke="#d1a26a" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M83 74q-1-5 2-8l4-5q3-2 4 0l-2 5 4-2q3 0 2 3l-5 7-5 3z" fill="url(#skin)" stroke="#a66e56" stroke-width="1.2"/>
 <!-- mouth -->
 <path d="M42 55q7 4 15-1" fill="none" stroke="#884d43" stroke-width="1.8" stroke-linecap="round"/>
 </svg>
