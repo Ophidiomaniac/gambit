@@ -1,3 +1,4 @@
+from app.coach_stream import events
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -46,7 +47,7 @@ def explore_coach(analysis_id: int, body: ExploreRequest, db: Session = Depends(
         run = db.get(GameAnalysis, analysis_id)
         game = db.get(Game, run.game_id)
         learner_colour = owner_colour(db, game) if game else None
-        return StreamingResponse(exploration.stream_comment(data, learner_colour), media_type="text/plain; charset=utf-8",
+        return StreamingResponse(events(exploration.stream_comment(data, learner_colour)), media_type="application/x-ndjson",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
     return call(run)
 
@@ -54,3 +55,10 @@ def explore_coach(analysis_id: int, body: ExploreRequest, db: Session = Depends(
 @router.post("/{analysis_id}/human-steps/{ply}")
 def human_coach_steps(analysis_id: int, ply: int, db: Session = Depends(get_db)):
     return call(human_steps.ensure, db, analysis_id, ply)
+
+
+@router.post("/{analysis_id}/human-steps/{ply}/explain/{index}")
+def human_step_explain(analysis_id: int, ply: int, index: int, db: Session = Depends(get_db)):
+    return StreamingResponse(events(call(human_steps.stream_step, db, analysis_id, ply, index)),
+                             media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

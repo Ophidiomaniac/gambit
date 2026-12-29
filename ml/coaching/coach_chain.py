@@ -242,34 +242,32 @@ def generate(task, data):
 
 
 def short_stream(chunks, limit=3):
-    """Stream complete sentences, stopping at the live feedback limit."""
+    """Limit visible sentences while draining the upstream stream to completion."""
     pending = ""
     count = 0
-    try:
-        for chunk in chunks:
-            pending += chunk
-            while True:
-                boundary = re.search(r"(?<=[.!?])\s+", pending)
-                if not boundary:
-                    break
-                yield pending[:boundary.end()]
-                pending = pending[boundary.end():]
-                count += 1
-                if count >= limit:
-                    return
-        if pending.strip() and count < limit:
-            yield pending
-    finally:
-        close = getattr(chunks, "close", None)
-        if close:
-            close()
+    for chunk in chunks:
+        if chunk is llm.STREAM_RESET:
+            pending, count = "", 0
+            yield chunk
+            continue
+        if count >= limit:
+            continue
+        pending += chunk
+        while count < limit:
+            boundary = re.search(r"(?<=[.!?])\s+", pending)
+            if not boundary:
+                break
+            yield pending[:boundary.end()]
+            pending = pending[boundary.end():]
+            count += 1
+    if pending.strip() and count < limit:
+        yield pending
 
 
 def stream(task, data):
     inferences, _ = infer(task, data)
     chunks = llm.stream(format_messages(task, inferences), max_tokens=256,
                         reasoning_budget=0, reasoning_effort="none", visible_limit=6000)
-    if task == "exploration":
-        yield from short_stream(chunks)
-    else:
-        yield from chunks
+    # The formatter prompt keeps live responses concise. Forward deltas as they
+    # arrive so the learner sees the same streaming cadence as the model.
+    yield from chunks

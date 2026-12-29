@@ -238,9 +238,9 @@ def choose(rating, counts, rng=None):
 
 
 def time_limit(rating):
-    # The first 600 points are untimed. Later limits shorten gradually to 4 seconds.
+    # The first 600 points are untimed. The per-move limit tapers to 5 seconds.
     if rating < 600: return None
-    return round(max(4, 10 - max(0, rating - 1200) / 300))
+    return round(20 - 15 * min(1, max(0, rating - 600) / 1800))
 
 
 def score(rating, difficulty, elapsed_ms, limit, correct, repeats, learner_moves=1):

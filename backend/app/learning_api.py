@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.coach_api import call
 from app.database import get_db
+from app.models import WatchedVideo, DiscardedVideo
+from sqlalchemy.exc import IntegrityError
 from ml.learning import courses
 from ml.curriculum.content import CONTENT
 
@@ -14,8 +16,39 @@ Category = Literal["fundamentals", "gambits", "traps", "midgame", "calculation",
 
 
 @router.get("/watches")
-def watches():
-    return CONTENT["miscellaneous_watches"]
+def watches(db: Session = Depends(get_db)):
+    watched = set(db.query(WatchedVideo.video_id).all())
+    ids = {row[0] for row in watched}
+    discarded = {row[0] for row in db.query(DiscardedVideo.video_id).all()}
+    return [{**video, "watched": video["id"] in ids} for video in CONTENT["miscellaneous_watches"] if video["id"] not in discarded]
+
+
+@router.post("/watches/{video_id}/watched")
+def mark_watched(video_id: str, db: Session = Depends(get_db)):
+    from fastapi import HTTPException
+    if not any(video["id"] == video_id for video in CONTENT["miscellaneous_watches"]):
+        raise HTTPException(404, "Video not found")
+    if not db.get(WatchedVideo, video_id):
+        db.add(WatchedVideo(video_id=video_id))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+    return {"watched": True}
+
+
+@router.delete("/watches/{video_id}")
+def discard_video(video_id: str, db: Session = Depends(get_db)):
+    from fastapi import HTTPException
+    if not any(video["id"] == video_id for video in CONTENT["miscellaneous_watches"]):
+        raise HTTPException(404, "Video not found")
+    if not db.get(DiscardedVideo, video_id):
+        db.add(DiscardedVideo(video_id=video_id))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+    return {"discarded": True}
 
 
 @router.get("/coverage")

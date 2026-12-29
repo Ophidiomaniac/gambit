@@ -22,9 +22,9 @@ def test_generated_exercises_are_unambiguous_and_legal():
 
 def test_scoring_and_limits():
     assert time_limit(599) is None
-    assert time_limit(600) == 10
-    assert time_limit(1200) == 10
-    assert time_limit(3000) == 4
+    assert time_limit(600) == 20
+    assert time_limit(1200) == 15
+    assert time_limit(3000) == 5
     assert score(0, 0, 0, None, True, 0) > score(0, 0, 18000, None, True, 0) >= 0
     assert score(0, 0, 30000, None, True, 0) == 0
     assert score(0, 0, 1000, None, False, 0) < 0

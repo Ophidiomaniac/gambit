@@ -207,6 +207,14 @@ tasks:
       relation to the opening plan. Use only supplied replies.
     format: |
       Return one natural paragraph of two or three concise sentences.
+  human_live:
+    inference: |
+      Explain the selected predicted line using the supplied board, moves and
+      events. Treat the line as hypothetical and name both colours correctly.
+      Explain the first move, the reply and their supported ideas.
+    format: |
+      Return one short, natural paragraph explaining this hypothetical line.
+      Preserve the move order and avoid unsupported claims.
   human:
     inference: |
       Explain each supplied predicted line, including the first move, the

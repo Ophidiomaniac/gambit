@@ -161,8 +161,12 @@ export function NotationTraining(){
             <button className="primary" disabled={busy} onClick={()=>void next()}>Next exercise</button>}</div>
         </section>}
         {!exercise&&<section className="card"><h2>How difficulty grows</h2>
-          <p className="hint">Boards begin empty or nearly empty and gradually gain a few pieces at a time. Simple two-move sequences can appear from rating 0. Checks, mates, captures and disambiguation become more frequent.</p>
-          <p className="hint">Below 600, there is no deadline. For untimed sequences, the speed bonus allows more time for each learner move. From 600, the limit starts at 10 seconds per learner move and gradually falls toward 4 seconds. Going over time or answering incorrectly costs rating. Positions can return until you solve them four times. Each successful repeat earns less. A wrong answer ends that attempt without advancing the solve count.</p>
+          <h3>Board</h3>
+          <p className="hint">Boards start empty or nearly empty and gradually gain pieces. Simple sequences can appear from rating 0. Captures, checks, mates and disambiguation become more common as you progress.</p>
+          <h3>Time</h3>
+          <p className="hint">Below 600 there is no deadline. Faster answers earn more. At 600, the allowance starts at 20 seconds per learner move and gradually falls to 5 seconds by 2400. Going over time or answering incorrectly costs rating.</p>
+          <h3>Returning positions</h3>
+          <p className="hint">A position can return until you solve it four times. Each successful repeat earns less. A wrong answer ends that attempt without advancing the solve count.</p>
         </section>}
       </aside>
     </div>

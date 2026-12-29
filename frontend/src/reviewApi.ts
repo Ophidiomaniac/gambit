@@ -1,3 +1,4 @@
+import { readCoachStream } from "./coachStream";
 export type ReviewScore={cp:number|null;mate:number|null;numeric:number;white_probability:number};
 export type ReviewLine=ReviewScore & {san:string[];uci:string[];depth:number|null};
 export type ReviewedMove={ply:number;fen_before:string;fen_after:string;san:string;uci:string;colour:"white"|"black";
@@ -6,7 +7,7 @@ export type ReviewRun={id:number;game_id:number;version:number;status:string;mod
   completed:number;total:number;coach_progress?:{completed:number;total:number};error:string|null;created_at:string;finished_at:string|null;settings:Record<string,unknown>};
 import type { Annotation } from "./ContinuationLines";
 export type StudyLine={id:number;root_ply:number;kind:string;moves:string[];title:string;annotations?:Annotation[]|null};
-export type CoachStep={title:string;body:string;line_id:number|null;human_rating?:number;
+export type CoachStep={title:string;body:string;line_id:number|null;human_rating?:number;human_pending?:boolean;
   section?:string;page?:number;pages?:number;lines?:string[];line_ready?:boolean};
 export type ReviewDetail=ReviewRun & {moves:ReviewedMove[];branches:StudyLine[];coaching:Record<string,{steps:CoachStep[];model:string}>};
 export async function reviewRequest<T>(path:string,body?:unknown):Promise<T>{
@@ -22,11 +23,7 @@ export async function reviewStreamRequest(path:string,body:unknown,onText:(text:
   const response=await fetch("/api/reviews/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   if(response.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
   if(!response.ok)throw new Error((await response.text())||"Coach request failed");
-  if(!response.body)throw new Error("This browser could not open the coach stream.");
-  const reader=response.body.getReader(),decoder=new TextDecoder();let text="";
-  try{for(;;){const {done,value}=await reader.read();if(done)break;text+=decoder.decode(value,{stream:true});onText(text)}}
-  finally{reader.releaseLock()}
-  return text;
+  return readCoachStream(response,onText);
 }
 export function evaluation(cp:number|null,mate:number|null){
   return mate!==null?(mate>0?"+":"-")+"M"+Math.abs(mate):cp===null?"-":(cp>0?"+":"")+(cp/100).toFixed(2);

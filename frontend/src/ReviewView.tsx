@@ -1,3 +1,4 @@
+import { SavedCoachText } from "./SavedCoachText";
 import { readTab, writeTab } from "./tabState";
 import React, { useEffect, useRef, useState } from "react";
 import { post, type BoardInfo, type Game, type Position } from "./api";
@@ -48,6 +49,22 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const lesson=run?.coaching[String(coachPly)];
   const steps=lesson?.steps??[];
   const activeStep=steps[step];
+  const [humanText,setHumanText]=useState(""),[humanRetry,setHumanRetry]=useState(0);
+  useEffect(()=>{
+    if(!runId||!coachPly||!activeStep?.human_pending)return;
+    let live=true;
+    setHumanText("");setHumanError("");
+    const key=String(runId)+":"+coachPly+":"+step+":"+(lesson?.model??"board-rules");
+    reviewStreamRequest(runId+"/human-steps/"+coachPly+"/explain/"+step,{},t=>{if(live)setHumanText(t)})
+      .then(body=>{
+        if(!live)return;
+        try{sessionStorage.setItem("gambit-coach-seen:"+key,"1")}catch{}
+        setRun(old=>old?{...old,coaching:{...old.coaching,[String(coachPly)]:{
+          ...old.coaching[String(coachPly)],steps:old.coaching[String(coachPly)].steps.map((s,i)=>
+            i===step?{...s,body,human_pending:false}:s)}}}:old);
+      }).catch(e=>{if(live)setHumanError(e.message)});
+    return ()=>{live=false};
+  },[runId,coachPly,step,activeStep?.human_pending,humanRetry]);
   const currentMain=branch?undefined:index?moves[index-1]:undefined;
   const badge=currentMain&&current?.uci?{square:current.uci.slice(2,4),label:currentMain.label}:null;
 
@@ -279,15 +296,18 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             step===1&&["Tricky","Great","Brilliant","Book","Best","Excellent"].includes(selectedMove.label)?"What it creates":
             step===0&&["Book","Best","Excellent"].includes(selectedMove.label)?"Why this move works":
             step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (\d+)/g," · $1 ELO")}</h3>
-          {activeStep?.section?<p className="lesson-content coach-review-paragraph">{activeStep.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>:
-            <p className="lesson-content">{activeStep?.body?.replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}</p>}
+          {activeStep?.human_pending?<p className="lesson-content">{humanText||"Coach is preparing this explanation…"}</p>:
+            <SavedCoachText key={String(runId)+":"+selectedMove.ply+":"+step+":"+lesson.model}
+              id={String(runId)+":"+selectedMove.ply+":"+step+":"+lesson.model}
+              className={activeStep?.section?"lesson-content coach-review-paragraph":"lesson-content"}
+              text={(activeStep?.body??"").replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}/>}
           <div className="coach-navigation"><button className={activeStep?.section&&activeStep.line_ready?"primary":""} disabled={!activeStep?.line_id||activeStep.line_ready===false} onClick={()=>{
             const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
           }}>Show line on board</button>
           <button disabled={step===0} onClick={()=>void goStep(step-1)}>Previous</button><span aria-hidden="true">|</span>
           <button className="primary" disabled={humanLoading||(step>=steps.length-1&&steps.some(s=>s.human_rating!==undefined))}
             onClick={()=>void goStep(step+1)}>{humanLoading?"Loading…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore further":"Next"}</button></div>
-          {humanError&&<p className="hint">{humanError.includes("Maia")?"Predictions are unavailable right now.":humanError}</p>}
+          {humanError&&<p className="hint">{humanError.includes("Maia")?"Predictions are unavailable right now.":humanError} {activeStep?.human_pending&&<button onClick={()=>setHumanRetry(n=>n+1)}>Retry</button>}</p>}
         </section>
       : <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
           <p className="hint">{selectedMove?"No corrective lesson for this move.":

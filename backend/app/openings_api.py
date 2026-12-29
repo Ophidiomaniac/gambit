@@ -81,3 +81,12 @@ class CurriculumAction(BaseModel):
 @router.post("/{lesson_id}/session")
 def course_session(lesson_id: str, body: CurriculumAction, db: Session = Depends(get_db)):
     return call(curriculum.session, db, lesson_id, body.action, body.stage, body.move)
+
+
+@router.post("/{lesson_id}/coach")
+def opening_coach(lesson_id: str, db: Session = Depends(get_db)):
+    from fastapi.responses import StreamingResponse
+    from app.coach_stream import events
+    return StreamingResponse(events(call(curriculum.stream_error, db, lesson_id)),
+                             media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

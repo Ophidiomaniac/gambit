@@ -111,7 +111,10 @@ def test_exploration_comment_and_saved_annotation(client, monkeypatch):
     lines = client.post(base + "/explore", json=payload)
     assert lines.status_code == 200
     coach = client.post(base + "/explore/coach", json=payload)
-    assert coach.text == "The pawn controls the centre."
+    import json
+    coach_events = [json.loads(line) for line in coach.text.splitlines()]
+    assert "".join(e.get("text", "") for e in coach_events) == "The pawn controls the centre."
+    assert coach_events[-1]["type"] == "done"
     opponent_move = client.post(base + "/explore/coach", json={"root_ply": 0, "moves": ["e2e4", "e7e5"]})
     assert opponent_move.status_code == 200
     for facts, mover, reply, san in [(prompts[0], "white", "black", "e4"), (prompts[1], "black", "white", "e5")]:
@@ -122,7 +125,7 @@ def test_exploration_comment_and_saved_annotation(client, monkeypatch):
         assert facts["top_response"]["colour"] == reply
         assert facts["alternatives_to_played_move"][0][0]["colour"] == mover
         assert facts["responses_after_played_move"][0][0]["colour"] == reply
-    annotation = {"ply": 1, "uci": "e2e4", "body": coach.text, "model": "Local coach", "lines": lines.json()["lines"]}
+    annotation = {"ply": 1, "uci": "e2e4", "body": "The pawn controls the centre.", "model": "Local coach", "lines": lines.json()["lines"]}
     saved = client.post(base + "/branches", json={**payload, "annotations": [annotation]})
     assert saved.status_code == 200
     assert saved.json()["annotations"][0]["body"] == "The pawn controls the centre."
@@ -186,9 +189,9 @@ def test_wrong_move_hint_does_not_send_solution_or_fallback(monkeypatch):
     messages = exploration.hint_inputs(data)
     assert "e2e4" not in str(messages)
     assert '"e4"' not in str(messages)
-    monkeypatch.setattr(exploration.coach_chain, "infer", lambda *args: (
-        [{"inference": "Consider central control.", "evidence": ["conceptual_hints"]}], "test"))
-    monkeypatch.setattr(exploration.llm, "complete", lambda *args, **kwargs: ("Try e4 instead.", "test"))
-    assert list(exploration.stream_hint(data)) == []
-    monkeypatch.setattr(exploration.llm, "complete", lambda *args, **kwargs: ("Consider central control.", "test"))
-    assert list(exploration.stream_hint(data)) == ["Consider central control."]
+    monkeypatch.setattr(exploration.coach_chain, "stream", lambda *args: iter(["Try e", "4 instead."]))
+    import pytest
+    with pytest.raises(exploration.llm.CoachUnavailable):
+        list(exploration.stream_hint(data))
+    monkeypatch.setattr(exploration.coach_chain, "stream", lambda *args: iter(["Consider central ", "control."]))
+    assert "".join(exploration.stream_hint(data)) == "Consider central control."

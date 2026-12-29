@@ -8750,13 +8750,6 @@
   },
   "miscellaneous_watches": [
     {
-      "id": "ej_fnsdsksA",
-      "title": "How to Play Chess",
-      "creator": "Chess.com",
-      "topic": "Rules",
-      "description": "Review the board, piece movements, checkmate and special moves."
-    },
-    {
       "id": "iNCZVy9INuc",
       "title": "A Scientific Approach to Understanding Chess",
       "creator": "ChessNetwork",
@@ -8776,13 +8769,6 @@
       "creator": "ChessNetwork",
       "topic": "Tactics",
       "description": "Recognise tactical motifs and how they combine."
-    },
-    {
-      "id": "851pCMJv2Sg",
-      "title": "The Power of the Pin",
-      "creator": "ChessNetwork",
-      "topic": "Tactics",
-      "description": "See why a pin restricts a piece and how to exploit it."
     },
     {
       "id": "aEFLHE5E-F8",
@@ -8813,13 +8799,6 @@
       "description": "Judge pawn races and understand the limits of the square rule."
     },
     {
-      "id": "B_pwkYeRrlU",
-      "title": "King and Pawn vs King: Opposition",
-      "creator": "NM Robert Ramirez",
-      "topic": "Endgames",
-      "description": "Use opposition and key squares in a basic pawn ending."
-    },
-    {
       "id": "KhqslboBUug",
       "title": "Basic Rook Endgames",
       "creator": "Saint Louis Chess Club",
@@ -8834,11 +8813,95 @@
       "description": "Build a practical review routine that identifies recurring decisions."
     },
     {
-      "id": "pOjzvVVrxWw",
-      "title": "What to Do in a Chess Opening",
-      "creator": "ChessNetwork",
-      "topic": "Opening principles",
-      "description": "Develop efficiently and coordinate the central pawns."
+      "id": "hF9NYZrNjD0",
+      "title": "The Best Chess Game I Ever Played",
+      "creator": "GothamChess",
+      "topic": "Game review",
+      "description": "Levy walks through a game and the decisions behind it."
+    },
+    {
+      "id": "ylpAHvPlafc",
+      "title": "How To Analyze Your Chess Games",
+      "creator": "GothamChess",
+      "topic": "Game review",
+      "description": "A practical method for reviewing your own games."
+    },
+    {
+      "id": "iaDDwhwI9fo",
+      "title": "My 5 Most Brilliant Chess Moves",
+      "creator": "GothamChess",
+      "topic": "Tactics",
+      "description": "Explore the ideas behind five tactical highlights."
+    },
+    {
+      "id": "mWx3UwUkFMo",
+      "title": "How Hikaru Thinks Through A Game",
+      "creator": "GMHikaru",
+      "topic": "Calculation",
+      "description": "See how a grandmaster considers candidate moves."
+    },
+    {
+      "id": "DTMnrUdd8Tw",
+      "title": "The Legendary 270 Move Game: Rybka vs Nakamura",
+      "creator": "GMHikaru",
+      "topic": "Game review",
+      "description": "A long game analysis with practical decisions."
+    },
+    {
+      "id": "mRUz6S_PLqA",
+      "title": "Magnus Premoves A Whole Game Against Hikaru",
+      "creator": "GMHikaru",
+      "topic": "Game review",
+      "description": "A game review focused on rapid decisions."
+    },
+    {
+      "id": "Z-2FpiEzeYI",
+      "title": "A Night at the Opera: Morphy vs Duke and Count",
+      "creator": "agadmator",
+      "topic": "Game review",
+      "description": "A classic attacking game and its tactical turning points."
+    },
+    {
+      "id": "dv52uwNfFZg",
+      "title": "The Applause: Fischer vs Spassky, Game 6",
+      "creator": "agadmator",
+      "topic": "Game review",
+      "description": "A world championship game with a celebrated positional plan."
+    },
+    {
+      "id": "6KAjVWYB58Q",
+      "title": "Lasker vs Capablanca, World Championship Game 2",
+      "creator": "agadmator",
+      "topic": "Game review",
+      "description": "Study the ideas in a classical championship game."
+    },
+    {
+      "id": "E4F77emUnqQ",
+      "title": "All Chess Tactics Explained",
+      "creator": "Chess Talk",
+      "topic": "Tactics",
+      "description": "A survey of tactical motifs with examples."
+    },
+    {
+      "id": "2y_jUGO5agg",
+      "title": "Chess Masterclass: Five-Step Thinking Strategy",
+      "creator": "Chess Talk",
+      "topic": "Thinking",
+      "description": "A structured approach to choosing moves."
+    },
+    {
+      "id": "-BV-lz6hL9o",
+      "title": "Checkmate with Knight and Bishop #1",
+      "creator": "Chess Talk",
+      "topic": "Endgames",
+      "description": "Practice the coordination needed for bishop and knight mate."
+    },
+    {
+      "id": "OEYIgA9ORFM",
+      "title": "Checkmate with Knight and Bishop #2",
+      "creator": "Chess Talk",
+      "topic": "Endgames",
+      "description": "Continue studying the bishop and knight mating technique."
     }
   ]
 }

@@ -1,7 +1,14 @@
 import os
 import json
+import logging
+import time
 
 import httpx
+
+
+log = logging.getLogger(__name__)
+MAX_ATTEMPTS = 4  # Initial request plus up to three retries.
+STREAM_RESET = object()
 
 
 class CoachUnavailable(Exception):
@@ -25,7 +32,7 @@ def _visible(text, limit=1100):
     return clipped + "…"
 
 
-def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100, reasoning_effort="medium"):
+def _complete_once(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100, reasoning_effort="medium"):
     base = os.environ.get("LLM_BASE_URL", "http://llm-gateway:8000").rstrip("/")
     model = os.environ.get("LLM_MODEL", "local-model")
     try:
@@ -42,10 +49,22 @@ def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visib
         raise CoachUnavailable("The local coaching model could not finish its answer. Try again later.") from exc
 
 
-def stream(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100, reasoning_effort="medium"):
-    """Yield only user-facing content deltas. Private reasoning stays server-side."""
+def complete(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100, reasoning_effort="medium"):
+    for attempt in range(MAX_ATTEMPTS):
+        try:
+            return _complete_once(messages, max_tokens, reasoning_budget, timeout, visible_limit, reasoning_effort)
+        except CoachUnavailable:
+            if attempt == MAX_ATTEMPTS - 1:
+                raise
+            log.warning("Coach completion failed; retry %s/%s", attempt + 1, MAX_ATTEMPTS - 1)
+            time.sleep(min(2 ** attempt * .5, 2))
+
+
+def _stream_once(messages, max_tokens, reasoning_budget, timeout, visible_limit, reasoning_effort):
+    """Drain the upstream response even after the visible limit is reached."""
     base = os.environ.get("LLM_BASE_URL", "http://llm-gateway:8000").rstrip("/")
     sent = 0
+    finished = False
     try:
         with httpx.stream("POST", base + "/v1/chat/completions",
                           json=_payload(messages, max_tokens, reasoning_budget, stream=True, reasoning_effort=reasoning_effort),
@@ -56,23 +75,42 @@ def stream(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible
                     continue
                 raw = line[5:].strip()
                 if raw == "[DONE]":
+                    finished = True
                     break
                 packet = json.loads(raw)
                 choices = packet.get("choices") or []
                 if not choices:
                     continue
-                content = choices[0].get("delta", {}).get("content")
-                if not isinstance(content, str) or not content:
-                    continue
-                remain = visible_limit - sent
-                if remain <= 0:
-                    break
-                chunk = content[:remain]
-                sent += len(chunk)
-                yield chunk
-                if len(chunk) < len(content):
-                    break
-        if not sent:
-            raise CoachUnavailable("The local coaching model returned no visible answer.")
+                choice = choices[0]
+                reason = choice.get("finish_reason")
+                if reason == "length":
+                    raise ValueError("Truncated stream")
+                if reason == "stop":
+                    finished = True
+                content = (choice.get("delta") or {}).get("content")
+                if isinstance(content, str) and content and sent < visible_limit:
+                    chunk = content[:visible_limit - sent]
+                    sent += len(chunk)
+                    yield chunk
+        if not finished or not sent:
+            raise ValueError("Incomplete or empty stream")
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
-        raise CoachUnavailable("The local coaching model could not finish its answer. Try again later.") from exc
+        raise CoachUnavailable("Coach failed to generate a response. Try again later.") from exc
+
+
+def stream(messages, max_tokens=1024, reasoning_budget=512, timeout=180, visible_limit=1100, reasoning_effort="medium"):
+    """Retry failed streams; reset any partial text before presenting a new attempt."""
+    for attempt in range(MAX_ATTEMPTS):
+        sent = False
+        try:
+            for chunk in _stream_once(messages, max_tokens, reasoning_budget, timeout, visible_limit, reasoning_effort):
+                sent = True
+                yield chunk
+            return
+        except CoachUnavailable:
+            if attempt == MAX_ATTEMPTS - 1:
+                raise
+            log.warning("Coach stream failed; retry %s/%s", attempt + 1, MAX_ATTEMPTS - 1)
+            if sent:
+                yield STREAM_RESET
+            time.sleep(min(2 ** attempt * .5, 2))

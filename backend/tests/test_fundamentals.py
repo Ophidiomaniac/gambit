@@ -43,7 +43,8 @@ def test_miscellaneous_watches(client):
     response = client.get("/api/learning/watches")
     response.raise_for_status()
     videos = response.json()
-    assert len(videos) >= 10
+    assert len(videos) >= 9
+    assert not {"ej_fnsdsksA", "B_pwkYeRrlU", "pOjzvVVrxWw", "851pCMJv2Sg"} & {v["id"] for v in videos}
     assert len({v["id"] for v in videos}) == len(videos)
     for video in videos:
         assert re.fullmatch(r"[A-Za-z0-9_-]{11}", video["id"])

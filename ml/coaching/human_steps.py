@@ -82,9 +82,46 @@ def ensure(db, analysis_id, ply):
                 after = board.copy()
                 after.push_uci(line[0])
                 body += " Maia's likely reply is " + after.san(chess.Move.from_uci(line[1])) + "."
-            generated.append({"title": name, "body": body, "line_id": row.id, "human_rating": elo})
-    narrate(board, move.san, generated, branches)
+            generated.append({"title": name, "body": body, "line_id": row.id, "human_rating": elo, "human_pending": True})
     base = [s for s in position.steps if "human_rating" not in s]
     position.steps = base + generated
     db.commit()
     return {"steps": position.steps, "branches": branches}
+
+def stream_step(db, analysis_id, ply, index):
+    position = db.get(CoachPosition, (analysis_id, ply))
+    move = db.get(AnalyzedMove, (analysis_id, ply))
+    if not position or not move or not 0 <= index < len(position.steps):
+        raise CoachError(404, "Coach step not found")
+    step = position.steps[index]
+    if "human_rating" not in step:
+        raise CoachError(422, "Not a human line")
+    row = db.get(study.StudyLine, step["line_id"])
+    if not row:
+        raise CoachError(404, "Coach line not found")
+    if not step.get("human_pending"):
+        return iter([step["body"]])
+    line = row.moves
+    data = {"board": move.fen_before, "selected move": move.san, "perspective": step["title"],
+            "predicted line": evidence.variation(move.fen_before, line)["san"],
+            "events": board_tactics.line_events(move.fen_before, line)}
+    bind = db.get_bind()
+    def generate():
+        chunks = []
+        for chunk in coach_chain.stream("human_live", data):
+            if chunk is llm.STREAM_RESET:
+                chunks = []
+            else:
+                chunks.append(chunk)
+            yield chunk
+        body = plain_coach_text("".join(chunks), "")
+        if body:
+            from sqlalchemy.orm import Session
+            with Session(bind) as writer:
+                saved = writer.get(CoachPosition, (analysis_id, ply))
+                if saved and index < len(saved.steps) and saved.steps[index].get("line_id") == step["line_id"]:
+                    updated = [dict(s) for s in saved.steps]
+                    updated[index].update(body=body, human_pending=False)
+                    saved.steps = updated
+                    writer.commit()
+    return generate()

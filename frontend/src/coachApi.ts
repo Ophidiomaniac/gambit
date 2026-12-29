@@ -1,3 +1,4 @@
+import { readCoachStream } from "./coachStream";
 export type CoachMessage={id:number;role:"user"|"assistant";content:string;model:string|null;created_at:string};
 export type Evidence={move:string;label:string;tags:string[];clues:Record<string,unknown>;
   lines:{san:string[];uci:string[]}[];reply:{san:string[];uci:string[]}|null;
@@ -20,11 +21,7 @@ export async function coachStreamRequest(path:string,body:unknown,onText:(text:s
   const response=await fetch("/api/coach/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   if(response.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
   if(!response.ok)throw new Error((await response.text())||"Coach request failed");
-  if(!response.body)throw new Error("This browser could not open the coach stream.");
-  const reader=response.body.getReader(),decoder=new TextDecoder();let text="";
-  try{for(;;){const {done,value}=await reader.read();if(done)break;text+=decoder.decode(value,{stream:true});onText(text)}}
-  finally{reader.releaseLock()}
-  return text;
+  return readCoachStream(response,onText);
 }
 export function tagName(tag:string){
   return ({move_accuracy:"Move accuracy",major_evaluation_drop:"Large evaluation drop",

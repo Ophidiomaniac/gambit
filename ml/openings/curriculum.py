@@ -222,7 +222,7 @@ def view(lesson, stage, state, all_state, feedback="", wrong=False, pending=Fals
             "attempts": state["attempts"], "correct": state["correct"], "fen": board.fen(),
             "history": history, "examples": examples, "coach": coach, "reading": reading(lesson, stage),
             "hint": chess.Board(board_at(state["path"]).fen()).san(chess.Move.from_uci(expected)) if expected and stage in (2,3,4,5,6) else None,
-            "pending": bool(state.get("pending")), "wrong": wrong,
+            "pending": bool(state.get("pending")), "live_coach": bool(state.get("coach_input")), "wrong": wrong,
             "videos": playlist(lesson.id) if stage == 10 else []}
 
 
@@ -239,7 +239,7 @@ def finish_stage(db, lesson, stage, state):
         completion_event(db, lesson, "challenge")
 
 
-def explain_error(lesson, board, move, best):
+def explain_error(lesson, board, move, best, state=None):
     played = board.san(move)
     alternative = board.san(best)
     fallback = ("You played " + played + ". " + move_description(board, move) +
@@ -261,11 +261,10 @@ def explain_error(lesson, board, move, best):
     data = {"position": board.fen(), "move_delta": board_tactics.move_delta(board, move, include_replies=False), "played": played, "played_facts": move_description(board, move),
             "alternative": alternative, "alternative_facts": move_description(board, best),
             "reply_to_played": reply, "opening_plan": DETAILS[lesson.id][1]}
-    try:
-        body, _ = coach_chain.generate("opening", data)
-        return plain_coach_text(body[:1800], fallback)
-    except llm.CoachUnavailable:
-        return fallback
+    if state is not None:
+        state["coach_input"] = data
+        return "Coach is preparing an explanation."
+    return fallback
 
 
 def reached_middlegame(board, ply):
@@ -313,7 +312,7 @@ def final_move(lesson, state, uci, elo):
             raise CoachError(503, "Stockfish could not check this move") from exc
     if bad:
         state["pending"] = uci
-        return explain_error(lesson, board, move, best)
+        return explain_error(lesson, board, move, best, state)
     path = state["path"] + [uci]
     after = board_at(path)
     if not reached_middlegame(after, len(path)):
@@ -352,6 +351,7 @@ def session(db, lesson_id, action, stage=None, move=None):
             raise CoachError(422, "Undo is available in the final game")
         if state.get("pending"):
             state.pop("pending", None)
+            state.pop("coach_input", None)
         else:
             path = list(state["path"])
             minimum = 0 if lesson.colour == "white" else 1
@@ -436,3 +436,39 @@ def session(db, lesson_id, action, stage=None, move=None):
                 result["coach"] += verify.advice(db, "opening", lesson.id, board_at(path),
                                                   chess.Move.from_uci(line[len(path)]))
     return result
+
+def stream_error(db, lesson_id):
+    from ml.coaching import llm
+    row = db.scalar(select(Activity).where(Activity.event_key == "course:" + lesson_id))
+    if not row:
+        raise CoachError(404, "Opening session not found")
+    state = row.details.get("stages", {}).get("9", {})
+    data = state.get("coach_input")
+    if not data or not state.get("pending"):
+        raise CoachError(404, "No opening explanation is pending")
+    bind = db.get_bind()
+    def generate():
+        chunks = []
+        for chunk in coach_chain.stream("opening", data):
+            if chunk is llm.STREAM_RESET:
+                chunks = []
+            else:
+                chunks.append(chunk)
+            yield chunk
+        body = plain_coach_text("".join(chunks), "")
+        if body:
+            from sqlalchemy.orm import Session
+            with Session(bind) as writer:
+                saved = writer.scalar(select(Activity).where(Activity.event_key == "course:" + lesson_id).with_for_update())
+                if saved:
+                    details = dict(saved.details)
+                    stages = dict(details.get("stages", {}))
+                    current = dict(stages.get("9", {}))
+                    if current.get("coach_input") == data:
+                        current.pop("coach_input", None)
+                        current["feedback"] = body
+                        stages["9"] = current
+                        details["stages"] = stages
+                        saved.details = details
+                        writer.commit()
+    return generate()

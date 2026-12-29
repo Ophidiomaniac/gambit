@@ -150,22 +150,35 @@ def hint_inputs(data, learner_colour=None):
 
 def stream_hint(data, learner_colour=None):
     messages = hint_inputs(data, learner_colour)
-    # Buffer hints so an accidental move disclosure cannot reach the learner.
+    # Check complete words before streaming hints to avoid disclosing moves.
     forbidden = {line["san"][0] for line in data["before_lines"] if line["san"] and line["san"][0] != data["san"]}
     forbidden.update(line["uci"][0] for line in data["before_lines"] if line["uci"])
     forbidden.update(line["uci"][0][2:4] for line in data["before_lines"] if line["uci"])
     forbidden.discard(data["san"])
+    import re
+    pattern = re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(re.escape(m) for m in forbidden) + r")(?![A-Za-z0-9])") if forbidden else None
     _coach_slot.acquire()
+    pending = ""
     try:
-        text, _ = coach_chain.generate("hint", json.loads(messages[-1]["content"]))
-        import re
-        if any(re.search(r"(?<![A-Za-z0-9])" + re.escape(move) + r"(?![A-Za-z0-9])", text)
-               for move in forbidden):
-            return
-        if text:
-            yield plain_coach_text(text[:1800], "")
-    except llm.CoachUnavailable:
-        return
+        for chunk in coach_chain.stream("hint", json.loads(messages[-1]["content"])):
+            if chunk is llm.STREAM_RESET:
+                pending = ""
+                yield chunk
+                continue
+            pending += chunk
+            # Hold the last incomplete word so a move split across deltas
+            # cannot appear on the screen before the disclosure check.
+            boundary = max(pending.rfind(" "), pending.rfind("\n"), pending.rfind("\t"))
+            if boundary < 0:
+                continue
+            ready, pending = pending[:boundary + 1], pending[boundary + 1:]
+            if pattern and pattern.search(ready):
+                raise llm.CoachUnavailable("Coach could not produce a safe hint. Please try again.")
+            yield ready
+        if pending:
+            if pattern and pattern.search(pending):
+                raise llm.CoachUnavailable("Coach could not produce a safe hint. Please try again.")
+            yield pending
     finally:
         _coach_slot.release()
 
@@ -173,16 +186,8 @@ def stream_hint(data, learner_colour=None):
 def stream_comment(data, learner_colour=None):
     messages, fallback = comment_inputs(data, learner_colour)
     _coach_slot.acquire()
-    sent = False
     try:
-        for chunk in coach_chain.stream("exploration", json.loads(messages[-1]["content"])):
-            sent = True
-            yield chunk
-        if not sent:
-            yield fallback
-    except llm.CoachUnavailable:
-        if not sent:
-            yield fallback
+        yield from coach_chain.stream("exploration", json.loads(messages[-1]["content"]))
     finally:
         _coach_slot.release()
 

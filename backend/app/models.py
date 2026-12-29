@@ -112,3 +112,13 @@ class AnalyzedMove(Base):
     label: Mapped[str] = mapped_column(String(16))
     cp_loss: Mapped[int] = mapped_column(Integer)
     forced: Mapped[bool] = mapped_column(Boolean)
+
+class WatchedVideo(Base):
+    __tablename__ = "watched_videos"
+    video_id: Mapped[str] = mapped_column(String(11), primary_key=True)
+    watched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+class DiscardedVideo(Base):
+    __tablename__ = "discarded_videos"
+    video_id: Mapped[str] = mapped_column(String(11), primary_key=True)
+    discarded_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

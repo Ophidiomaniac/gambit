@@ -1,3 +1,4 @@
+import { readCoachStream } from "./coachStream";
 import { useTabState } from "./tabState";
 import React, { useEffect, useState, useRef } from "react";
 import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
@@ -9,7 +10,7 @@ import { CourseStageList } from "./CourseStageList";
 import { VideoPlaylist, type LessonVideo } from "./VideoPlaylist";
 
 type Lesson={difficulty:Difficulty;parent:string|null;id:string;title:string;colour:"white"|"black";idea:string;started:boolean;stage:number;completed:number[];stage_total:number};
-type CourseState={stage:number;stages:string[];completed:number[];unit:number;unit_count:number;done:boolean;attempts:number;correct:number;fen:string;history:{uci:string;san:string}[];coach:string;reading:{title:string;body:string}[];examples:{title:string;fen:string;history:{uci:string;san:string}[];positions:Position[]}[];hint:string|null;pending:boolean;wrong:boolean;videos:LessonVideo[]};
+type CourseState={stage:number;stages:string[];completed:number[];unit:number;unit_count:number;done:boolean;attempts:number;correct:number;fen:string;history:{uci:string;san:string}[];coach:string;reading:{title:string;body:string}[];examples:{title:string;fen:string;history:{uci:string;san:string}[];positions:Position[]}[];hint:string|null;pending:boolean;live_coach?:boolean;wrong:boolean;videos:LessonVideo[]};
 type HumanLines={elo:number;lines:{opening:string;fen:string;lines:{san:string[];uci:string[]}[]}[]};
 const descriptions=[
   "Understand the position and the plans behind the opening.",
@@ -67,12 +68,25 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
     post<BoardInfo>("position",{fen},c.signal).then(setInfo).catch(e=>{if(e.name!=="AbortError")setError(e.message)});
     return ()=>c.abort();
   },[fen]);
+  const coachRequestId=useRef(0);
   async function action(l:Lesson,act:string,stage?:number,move?:string){
     if(busy)return;
+    const requestId=++coachRequestId.current;
     attempted.current=l.id;setBusy(true);setError("");setHint(false);setPreview(null);setSelected(null);setExampleIndex(0);setExamplePly(null);
     try{
       const s=await request<CourseState>("/"+l.id+"/session",{action:act,stage,move});
       setLesson(l);setState(s);if(!initialLessonId)setRememberedLesson(l.id);
+      if(s.live_coach){
+        setState({...s,coach:""});
+        void (async()=>{
+          try{
+            const response=await fetch("/api/openings/"+l.id+"/coach",{method:"POST"});
+            if(!response.ok)throw new Error("Coach failed to generate a response.");
+            const body=await readCoachStream(response,t=>{if(requestId===coachRequestId.current)setState(old=>old?{...old,coach:t}:old)});
+            if(requestId===coachRequestId.current)setState(old=>old?{...old,coach:body,live_coach:false}:old);
+          }catch(e){if(requestId===coachRequestId.current)setError((e as Error).message)}
+        })();
+      }
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   function move(from:string,to:string){
@@ -143,7 +157,7 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
             <p className="hint">{descriptions[state.stage]}</p>
             {state.stage===0?<StudyChapters kind="opening" lessonId={lesson.id} onPosition={setStudyPosition}/>:<>
               {state.reading.map((r,i)=><div className="course-reading" key={i}><h4>{r.title}</h4><p>{r.body}</p></div>)}
-              <p className={state.wrong?"course-feedback wrong":"course-feedback"} role="status">{state.coach}</p></>}
+              <p className={state.wrong?"course-feedback wrong":"course-feedback"} role="status">{state.coach||(state.live_coach?"Coach is preparing an explanation…":"")}</p></>}
             {state.stage===9&&state.pending&&<button onClick={()=>void action(lesson,"undo",9)}>Undo and retry</button>}
             {state.stage>=2&&state.stage!==7&&state.attempts>0&&<p className="hint">Correct moves: {state.correct} / {state.attempts}</p>}
             {(state.reading.length>0||state.done)&&state.stage<10&&<button className="primary" disabled={busy} onClick={()=>void action(lesson,"next",state.stage)}>Next stage</button>}

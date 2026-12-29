@@ -1,3 +1,4 @@
+from app.coach_stream import events
 from typing import Literal
 
 from fastapi import APIRouter, Depends
@@ -73,5 +74,5 @@ def explain_practice_move(body: PracticeMove):
     data = call(exploration.context, body.fen, body.uci)
     stream = (exploration.stream_hint(data, body.learner_colour) if body.hint_only
               else exploration.stream_comment(data, body.learner_colour))
-    return StreamingResponse(stream, media_type="text/plain; charset=utf-8",
+    return StreamingResponse(events(stream), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

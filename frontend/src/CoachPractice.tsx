@@ -51,12 +51,12 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
     return ()=>c.abort();
   },[fen,result?.correct]);
   function explain(before:string,uci:string,fallback:string,hintOnly=false){
-    const token=++commentId.current;setComment(fallback);setCommentBusy(true);
+    const token=++commentId.current;setComment("");setCommentBusy(true);
     coachStreamRequest("practice/explain",{fen:before,uci,learner_colour:item?.colour,hint_only:hintOnly},text=>{
       if(token===commentId.current)setComment(text);
     }).then(text=>{
-      if(token===commentId.current)setComment(text||(!hintOnly?fallback:"Coach hint is unavailable. Try again shortly."));
-    }).catch(()=>{if(token===commentId.current&&hintOnly)setComment("Coach hint is unavailable. Try again shortly.")}).finally(()=>{if(token===commentId.current)setCommentBusy(false)});
+      if(token===commentId.current)setComment(text||"Coach failed to generate a response. Please try again.");
+    }).catch((e:Error)=>{if(token===commentId.current)setComment(e.message||"Coach failed to generate a response.")}).finally(()=>{if(token===commentId.current)setCommentBusy(false)});
   }
   async function play(uci:string){
     if(!fen||!item||busy||(result&&!result.correct))return;

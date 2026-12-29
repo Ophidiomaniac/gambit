@@ -34,7 +34,7 @@ def test_practice_explanation_returns_only_comment(client, monkeypatch):
     response = client.post("/api/coach/practice/explain", json={
         "fen": chess.STARTING_FEN, "uci": "e2e4", "learner_colour": "black"})
     assert response.status_code == 200
-    assert response.text == "The pawn controls the centre."
+    assert [__import__("json").loads(line) for line in response.text.splitlines()] == [{"type": "text", "text": "The pawn controls the centre."}, {"type": "done"}]
     assert client.post("/api/coach/practice/explain", json={"fen": chess.STARTING_FEN, "uci": "bad"}).status_code == 422
 
 
