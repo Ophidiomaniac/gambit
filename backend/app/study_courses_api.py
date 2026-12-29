@@ -56,9 +56,17 @@ def mark_read(kind: Kind, lesson_id: str, body: ReadChapter, db: Session = Depen
 @router.post("/{kind}/{lesson_id}/coach")
 def retry_coach(kind: Kind, lesson_id: str, tasks: BackgroundTasks, db: Session = Depends(get_db)):
     call(chapters, kind, lesson_id)
-    verify.schedule(tasks, db, kind, lesson_id, retry=True)
     enrich.schedule(tasks, db, kind, lesson_id, retry=True)
-    return {"status": enrich.status(db, kind, lesson_id)[0]}
+    status, notes = enrich.status(db, kind, lesson_id)
+    return {"status": status, "notes": notes}
+
+
+@router.post("/{kind}/{lesson_id}/audit")
+def retry_audit(kind: Kind, lesson_id: str, tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    call(chapters, kind, lesson_id)
+    verify.schedule(tasks, db, kind, lesson_id, retry=True)
+    status, warnings = verify.status(db, kind, lesson_id)
+    return {"status": status, "warnings": warnings}
 
 
 @router.get("/{kind}/{lesson_id}/replay/{index}")

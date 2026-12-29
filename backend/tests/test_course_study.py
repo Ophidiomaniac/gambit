@@ -79,3 +79,39 @@ def test_coach_supplement_validation():
         enrich.parse_notes('{"notes":["Play Nf3 and then visit https://example.com for more."]}', 1)
     with pytest.raises(ValueError):
         enrich.parse_notes('{"notes":[]}', 4)
+
+
+def test_coach_retry_keeps_completed_chapters(isolated_database, monkeypatch):
+    from app.database import get_db
+    from app.main import app
+    from sqlalchemy.orm import Session
+    import json
+
+    session_gen = app.dependency_overrides[get_db]()
+    session = next(session_gen)
+    bind = session.get_bind()
+    key = enrich.cache_key("endgame", "retry-test")
+    material = [{"title": title, "paragraphs": ["Study the position."],
+                 "question": None, "answer": None} for title in ("First", "Second")]
+    monkeypatch.setattr(enrich, "chapters", lambda *_: material)
+    calls = []
+    def generate(task, data):
+        title = data["chapters"][0]["title"]
+        calls.append(title)
+        if title == "Second" and calls.count("Second") <= 2:
+            return "invalid output", "test"
+        return json.dumps({"notes": ["Bring the king closer before advancing the pawn."]}), "test"
+    monkeypatch.setattr(enrich.coach_chain, "generate", generate)
+    try:
+        enrich.generate(bind, "endgame", "retry-test", key)
+        session.expire_all()
+        status, notes = enrich.status(session, "endgame", "retry-test")
+        assert status == "unavailable" and notes[0] and notes[1] is None
+        enrich.generate(bind, "endgame", "retry-test", key)
+        session.expire_all()
+        status, notes = enrich.status(session, "endgame", "retry-test")
+        assert status == "ready" and all(notes)
+        assert calls == ["First", "Second", "Second", "Second"]
+    finally:
+        session_gen.close()
+        enrich._failed.pop(key, None)

@@ -12,7 +12,14 @@ function fingerprint(text:string){
 function supported(){return typeof window!=="undefined"&&"speechSynthesis" in window&&"SpeechSynthesisUtterance" in window;}
 function visibleText(el:Element){
   if(el.closest("[hidden]")||!el.getClientRects().length)return "";
-  return (el.getAttribute("data-coach-source")??el.textContent??"").replace(/\s+/g," ").trim();
+  function readNode(node:Node):string{
+    if(node.nodeType===Node.TEXT_NODE)return node.textContent??"";
+    if(!(node instanceof Element))return "";
+    const text=Array.from(node.childNodes).map(readNode).join("");
+    if(/^H[1-6]$/.test(node.tagName))return text.trim()+(/[.!?]$/.test(text.trim())?" ":". ");
+    return /^(P|DIV|BR|LI)$/.test(node.tagName)?text+" ":text;
+  }
+  return (el.getAttribute("data-coach-source")??readNode(el)).replace(/\s+/g," ").trim();
 }
 
 const voiceKey="gambit-coach-voice-uri";
@@ -140,8 +147,9 @@ function installNarrator(){
         window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:state.el,index:end,finished:true}}));
         state.offset=end;state.speaking=false;state.el.removeAttribute("data-narrating");
         document.body.classList.remove("coach-speaking");
-        // Continue immediately to avoid an extra pause between clauses.
-        clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;scan()},0);
+        const heading=state.el.querySelector("h1,h2,h3,h4,h5,h6")?.textContent?.trim();
+        const afterHeading=!!heading&&raw.trim().replace(/[.!?]$/,"")===heading.replace(/[.!?]$/,"");
+        clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;scan()},afterHeading?300:0);
       };
       utterance.onerror=()=>{
         if(state.token!==generation)return;

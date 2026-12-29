@@ -31,13 +31,14 @@ def cache_key(kind, lesson_id):
 def status(db, kind, lesson_id):
     key = cache_key(kind, lesson_id)
     row = db.scalar(select(Activity).where(Activity.event_key == key))
-    if row:
-        return "ready", row.details.get("notes", [])
+    notes = row.details.get("notes", []) if row else []
     with _lock:
         if key in _running:
-            return "pending", []
-        if time.monotonic() - _failed.get(key, -10000) < 300:
-            return "unavailable", []
+            return "pending", notes
+        if row and notes and all(notes):
+            return "ready", notes
+        if key in _failed or row:
+            return "unavailable", notes
     return "idle", []
 
 
@@ -49,6 +50,7 @@ def schedule(tasks, db, kind, lesson_id, retry=False):
     with _lock:
         if key in _running:
             return
+        _failed.pop(key, None)
         _running.add(key)
     tasks.add_task(generate, db.get_bind(), kind, lesson_id, key)
 
@@ -57,7 +59,7 @@ def parse_notes(raw, count):
     raw = raw.strip()
     if raw.startswith("```"):
         raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.I)
-    data = json.loads(raw)
+    data = coach_chain.parse_object(raw)
     notes = data.get("notes") if isinstance(data, dict) else None
     if not isinstance(notes, list) or len(notes) != count:
         raise ValueError("Invalid chapter count")
@@ -85,17 +87,42 @@ def generate(bind, kind, lesson_id, key):
             with Session(bind) as db:
                 _, warnings = verify.status(db, kind, lesson_id)
                 checks = verify.evidence(db, kind, lesson_id)
-        data = {"chapters": [{"title": c["title"], "paragraphs": c["paragraphs"],
-                              "question": c["question"], "answer": c["answer"]} for c in material],
-                "stockfish_warnings": warnings[:24], "stockfish_checks": checks[:24]}
-        with _worker:
-            raw, model = coach_chain.generate("lesson", data)
-        notes = parse_notes(raw, len(material))
         with Session(bind) as db:
-            if not db.scalar(select(Activity.id).where(Activity.event_key == key)):
-                db.add(Activity(event_key=key, kind="study_coach_cache", count=1,
-                                details={"notes": notes, "model": model, "revision": REVISION}))
-                db.commit()
+            row = db.scalar(select(Activity).where(Activity.event_key == key))
+            notes = list(row.details.get("notes", [])) if row else []
+        if len(notes) != len(material):
+            notes = [None] * len(material)
+        model = "local-model"
+        for index, chapter in enumerate(material):
+            if notes[index]:
+                continue
+            # Small, independent requests avoid truncating a whole course's
+            # structured output. Save each successful chapter for future retries.
+            data = {"chapters": [{k: chapter[k] for k in ("title", "paragraphs", "question", "answer")}],
+                    "stockfish_warnings": warnings[:8], "stockfish_checks": checks[:8]}
+            for attempt in range(2):
+                try:
+                    with _worker:
+                        raw, model = coach_chain.generate("lesson", data)
+                    notes[index] = parse_notes(raw, 1)[0]
+                    break
+                except (llm.CoachUnavailable, ValueError, TypeError, KeyError) as exc:
+                    log.warning("Course coach chapter %s/%s/%s failed (%s), attempt %s",
+                                kind, lesson_id, index + 1, type(exc).__name__, attempt + 1)
+            if notes[index]:
+                with Session(bind) as db:
+                    row = db.scalar(select(Activity).where(Activity.event_key == key))
+                    details = {"notes": list(notes), "model": model, "revision": REVISION}
+                    if row:
+                        row.details = details
+                    else:
+                        db.add(Activity(event_key=key, kind="study_coach_cache", count=1, details=details))
+                    db.commit()
+        with _lock:
+            if not all(notes):
+                _failed[key] = time.monotonic()
+            else:
+                _failed.pop(key, None)
     except (llm.CoachUnavailable, SQLAlchemyError, ValueError, TypeError, KeyError, OSError, TimeoutError, chess.engine.EngineError) as exc:
         log.warning("Course coach supplement unavailable for %s/%s (%s)",
                     kind, lesson_id, type(exc).__name__)
