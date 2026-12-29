@@ -1,3 +1,4 @@
+import { SavedCoachText } from "./SavedCoachText";
 import { readCoachStream } from "./coachStream";
 import { useTabState } from "./tabState";
 import React, { useEffect, useState, useRef } from "react";
@@ -157,7 +158,8 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
             <p className="hint">{descriptions[state.stage]}</p>
             {state.stage===0?<StudyChapters kind="opening" lessonId={lesson.id} onPosition={setStudyPosition}/>:<>
               {state.reading.map((r,i)=><div className="course-reading" data-coach-speech key={i}><h4>{r.title}</h4><p>{r.body}</p></div>)}
-              <p data-coach-speech className={state.wrong?"course-feedback wrong":"course-feedback"} role="status">{state.coach||(state.live_coach?"Coach is preparing an explanation…":"")}</p></>}
+              {state.coach?<SavedCoachText className={state.wrong?"course-feedback wrong":"course-feedback"} text={state.coach} complete={!state.live_coach}/>:
+                state.live_coach&&<p className="hint">Coach is preparing an explanation…</p>}</>}
             {state.stage===9&&state.pending&&<button onClick={()=>void action(lesson,"undo",9)}>Undo and retry</button>}
             {state.stage>=2&&state.stage!==7&&state.attempts>0&&<p className="hint">Correct moves: {state.correct} / {state.attempts}</p>}
             {(state.reading.length>0||state.done)&&state.stage<10&&<button className="primary" disabled={busy} onClick={()=>void action(lesson,"next",state.stage)}>Next stage</button>}

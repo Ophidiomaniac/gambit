@@ -12,7 +12,7 @@ function fingerprint(text:string){
 function supported(){return typeof window!=="undefined"&&"speechSynthesis" in window&&"SpeechSynthesisUtterance" in window;}
 function visibleText(el:Element){
   if(el.closest("[hidden]")||!el.getClientRects().length)return "";
-  return (el.textContent??"").replace(/\s+/g," ").trim();
+  return (el.getAttribute("data-coach-source")??el.textContent??"").replace(/\s+/g," ").trim();
 }
 
 const voiceKey="gambit-coach-voice-uri";
@@ -63,7 +63,12 @@ function installNarrator(){
   let active:{el:Element;text:string;offset:number;changed:number;speaking:boolean;token:number}|null=null;
   let generation=0;
   function stop(){
-    generation++;active?.el.removeAttribute("data-narrating");active=null;synth.cancel();document.body.classList.remove("coach-speaking");
+    generation++;
+    if(active){
+      window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:active.el,index:active.offset,finished:true}}));
+      active.el.removeAttribute("data-narrating");
+    }
+    active=null;synth.cancel();document.body.classList.remove("coach-speaking");
   }
   function schedule(){
     // Throttle rather than debounce. Continuous token updates must not
@@ -88,18 +93,36 @@ function installNarrator(){
     const state=active;
     if(state.speaking)return;
     const rest=state.text.slice(state.offset);
-    // A sentence boundary requires whitespace, so a move number such as
-    // "3." is not spoken on its own while a stream is still arriving.
+    // Keep clauses together. In particular, never end a chunk on a
+    // conjunction such as "or" or "and".
     const boundary=/(?:[!?]|(?<!\d)\.)(?:["'’”)]*)\s+/.exec(rest);
     const settled=Date.now()-state.changed>=800;
-    // Start on a natural phrase boundary even before a long sentence ends.
-    const phraseEnd=rest.length>=55?rest.lastIndexOf(" ",Math.min(80,rest.length-1)):-1;
     const sentenceEnd=boundary?boundary.index+boundary[0].length:0;
-    const length=sentenceEnd&&(sentenceEnd<=80||phraseEnd<35)?sentenceEnd:
-      phraseEnd>=35?phraseEnd+1:settled?rest.length:0;
+    let length=sentenceEnd&&sentenceEnd<=180?sentenceEnd:0;
+    if(!length&&rest.length>=85){
+      const commas=[...rest.slice(0,125).matchAll(/,\s+(?=\S)/g)];
+      const comma=commas.filter(m=>(m.index??0)>=35).at(-1);
+      if(comma)length=(comma.index??0)+comma[0].length;
+    }
+    if(!length&&rest.length>=125){
+      let split=rest.lastIndexOf(" ",110);
+      while(split>35&&/(?:or|and|to|the|a|with|of|for|but)$/i.test(rest.slice(0,split))){
+        split=rest.lastIndexOf(" ",split-1);
+      }
+      if(split>35)length=split+1;
+    }
+    if(!length&&settled&&!state.el.hasAttribute("data-coach-live"))length=rest.length;
     if(length&&rest.slice(0,length).trim()){
       const end=state.offset+length;
-      const utterance=new SpeechSynthesisUtterance(speechText(rest.slice(0,length).trim()));
+      const raw=rest.slice(0,length);
+      const spoken=speechText(raw.trim());
+      const utterance=new SpeechSynthesisUtterance(spoken);
+      function progress(index:number,finished=false){
+        window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{
+          element:state.el,index:state.offset+Math.min(raw.length,Math.round(raw.length*index/Math.max(1,spoken.length))),finished
+        }}));
+      }
+      utterance.onboundary=e=>progress(e.charIndex);
       const voice=chooseVoice();if(voice){utterance.voice=voice;utterance.lang=voice.lang}
       else utterance.lang="en-IN";
       utterance.rate=0.95;
@@ -109,18 +132,22 @@ function installNarrator(){
       }};
       utterance.onend=()=>{
         if(state.token!==generation)return;
+        window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:state.el,index:end,finished:true}}));
         state.offset=end;state.speaking=false;state.el.removeAttribute("data-narrating");
-        document.body.classList.remove("coach-speaking");schedule();
+        document.body.classList.remove("coach-speaking");
+        // Continue immediately to avoid an extra pause between clauses.
+        clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;scan()},0);
       };
       utterance.onerror=()=>{
         if(state.token!==generation)return;
         // Skip this passage if speech is unavailable.
+        window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:state.el,index:state.offset,finished:true}}));
         seen.push(fingerprint(state.text));state.el.removeAttribute("data-narrating");
         active=null;document.body.classList.remove("coach-speaking");schedule();
       };
       synth.speak(utterance);return;
     }
-    if(settled&&state.offset>=state.text.length){
+    if(settled&&!state.el.hasAttribute("data-coach-live")&&state.offset>=state.text.length){
       const key=fingerprint(state.text);
       seen=[...seen.filter(x=>x!==key),key].slice(-500);
       write(historyKey,JSON.stringify(seen));active=null;schedule();return;
@@ -128,7 +155,7 @@ function installNarrator(){
     schedule();
   }
   const observer=new MutationObserver(schedule);
-  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden"]});
+  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","data-coach-source","data-coach-live"]});
   window.addEventListener("gambit-voice-change",schedule);
   window.addEventListener("pointerdown",scan,{once:true});
   window.addEventListener("keydown",scan,{once:true});

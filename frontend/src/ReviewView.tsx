@@ -58,7 +58,6 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     reviewStreamRequest(runId+"/human-steps/"+coachPly+"/explain/"+step,{},t=>{if(live)setHumanText(t)})
       .then(body=>{
         if(!live)return;
-        try{sessionStorage.setItem("gambit-coach-seen:"+key,"1")}catch{}
         setRun(old=>old?{...old,coaching:{...old.coaching,[String(coachPly)]:{
           ...old.coaching[String(coachPly)],steps:old.coaching[String(coachPly)].steps.map((s,i)=>
             i===step?{...s,body,human_pending:false}:s)}}}:old);
@@ -129,12 +128,12 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         try{data=await reviewRequest(""+runId+"/explore",payload);break}
         catch(e){if(attempt>=3)throw e;await new Promise(r=>setTimeout(r,500*(attempt+1)))}
       }
-      const base={ply:uci.length,uci:uci[uci.length-1],model:"Local coach",lines:data.lines};
+      const base={ply:uci.length,uci:uci[uci.length-1],model:"Local coach",lines:data.lines,streaming:true};
       if(activeAnnotation.current===key)setAnnotation({...base,body:""});
       const body=await reviewStreamRequest(""+runId+"/explore/coach",payload,text=>{
         if(activeAnnotation.current===key)setAnnotation({...base,body:text});
       });
-      return {...base,body};
+      return {...base,body,streaming:false};
     })();
     annotations.current.set(key,task);void task.catch(()=>annotations.current.delete(key));return task;
   }
@@ -282,7 +281,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     : branch&&!branch.guided
     ? <section className="card coach-panel">
         <div className="row"><h2><TeacherIcon/> Coach · Exploration</h2></div>
-        {annotation?.body?<p className="lesson-content" data-coach-speech>{annotation.body}</p>:<p className="hint">{annotationError||"Coach is reviewing this move…"}</p>}
+        {annotation?.body?<SavedCoachText key={annotation.uci+":"+branch.index} className="lesson-content" text={annotation.body} complete={!annotation.streaming}/>:<p className="hint">{annotationError||"Coach is reviewing this move…"}</p>}
         {annotationError&&<button onClick={()=>setBranch({...branch})}>Retry</button>}
       </section>
     : selectedMove&&lesson
@@ -294,11 +293,12 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             step===1&&["Tricky","Great","Brilliant","Book","Best","Excellent"].includes(selectedMove.label)?"What it creates":
             step===0&&["Book","Best","Excellent"].includes(selectedMove.label)?"Why this move works":
             step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (\d+)/g," · $1 ELO")}</h3>}
-          {activeStep?.human_pending?<p className="lesson-content" data-coach-speech>{humanText||"Coach is preparing this explanation…"}</p>:
-            <SavedCoachText key={String(runId)+":"+selectedMove.ply+":"+step+":"+lesson.model}
+          <SavedCoachText key={String(runId)+":"+selectedMove.ply+":"+step+":"+lesson.model}
               id={String(runId)+":"+selectedMove.ply+":"+step+":"+lesson.model}
+              complete={!activeStep?.human_pending}
               className={activeStep?.section?"lesson-content coach-review-paragraph":"lesson-content"}
-              text={(activeStep?.body??"").replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}/>}
+              text={(activeStep?.human_pending?humanText:activeStep?.body??"").replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}/>
+          {activeStep?.human_pending&&!humanText&&<p className="hint">Coach is preparing this explanation…</p>}
           <div className="coach-navigation"><button className={activeStep?.section&&activeStep.line_ready?"primary":""} disabled={!branch?.guided&&(!activeStep?.line_id||activeStep.line_ready===false)} onClick={()=>{
             if(branch?.guided){returnGame();return;}
             const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);

@@ -1,6 +1,6 @@
 import React from "react";
 export type Continuation={san:string[];uci:string[]};
-export type Annotation={ply:number;uci:string;body:string;model:string;lines:Continuation[]};
+export type Annotation={ply:number;uci:string;body:string;model:string;lines:Continuation[];streaming?:boolean};
 export function ContinuationLines({lines,fen,onPlay}:{lines:Continuation[];fen?:string;onPlay:(line:Continuation,upto:number)=>void}){
   const black=fen?.split(" ")[1]==="b";
   return <section className="card continuation-card"><h2>Engine continuations</h2>

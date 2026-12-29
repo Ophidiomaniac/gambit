@@ -1,3 +1,4 @@
+import { SavedCoachText } from "./SavedCoachText";
 import { useAdvanceShortcut } from "./useAdvanceShortcut";
 import React, { useEffect, useRef, useState } from "react";
 import { post, type BoardInfo, type EngineLine, type Position } from "./api";
@@ -143,7 +144,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
           </p>}
           {result&&!result.correct&&<p data-coach-speech>Review the explanation, then retry the position.</p>}
           {result?.correct&&!comment&&<p data-coach-speech>You can explore further moves on the board. I'll explain each move you try.</p>}
-          {comment&&<p data-coach-speech className="lesson-content" role="status">{comment}</p>}
+          {comment&&<SavedCoachText className="lesson-content" text={comment} complete={!commentBusy}/>}
           {commentBusy&&<p className="hint">Coach is reviewing the move…</p>}
           {result?.correct&&<label className="switch"><input type="checkbox" checked={showLines} onChange={e=>setShowLines(e.target.checked)}/>Show lines</label>}
         </section>
