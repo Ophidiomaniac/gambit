@@ -104,7 +104,7 @@ export function ExchangeWorkshop({onClose,backLabel="All midgame lessons",reflec
           {study?<><p className="hint">{state.mode==="theory"?"Theory":state.mode==="worked"?"Worked example":reflectionMode?"Reflection":"Challenge"} · Step {index+1} / {state.steps.length}</p>
             {reflectionMode&&state.mode==="challenge"&&<details className="course-reading"><summary>Your assessment · {state.reference_label} reference</summary>
               <p>{state.reflection?.reasoning}</p>{state.reflection?.candidate&&<p>Candidate: {state.reflection.candidate}</p>}</details>}
-            <div className="course-reading"><h4>{study.title}</h4><p>{study.body}</p></div>
+            <div className="course-reading" data-coach-speech><h4>{study.title}</h4><p>{study.body}</p></div>
             <div className="actions"><button disabled={!index} onClick={()=>{setCursor({stage:state.stage,step:index-1});setPly(0)}}>← Previous step</button>
               <button className="primary" disabled={busy} onClick={nextStep}>
                 {index+1<state.steps.length?"Next step →":state.stage===state.stages.length-1?"Finish masterclass":"Next stage →"}</button></div>
@@ -122,7 +122,7 @@ export function ExchangeWorkshop({onClose,backLabel="All midgame lessons",reflec
               onChange={e=>setReflection({...reflection,reasoning:e.target.value})}/></label>
             <button className="primary" disabled={busy||!reflection.assessment||!reflection.reasoning.trim()}>Save and compare</button>
           </form>:<><div className="course-reading"><h4>Challenge</h4><p>{state.question}</p></div>
-            {state.wrong&&<p role="status" className="course-feedback wrong">{state.feedback}</p>}
+            {state.wrong&&<p data-coach-speech role="status" className="course-feedback wrong">{state.feedback}</p>}
             <p className="hint">No hints in this challenge.</p></>}
           {state.mode==="challenge"&&(!reflectionMode||state.answered)&&<button disabled={busy} onClick={()=>void act("reset",state.stage)}>{reflectionMode?"Edit reflection":"Restart challenge"}</button>}
         </section>

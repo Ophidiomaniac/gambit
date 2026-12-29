@@ -126,7 +126,7 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
         <aside className="course-side"><CourseStageList kind="opening" stages={state.stages} current={state.stage} completed={state.completed}
             busy={busy} onOpen={i=>void action(lesson,"open",i)}/>
           <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
-            <p className="hint">{descriptions[state.stage]}</p>{state.reading.map((r,i)=><div className="course-reading" key={i}><h4>{r.title}</h4><p>{r.body}</p></div>)}
+            <p className="hint">{descriptions[state.stage]}</p>{state.reading.map((r,i)=><div className="course-reading" data-coach-speech key={i}><h4>{r.title}</h4><p>{r.body}</p></div>)}
             {state.reading.length>0&&!state.done&&<button className="primary" disabled={busy} onClick={()=>void action(lesson,"next",state.stage)}>Finish course</button>}
             {state.done&&<p className="course-complete">Course stages completed. You can revisit any stage.</p>}</section></aside>
       </div>:<div className="course-layout">
@@ -156,8 +156,8 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
           <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
             <p className="hint">{descriptions[state.stage]}</p>
             {state.stage===0?<StudyChapters kind="opening" lessonId={lesson.id} onPosition={setStudyPosition}/>:<>
-              {state.reading.map((r,i)=><div className="course-reading" key={i}><h4>{r.title}</h4><p>{r.body}</p></div>)}
-              <p className={state.wrong?"course-feedback wrong":"course-feedback"} role="status">{state.coach||(state.live_coach?"Coach is preparing an explanation…":"")}</p></>}
+              {state.reading.map((r,i)=><div className="course-reading" data-coach-speech key={i}><h4>{r.title}</h4><p>{r.body}</p></div>)}
+              <p data-coach-speech className={state.wrong?"course-feedback wrong":"course-feedback"} role="status">{state.coach||(state.live_coach?"Coach is preparing an explanation…":"")}</p></>}
             {state.stage===9&&state.pending&&<button onClick={()=>void action(lesson,"undo",9)}>Undo and retry</button>}
             {state.stage>=2&&state.stage!==7&&state.attempts>0&&<p className="hint">Correct moves: {state.correct} / {state.attempts}</p>}
             {(state.reading.length>0||state.done)&&state.stage<10&&<button className="primary" disabled={busy} onClick={()=>void action(lesson,"next",state.stage)}>Next stage</button>}

@@ -10,6 +10,7 @@ import { AuthGate } from "./AuthGate";
 import { GameLibrary } from "./GameLibrary";
 import { ActivityView } from "./ActivityView";
 import { ReviewView } from "./ReviewView";
+import { CoachVoiceControl } from "./CoachVoice";
 import { CoachView } from "./CoachPanel";
 import { CoachPractice } from "./CoachPractice";
 import { BotPlayView } from "./BotPlayView";
@@ -231,7 +232,7 @@ function App(){
       <span className="divider"/><nav className="main-nav" aria-label="Workspace">
         {(["analysis","games","bot","openings","puzzles","notation"] as const).map(v=><button key={v} className={view===v||(view==="review"&&v==="games")?"current":""} onClick={()=>setView(v)}>
           {v==="games"?"Game library":v==="analysis"?"Board analysis":v==="bot"?"Play bot":v==="puzzles"?"Puzzles":v==="notation"?"Notation":"Learnings"}</button>)}
-      </nav><div className="account-nav"><button className={"profile-link "+(view==="activity"?"current":"")} onClick={()=>setView("activity")}>Profile</button><button className={"profile-link "+(view==="coach"?"current":"")} onClick={()=>{setPracticeTag(null);setView("coach")}}>Coach</button><button className="logout" onClick={()=>{clearTab();window.dispatchEvent(new Event("gambit-logout"))}}>Sign out</button></div>
+      </nav><div className="account-nav"><CoachVoiceControl/><button className={"profile-link "+(view==="activity"?"current":"")} onClick={()=>setView("activity")}>Profile</button><button className={"profile-link "+(view==="coach"?"current":"")} onClick={()=>{setPracticeTag(null);setView("coach")}}>Coach</button><button className="logout" onClick={()=>{clearTab();window.dispatchEvent(new Event("gambit-logout"))}}>Sign out</button></div>
     </header>
     <main>
       <div hidden={view!=="analysis"}>

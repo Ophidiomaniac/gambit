@@ -281,3 +281,13 @@ def classify(board, move, before, after, lines):
     if label in ("Good", "Inaccuracy") and not forced and tricky(board, move, lines):
         label = "Tricky"
     return label, int(cp_loss), forced
+
+
+def move_accuracy(before, after, colour, forced=False, best=False):
+    """Gambit score based on the loss in estimated winning probability."""
+    if not before or not after or "white_probability" not in before or "white_probability" not in after:
+        return None
+    if forced or best:
+        return 100.0
+    loss = max(0.0, perspective(before, colour) - perspective(after, colour))
+    return round(100 * (1 - min(1.0, loss)), 1)

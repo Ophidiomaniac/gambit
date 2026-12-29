@@ -141,7 +141,7 @@ function PatternStudy({id,onClose}:{id:string;onClose:()=>void}){
       </section>
       <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
         {step?<><p className="hint">Step {index+1} / {section.steps.length}</p>
-          <h4>{step.title}</h4><p>{step.body}</p>
+          <div data-coach-speech><h4>{step.title}</h4><p>{step.body}</p></div>
           {step.videos&&<VideoPlaylist videos={step.videos}/>}
           {section.steps.length>1&&<label className="study-chapter-select">Jump to step
             <select value={index} onChange={e=>setCursor({stage,step:Number(e.target.value)})}>

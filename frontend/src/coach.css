@@ -132,3 +132,10 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
 @container (max-width: 390px){
   .review-view .review-table button.review-history-move{grid-template-columns:minmax(0,1fr);row-gap:3px}
 }
+
+.coach-voice-toggle{font-size:var(--type-small);white-space:nowrap;padding:6px 9px}
+.coach-voice-toggle[aria-pressed=true]{color:#94e3c2;border-color:#579c83}
+.teacher-icon{width:32px;height:32px;flex:none}
+.coach-speaking .knight-jaw{transform-box:fill-box;transform-origin:center;animation:knight-talk .22s ease-in-out infinite alternate}
+@keyframes knight-talk{to{transform:translateY(2px) rotate(-9deg)}}
+@media(prefers-reduced-motion:reduce){.coach-speaking .knight-jaw{animation:none}}

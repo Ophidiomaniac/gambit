@@ -2,7 +2,7 @@ import { readCoachStream } from "./coachStream";
 export type ReviewScore={cp:number|null;mate:number|null;numeric:number;white_probability:number};
 export type ReviewLine=ReviewScore & {san:string[];uci:string[];depth:number|null};
 export type ReviewedMove={ply:number;fen_before:string;fen_after:string;san:string;uci:string;colour:"white"|"black";
-  move_number:number;before_score:ReviewScore;after_score:ReviewScore;lines:ReviewLine[];after_lines?:ReviewLine[]|null;label:string;cp_loss:number;forced:boolean;traits:string[]};
+  move_number:number;before_score:ReviewScore;after_score:ReviewScore;lines:ReviewLine[];after_lines?:ReviewLine[]|null;label:string;cp_loss:number;forced:boolean;accuracy?:number;traits:string[]};
 export type ReviewRun={id:number;game_id:number;version:number;status:string;mode:string;engine:string|null;
   completed:number;total:number;coach_progress?:{completed:number;total:number};error:string|null;created_at:string;finished_at:string|null;settings:Record<string,unknown>};
 import type { Annotation } from "./ContinuationLines";

@@ -86,7 +86,7 @@ def core_observations(task, data, sources):
             refs = ["hypothetical_reply_from_after.moves.0.colour",
                     "hypothetical_reply_from_after.moves.0.san"]
             if all(ref in sources for ref in refs):
-                result.append({"inference": f"{first['colour'].title()} can reply with {first['san']} in the engine line.",
+                result.append({"inference": f"{first['colour'].title()} can reply with {first['san']}.",
                                "evidence": refs})
     else:
         reply = data.get("top_response") or {}
@@ -110,7 +110,7 @@ def core_observations(task, data, sources):
             first, second = events[:2]
             refs = ["hypothetical_reply_from_after.events.0", "hypothetical_reply_from_after.events.1"]
             if all(ref in sources for ref in refs):
-                result.append({"inference": f"In the suggested line, {first['colour'].title()} can play "
+                result.append({"inference": f"{first['colour'].title()} can play "
                     f"{first['san']}, then {second['colour'].title()} can capture the {second['captured_piece']} "
                     f"on {second['to']} with {second['san']}.", "evidence": refs})
     return result

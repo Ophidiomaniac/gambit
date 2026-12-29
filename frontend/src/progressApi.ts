@@ -3,7 +3,7 @@ export type RecentGame={game_id:number;analysis_id:number;white:string;black:str
 export type OpeningResult={name:string;games:number;wins:number;draws:number;losses:number};
 export type NotationProgress={total:number;seen:number;solved:number;mastered:number;available:number};
 export type Progress={notation_progress:NotationProgress;analyzed_games:number;incomplete_theme_games:number;
-  opening_report:{white:OpeningResult[];black:OpeningResult[]};game_results:{date:string;outcome:string|null;source:string;opponent_rating?:number|null}[];phases:Record<string,{moves:number;errors:number}>;openings:Record<string,{games:number;wins:number;losses:number;draws:number}>;ratings:Record<"chesscom"|"gambit"|"coach_practice"|"general_puzzle"|"notation",RatingPoint[]>;
+  overall_accuracy:number;opening_report:{white:OpeningResult[];black:OpeningResult[]};game_results:{date:string;outcome:string|null;source:string;opponent_rating?:number|null}[];phases:Record<string,{moves:number;errors:number;accuracy_sum:number}>;openings:Record<string,{games:number;wins:number;losses:number;draws:number}>;ratings:Record<"chesscom"|"gambit"|"coach_practice"|"general_puzzle"|"notation",RatingPoint[]>;
   retained_labels:Record<string,number>;retained_traits:Record<string,number>;retained_moves:number;
   owner_labels:Record<string,number>;player_labels:Record<string,Record<string,number>>;
   recent_games:RecentGame[];practice:{attempts:number;correct:number};rating_note:string;

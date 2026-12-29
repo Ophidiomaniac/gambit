@@ -62,9 +62,12 @@ def report(db):
             analyzed_games += 1
             retained_traits.update(summary.get("traits", {}))
             for name, values in summary.get("phases", {}).items():
-                bucket = phases.setdefault(name, {"moves": 0, "errors": 0})
+                bucket = phases.setdefault(name, {"moves": 0, "errors": 0, "accuracy_sum": 0.0})
                 bucket["moves"] += values["moves"]
                 bucket["errors"] += values["errors"]
+                # Archived summaries predating continuous scores retain their
+                # original error counts as a clearly identified estimate.
+                bucket["accuracy_sum"] += values.get("accuracy_sum", 100 * (values["moves"] - values["errors"]))
 
     def add_opening(name, main, colour, outcome):
         if colour not in ("white", "black"):
@@ -179,6 +182,8 @@ def report(db):
     from ml.notation.progress import inventory as notation_inventory
     return {"notation_progress": notation_inventory(db), "game_results": game_results, "phases": phases, "openings": dict(sorted(openings.items(), key=lambda item: -item[1]["games"])[:10]),
             "opening_report": opening_report, "analyzed_games": analyzed_games,
+            "overall_accuracy": round(sum(v["accuracy_sum"] for v in phases.values()) /
+                                      max(1, sum(v["moves"] for v in phases.values())), 1),
             "incomplete_theme_games": incomplete_themes,
             "ratings": ratings, "retained_labels": dict(retained_labels), "retained_traits": dict(retained_traits),
             "retained_moves": sum(retained_labels.values()), "owner_labels": dict(counts), "player_labels": {k: dict(v) for k, v in by_player.items()},

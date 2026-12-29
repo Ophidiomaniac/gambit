@@ -282,7 +282,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     : branch&&!branch.guided
     ? <section className="card coach-panel">
         <div className="row"><h2><TeacherIcon/> Coach · Exploration</h2></div>
-        {annotation?.body?<p className="lesson-content">{annotation.body}</p>:<p className="hint">{annotationError||"Coach is reviewing this move…"}</p>}
+        {annotation?.body?<p className="lesson-content" data-coach-speech>{annotation.body}</p>:<p className="hint">{annotationError||"Coach is reviewing this move…"}</p>}
         {annotationError&&<button onClick={()=>setBranch({...branch})}>Retry</button>}
       </section>
     : selectedMove&&lesson
@@ -296,14 +296,15 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             step===1&&["Tricky","Great","Brilliant","Book","Best","Excellent"].includes(selectedMove.label)?"What it creates":
             step===0&&["Book","Best","Excellent"].includes(selectedMove.label)?"Why this move works":
             step===0&&selectedMove.label!=="Blunder"?"What could be better":activeStep?.title?.replace(/ · Maia (\d+)/g," · $1 ELO")}</h3>
-          {activeStep?.human_pending?<p className="lesson-content">{humanText||"Coach is preparing this explanation…"}</p>:
+          {activeStep?.human_pending?<p className="lesson-content" data-coach-speech>{humanText||"Coach is preparing this explanation…"}</p>:
             <SavedCoachText key={String(runId)+":"+selectedMove.ply+":"+step+":"+lesson.model}
               id={String(runId)+":"+selectedMove.ply+":"+step+":"+lesson.model}
               className={activeStep?.section?"lesson-content coach-review-paragraph":"lesson-content"}
               text={(activeStep?.body??"").replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}/>}
-          <div className="coach-navigation"><button className={activeStep?.section&&activeStep.line_ready?"primary":""} disabled={!activeStep?.line_id||activeStep.line_ready===false} onClick={()=>{
+          <div className="coach-navigation"><button className={activeStep?.section&&activeStep.line_ready?"primary":""} disabled={!branch?.guided&&(!activeStep?.line_id||activeStep.line_ready===false)} onClick={()=>{
+            if(branch?.guided){returnGame();return;}
             const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
-          }}>Show line on board</button>
+          }}>{branch?.guided?"Return to game":"Show line on board"}</button>
           <button disabled={step===0} onClick={()=>void goStep(step-1)}>Previous</button><span aria-hidden="true">|</span>
           <button className="primary" disabled={humanLoading||(step>=steps.length-1&&steps.some(s=>s.human_rating!==undefined))}
             onClick={()=>void goStep(step+1)}>{humanLoading?"Loading…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore further":"Next"}</button></div>
@@ -353,7 +354,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
               {(["white","black"] as const).map(c=>{
                 const ply=row[c],m=ply?moves[ply-1]:undefined;
                 return ply?<button key={c} className={"review-history-move "+(!branch&&index===ply?"active":"")} onClick={()=>mainGo(ply)}>
-                  <span className="review-move-san">{positions[ply]?.san}</span> {m&&<span className="review-classification"><small className={quality(m.label)}><MoveSymbol label={m.label}/> {m.label}</small>{m.lines?.[0]?.depth ? <span className="review-depth" title="Stockfish search depth">({m.lines[0].depth})</span> : null}</span>}</button>:<span key={c} className="blank">-</span>;
+                  <span className="review-move-san">{positions[ply]?.san}</span> {m&&<span className="review-classification"><small className={quality(m.label)}><MoveSymbol label={m.label}/> {m.label}</small>{m.accuracy!==undefined&&<span className="review-accuracy" title="Gambit move accuracy">{m.accuracy.toFixed(1)}%</span>}{m.lines?.[0]?.depth ? <span className="review-depth" title="Stockfish search depth">({m.lines[0].depth})</span> : null}</span>}</button>:<span key={c} className="blank">-</span>;
               })}</div>)}
           </div>
         </section>

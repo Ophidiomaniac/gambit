@@ -343,3 +343,12 @@
 .watch-card-actions{display:flex;align-items:center;gap:8px;margin-top:auto;width:100%}
 .watch-delete{margin-left:auto;font-size:var(--type-compact);color:#ffb8b1}
 .watch-filter input{min-width:0;width:min(260px,100%)}
+
+.opening-reports{margin:20px 0}
+.opening-report-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.opening-report-columns .opening-report-group{min-width:0}
+.overall-accuracy{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:15px 0;color:#bde6d5}
+.overall-accuracy span{font-weight:750;color:#75dbb4}
+.review-accuracy{font-size:var(--type-small);color:#9fd4bf;white-space:nowrap}
+.review-classification{flex-wrap:wrap}
+@media(max-width:850px){.opening-report-columns{grid-template-columns:1fr;gap:8px}}

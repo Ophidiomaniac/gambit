@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
 
-from app.classification import CLASSIFIER_VERSION, classify, score_data
+from app.classification import CLASSIFIER_VERSION, classify, score_data, move_accuracy
 from app.database import get_db
 from app.models import Activity, AnalyzedMove, Game, GameAnalysis, utcnow
 from app.study_models import CoachPosition, StudyLine
@@ -393,7 +393,7 @@ def start_review(game_id: int, body: ReviewRequest, tasks: BackgroundTasks, db: 
             run = GameAnalysis(game_id=game_id, version=1, mode=body.mode)
             db.add(run)
         run.status, run.mode, run.total, run.completed, run.error = "pending", body.mode, len(moves), 0, None
-        run.settings = {**MODES[body.mode], "classifier": CLASSIFIER_VERSION}
+        run.settings = {**MODES[body.mode], "classifier": CLASSIFIER_VERSION, "move_accuracy_metric": "win-probability-v1"}
         if body.depth is not None:
             run.settings = {**run.settings, "depth": body.depth, "requested_depth": body.depth}
         db.commit()
@@ -455,7 +455,13 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
             for p in db.scalars(select(CoachPosition).where(CoachPosition.analysis_id == run_id,
                 CoachPosition.ply.in_(study.coached_plies(run_id))))}
         from ml.tactics.traits import stored_traits
-        result["moves"] = [{**{k: getattr(m, k) for k in ("ply", "fen_before", "fen_after", "san", "uci", "colour",
+        def accuracy(m):
+            if run.settings.get("move_accuracy_metric") != "win-probability-v1":
+                return {}
+            best = bool(m.lines and m.lines[0].get("uci") and m.lines[0]["uci"][0] == m.uci)
+            value = move_accuracy(m.before_score, m.after_score, m.colour == "white", m.forced, best)
+            return {"accuracy": value} if value is not None else {}
+        result["moves"] = [{**accuracy(m), **{k: getattr(m, k) for k in ("ply", "fen_before", "fen_after", "san", "uci", "colour",
             "move_number", "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")},
             "traits": stored_traits(m.fen_before, m.uci, " ".join((m.after_lines or [{}])[0].get("uci") or []))} for m in moves]
     return result

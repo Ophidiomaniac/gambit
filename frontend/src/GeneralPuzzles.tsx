@@ -131,7 +131,7 @@ export function GeneralPuzzles(){
         <button onClick={()=>void solution()}>Replay solution</button>}</div>
       {!preview&&puzzle.status==="active"&&<p className="hint puzzle-help-note">Retry as often as you like. An unaided solve after a mistake is worth 0. A hint, a mistake after a hint, and revealing the solution carry progressively larger penalties scaled to the puzzle's difficulty relative to your rating.</p>}
     </section><aside className="course-side"><section className="card course-coach"><h2>Training feedback</h2>
-      <p className="course-feedback" role="status">{puzzle.wrong_move?"That move misses the solution. Undo it when you're ready to try again.":
+      <p data-coach-speech className="course-feedback" role="status">{puzzle.wrong_move?"That move misses the solution. Undo it when you're ready to try again.":
         replyPosition?"Opponent is replying…":puzzle.status==="active"?puzzle.goal:
         puzzle.status==="solved"?(puzzle.accurate?"Sequence solved without help.":"Sequence solved after a retry or hint. It counts as solved, with no unaided accuracy credit."): "Solution revealed. Replay the full line to see the idea."}</p>
       {puzzle.status!=="active"&&<>

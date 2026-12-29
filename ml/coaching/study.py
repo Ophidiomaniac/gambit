@@ -212,7 +212,7 @@ def preserve_review_lines(played, alternative, facts):
         if first in board.legal_moves:
             side, first_san = ("White" if board.turn else "Black"), board.san(first)
             board.push(first)
-            line = f"In the suggested line, {side} can play {first_san}."
+            line = f"{side} can play {first_san}."
             if len(moves) > 1:
                 second = chess.Move.from_uci(moves[1])
                 if second in board.legal_moves and board.is_capture(second):
@@ -222,7 +222,7 @@ def preserve_review_lines(played, alternative, facts):
                     if not is_recapture:
                         played = [re.sub(r"\brecaptures\b", "captures", re.sub(r"\brecapture\b", "capture", line,
                                   flags=re.I), flags=re.I) for line in played]
-                    line = (f"In the suggested line, {side} can play {first_san}, then {next_side} can capture "
+                    line = (f"{side} can play {first_san}, then {next_side} can capture "
                             f"the {chess.piece_name(victim)} on {chess.square_name(second.to_square)} with {board.san(second)}.")
             if first_san not in " ".join(played) or ("capture" in line and board.san(second) not in " ".join(played)):
                 played.insert(min(1, len(played)), line)

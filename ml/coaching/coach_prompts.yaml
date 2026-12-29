@@ -135,23 +135,23 @@ examples:
     - Input pointers
       1. White played Nf7+.
       2. The knight forks the king on h8 and queen on d8.
-      3. Black can answer the check with Kg8 in the supplied line.
+      3. Black can answer the check with Kg8.
       4. White can then capture the queen on d8 with Nxd8.
       Output {"played":"White's Nf7+ forks the king on h8 and queen on d8. If Black escapes with Kg8, White can take the queen with Nxd8.","alternative":"The engine also prefers Nf7+."}
     - Input pointers
       1. White played a3.
-      2. Black can play e5 in the suggested line.
+      2. Black can play e5.
       3. White could instead play e4, controlling the centre.
-      4. Black can reply d5 to e4 in the suggested line.
+      4. Black can reply d5 to e4.
       Output {"played":"White's a3 leaves the centre unchanged, so Black can use the chance to play e5.","alternative":"White could instead play e4 to contest d5 and f5. Black can challenge that centre with d5."}
     - Input pointers
       1. Black's bishop on b4 pins the knight on c3 to the king on e1.
       2. The knight can still move along the pin if legal.
-      3. White can meet the pin with Bd2 in the supplied line.
-      Output {"played":"Black's bishop on b4 pins the c3 knight to the king on e1, so the knight cannot move if that exposes the king. White can meet the pin with Bd2 in the suggested line.","alternative":"The supplied evidence does not establish a stronger alternative."}
+      3. White can meet the pin with Bd2.
+      Output {"played":"Black's bishop on b4 pins the c3 knight to the king on e1, so the knight cannot move if that exposes the king. White can meet the pin with Bd2.","alternative":"The supplied evidence does not establish a stronger alternative."}
     - Input pointers
       1. Black can capture with ...Nxe4.
-      2. White can respond dxe4 in the line.
+      2. White can respond dxe4.
       3. The line does not prove a material win.
       Output {"played":"Black can capture on e4 with ...Nxe4, but White can respond dxe4. This line does not establish a material win.","alternative":"The supplied evidence gives no alternative."}
     - Keep each distinct tactical fact and move order. Merge duplicates only.
@@ -172,7 +172,11 @@ tasks:
       original position. For standout moves, explain their strengths.
       Preserve colours, squares, tactics, uncertainty and move order.
       Avoid bullets, repeated moves, repetitive "can play" sentences, filler
-      and unsupported claims. Vary natural phrasing, for example "Black can
+      and unsupported claims. Address the learner as "you" when their colour
+      is known. Describe hypothetical replies naturally with "can", "could"
+      or "if", without announcing engine or suggested lines. Never present a
+      hypothetical reply as something that happened in the game.
+      Vary natural phrasing, for example "Black can
       respond with..., and also has the option of..." only when the supplied
       engine lines support both choices.
   exploration:

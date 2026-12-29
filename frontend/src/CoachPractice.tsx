@@ -140,7 +140,7 @@ export function CoachPractice({tag,close}:{tag?:string;close:()=>void}){
           {!result&&<p>Find the strongest move for {item.colour}. Look for threats and the opponent's best reply.</p>}
           {result&&!result.correct&&<p>Review the explanation, then retry the position.</p>}
           {result?.correct&&!comment&&<p>You can explore further moves on the board. I'll explain each move you try.</p>}
-          {comment&&<p className="lesson-content" role="status">{comment}</p>}
+          {comment&&<p data-coach-speech className="lesson-content" role="status">{comment}</p>}
           {commentBusy&&<p className="hint">Coach is reviewing the move…</p>}
           {result?.correct&&<label className="switch"><input type="checkbox" checked={showLines} onChange={e=>setShowLines(e.target.checked)}/>Show lines</label>}
         </section>

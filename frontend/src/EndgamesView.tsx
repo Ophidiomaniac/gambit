@@ -93,7 +93,7 @@ export function EndgamesView(){
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
           {state.stage<5?<StudyChapters kind="endgame" lessonId={course.id} onPosition={setStudyPosition}
             stageIndex={state.stage} onStage={i=>void action(course,"open",i)} onNext={()=>void action(course,"next",state.stage)}/>:
-            <p className="course-feedback" role="status">{state.coach}</p>}
+            <p data-coach-speech className="course-feedback" role="status">{state.coach}</p>}
           {state.stage>=5&&<p className="hint">{state.stage>=7?"Challenge mode has no hints.":"Play the move on the board. The opponent replies automatically."}</p>}
           {state.attempts>0&&<p className="hint">Correct moves {state.correct} / {state.attempts}</p>}
           {state.done&&state.stage>=5&&state.stage<8&&<button className="primary" disabled={busy} onClick={()=>void action(course,"next",state.stage)}>Next stage</button>}

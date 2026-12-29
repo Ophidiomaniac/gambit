@@ -25,5 +25,5 @@ export function SavedCoachText({id, text, className}: {id: string; text: string;
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   }, [storageKey, text]);
-  return <p className={className}>{visible}</p>;
+  return <p className={className} data-coach-speech>{visible}</p>;
 }

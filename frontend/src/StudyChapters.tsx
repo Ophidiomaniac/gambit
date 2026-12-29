@@ -92,8 +92,8 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage,
         {study.chapters.map((c, i) => <option key={c.title} value={i}>{study.read.includes(i) ? "✓ " : ""}{c.title}</option>)}
       </select>
     </label>
-    <h4>{current.title}</h4>
-    {current.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+    <div data-coach-speech><h4>{current.title}</h4>
+    {current.paragraphs.map((p, i) => <p key={i}>{p}</p>)}</div>
     {study.audit_status === "ready" && <details className="study-audit">
       <summary>Stockfish checked the study lines · depth 12</summary>
       {study.audit_warnings.length ? <>
@@ -104,7 +104,7 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, onStage,
     {study.audit_status === "live" && <p className="hint">Stockfish checks practice moves and calculates optional example continuations.</p>}
     {study.audit_status === "pending" && <p className="hint">Stockfish is checking the study lines…</p>}
     {study.audit_status === "unavailable" && <button onClick={() => void retryCoach()}>Retry line checks</button>}
-    {coachParagraph && <div className="study-coach-note"><strong>Coach insight</strong>
+    {coachParagraph && <div className="study-coach-note" data-coach-speech><strong>Coach insight</strong>
       <p>{coachParagraph}</p></div>}
     {study.coach_status === "pending" && <p className="hint">Coach is preparing additional insights…</p>}
     {study.coach_status === "unavailable" && <button onClick={() => void retryCoach()}>Retry coach insights</button>}
