@@ -150,14 +150,14 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
       <div aria-busy={loading}>
         {!!entries.length&&<div className="library-table-wrap"><table className="library-table"><thead><tr>
           <th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Colour</th><th scope="col">Result</th>
-          <th scope="col" title="Full moves, including a final unpaired move">Moves</th><th scope="col">Rating Δ</th><th scope="col">Opening</th><th scope="col">Review</th>
+          <th scope="col" title="Full moves, including a final unpaired move">Moves</th><th scope="col">Rating Δ</th><th scope="col">Your accuracy</th><th scope="col">Opening</th><th scope="col">Review</th>
         </tr></thead><tbody>
           {entries.map(({game,key,opponent,rating,date,sourceName})=><tr key={key}>
             <td><time dateTime={date}>{date}</time></td>
             <td>{opponent} <small className="muted">({rating})</small></td>
             <td className="game-colour">{game.colour??"-"}</td>
             <td><span className={"result "+game.outcome}>{resultNames[game.outcome]??"-"}</span></td>
-            <td>{game.full_moves??"-"}</td><td>{ratingChange(game)}</td>
+            <td>{game.full_moves??"-"}</td><td>{ratingChange(game)}</td><td>{game.accuracy==null?"":game.accuracy.toFixed(1)+"%"}</td>
             <td>{game.opening??"-"}<br/><small className="muted">{sourceName}</small></td>
             <td>{gameAction(game)}</td>
           </tr>)}
@@ -172,10 +172,11 @@ export function GameLibrary({openGame,active}:{openGame:(id:number)=>void;active
               <span className={"result "+game.outcome}>{resultNames[game.outcome]??"-"}</span>
             </div>
             {game.opening&&<p className="mobile-game-opening" title={game.opening}>{game.opening}</p>}
-            <div className="mobile-game-stats">
+            <div className={"mobile-game-stats "+(game.accuracy!=null?"has-accuracy":"")}>
               <span><small>Colour</small><b className="game-colour">{game.colour??"-"}</b></span>
               <span><small>Moves</small><b>{game.full_moves??"-"}</b></span>
               <span><small>Rating Δ</small><b>{ratingChange(game)}</b></span>
+              {game.accuracy!=null&&<span><small>Your accuracy</small><b>{game.accuracy.toFixed(1)}%</b></span>}
             </div>
             <div className="mobile-game-footer">
               <div className="mobile-game-meta"><span>{sourceName}</span><time dateTime={date}>{date}</time></div>

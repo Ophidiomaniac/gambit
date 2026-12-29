@@ -138,3 +138,5 @@
 .library-analysis-depth p{margin:4px 0 0;color:var(--muted,#a6bdbb);font-size:.83rem;line-height:1.4}
 .library-analysis-depth select{width:auto;min-width:100px;flex-shrink:0}
 @media(max-width:540px){.library-analysis-depth{align-items:flex-start;flex-direction:column;gap:10px}}
+
+@media(max-width:850px){.mobile-game-stats.has-accuracy{grid-template-columns:repeat(4,minmax(0,1fr))}.mobile-game-stats.has-accuracy small{overflow-wrap:anywhere}}

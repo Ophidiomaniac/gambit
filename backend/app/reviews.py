@@ -1,3 +1,4 @@
+from collections import defaultdict
 import io
 import os
 import threading
@@ -457,6 +458,15 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
         from ml.tactics.traits import stored_traits
         result["accuracy"] = {side: accuracy_percent(m.label for m in moves if m.colour == side)
                               for side in ("white", "black")}
+        from ml.coaching.tactics import phase
+        phase_labels = defaultdict(list)
+        for move in moves:
+            phase_labels[(move.colour, phase(chess.Board(move.fen_before)))].append(move.label)
+        result["phase_accuracy"] = {
+            side: {name: accuracy_percent(phase_labels[(side, name)])
+                   for name in ("opening", "middlegame", "endgame")}
+            for side in ("white", "black")
+        }
         result["moves"] = [{**{k: getattr(m, k) for k in ("ply", "fen_before", "fen_after", "san", "uci", "colour",
             "move_number", "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")},
             "traits": stored_traits(m.fen_before, m.uci, " ".join((m.after_lines or [{}])[0].get("uci") or []))} for m in moves]

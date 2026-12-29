@@ -1,3 +1,4 @@
+from collections import defaultdict
 import hashlib
 import io
 import re
@@ -14,7 +15,8 @@ from sqlalchemy import select, func, case
 from sqlalchemy.orm import Session
 
 from app.database import get_db, engine
-from app.models import AccountGame, Activity, ChessAccount, Game, GameAnalysis, ImportJob, utcnow
+from app.models import AccountGame, Activity, AnalyzedMove, ChessAccount, Game, GameAnalysis, ImportJob, utcnow
+from app.classification import accuracy_from_counts
 from app.library_metrics import game_metrics, gambit_changes, rapid_changes
 
 router = APIRouter(prefix="/api/library", tags=["library"])
@@ -228,6 +230,16 @@ def games(account_id: int | None = None, colour: str | None = None, outcome: str
     rows = db.execute(query.order_by(Game.played_at.desc(), Game.id.desc()).offset(offset).limit(limit)).all()
     statuses = dict(db.execute(select(GameAnalysis.game_id, GameAnalysis.status).where(
         GameAnalysis.game_id.in_([g.id for g, _, _ in rows]))).all())
+    completed_ids = [game_id for game_id, status in statuses.items() if status == "complete"]
+    label_counts = defaultdict(dict)
+    if completed_ids:
+        for game_id, side, label, count in db.execute(
+            select(GameAnalysis.game_id, AnalyzedMove.colour, AnalyzedMove.label, func.count())
+            .join(AnalyzedMove, AnalyzedMove.analysis_id == GameAnalysis.id)
+            .where(GameAnalysis.game_id.in_(completed_ids))
+            .group_by(GameAnalysis.game_id, AnalyzedMove.colour, AnalyzedMove.label)
+        ):
+            label_counts[(game_id, side)][label] = count
     rapid = rapid_changes(db) if any(g.source == "chesscom" for g, _, _ in rows) else {}
     gambit = gambit_changes(db) if any(g.source == "bot" for g, _, _ in rows) else {}
     return {"total": total, "games": [
@@ -235,6 +247,8 @@ def games(account_id: int | None = None, colour: str | None = None, outcome: str
          "source": g.source, "played_at": g.played_at,
          "white": g.white, "black": g.black, "white_rating": g.white_rating, "black_rating": g.black_rating,
          "colour": link.colour if link else g.owner_colour, "outcome": link.outcome if link else g.owner_outcome,
+         "accuracy": accuracy_from_counts(label_counts.get((g.id, link.colour if link else g.owner_colour), {}))
+                     if statuses.get(g.id) == "complete" else None,
          "opening": g.opening, "rated": g.rated, "time_control": g.time_control, "url": g.url,
          **game_metrics(g, link, rapid, gambit)}
         for g, link, a in rows

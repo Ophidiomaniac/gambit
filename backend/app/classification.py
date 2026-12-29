@@ -293,3 +293,8 @@ def accurate_label(label):
 def accuracy_percent(labels):
     labels = list(labels)
     return round(100 * sum(accurate_label(label) for label in labels) / len(labels), 1) if labels else None
+
+
+def accuracy_from_counts(counts):
+    total = sum(counts.values())
+    return round(100 * sum(n for label, n in counts.items() if accurate_label(label)) / total, 1) if total else None

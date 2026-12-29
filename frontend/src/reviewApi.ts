@@ -9,7 +9,7 @@ import type { Annotation } from "./ContinuationLines";
 export type StudyLine={id:number;root_ply:number;kind:string;moves:string[];title:string;annotations?:Annotation[]|null};
 export type CoachStep={title:string;body:string;line_id:number|null;human_rating?:number;human_pending?:boolean;
   section?:string;page?:number;pages?:number;lines?:string[];line_ready?:boolean};
-export type ReviewDetail=ReviewRun & {accuracy?:{white:number|null;black:number|null};moves:ReviewedMove[];branches:StudyLine[];coaching:Record<string,{steps:CoachStep[];model:string}>};
+export type ReviewDetail=ReviewRun & {accuracy?:{white:number|null;black:number|null};phase_accuracy?:Record<"white"|"black",Record<"opening"|"middlegame"|"endgame",number|null>>;moves:ReviewedMove[];branches:StudyLine[];coaching:Record<string,{steps:CoachStep[];model:string}>};
 export async function reviewRequest<T>(path:string,body?:unknown):Promise<T>{
   const response=await fetch("/api/reviews/"+path,body===undefined?undefined:{
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)

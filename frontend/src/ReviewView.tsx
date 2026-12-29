@@ -371,7 +371,14 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><th key={c}>{c==="white"?"White":"Black"} {meta?.colour===c&&"(You)"}</th>)}
           </tr></thead><tbody><tr className="classification-accuracy"><th scope="row">Game accuracy</th>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><td key={c}>{run?.accuracy?.[c as "white"|"black"]==null?"-":run.accuracy[c as "white"|"black"]!.toFixed(1)+"%"}</td>)}
-            <td/></tr>{[{name:"Standout",labels:["Brilliant","Great","Tricky"]},{name:"Progress",labels:["Best","Excellent","Good","Book"]},{name:"Issues",labels:["Inaccuracy","Mistake","Miss","Blunder"]}].flatMap(group=>group.labels.map((label,i)=><tr key={label}><td><span className={quality(label)}><MoveSymbol label={label}/> {label}</span></td>
+            <td/></tr>
+            {(["opening","middlegame","endgame"] as const).map(phase=><tr className="classification-phase" key={phase}>
+              <th scope="row">{phase[0].toUpperCase()+phase.slice(1)} accuracy</th>
+              {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=>{
+                const value=run?.phase_accuracy?.[c as "white"|"black"]?.[phase];
+                return <td key={c}>{value==null?"-":value.toFixed(1)+"%"}</td>;
+              })}<td/></tr>)}
+            {[{name:"Standout",labels:["Brilliant","Great","Tricky"]},{name:"Progress",labels:["Best","Excellent","Good","Book"]},{name:"Issues",labels:["Inaccuracy","Mistake","Miss","Blunder"]}].flatMap(group=>group.labels.map((label,i)=><tr key={label}><td><span className={quality(label)}><MoveSymbol label={label}/> {label}</span></td>
             {(meta?.colour==="black"?["black","white"]:["white","black"]).map(c=><td key={c}><button disabled={!counts[c as "white"|"black"][label]} onClick={()=>{
               const found=[...moves.slice(index),...moves.slice(0,index)].find(m=>m.colour===c&&m.label===label);
               if(found)mainGo(found.ply);

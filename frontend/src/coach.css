@@ -139,3 +139,5 @@ button.compact{padding:5px 9px;font-size:var(--type-small)}
 .coach-speaking .knight-jaw{transform-box:fill-box;transform-origin:center;animation:knight-talk .22s ease-in-out infinite alternate}
 @keyframes knight-talk{to{transform:translateY(2px) rotate(-9deg)}}
 @media(prefers-reduced-motion:reduce){.coach-speaking .knight-jaw{animation:none}}
+
+.classification-table .classification-phase th,.classification-table .classification-phase td{font-size:var(--type-small);color:#adcbc0;padding:3px 5px}.classification-table .classification-phase th{text-align:left;padding-left:0}
