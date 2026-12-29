@@ -7,7 +7,7 @@ def phase(board):
     non_pawn = sum(VALUES[p] * len(board.pieces(p, colour))
                    for colour in (chess.WHITE, chess.BLACK)
                    for p in (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN))
-    if non_pawn <= 12:
+    if non_pawn <= 17:
         return "endgame"
     return "opening" if board.fullmove_number <= 10 else "middlegame"
 
