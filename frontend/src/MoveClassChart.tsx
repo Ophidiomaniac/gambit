@@ -1,5 +1,7 @@
 import React, { useId, useState } from "react";
 import type { Progress } from "./progressApi";
+import { symbols } from "./classifications";
+import { MoveSymbol } from "./Icon";
 
 const classes=["Blunder","Miss","Mistake","Inaccuracy","Good","Book","Excellent","Best","Great","Brilliant"];
 const colors=["#ed505d","#ef7045","#f49340","#e7ad49","#d5c562","#b7cf73","#8dce80","#60c69d","#42c4b6","#32d5c5"];
@@ -64,7 +66,12 @@ export function MoveClassChart({counts}:{counts:Progress["retained_labels"]}){
         {classes.map((label,i)=><g key={label}>
           <line x1={x(i)} x2={x(i)} y1={top} y2={bottom} stroke="#435156" strokeOpacity=".65"/>
           <line x1={x(i)} x2={x(i)} y1={bottom} y2={bottom+5} stroke="#718087"/>
-          <text className="class-axis-label" transform={`translate(${x(i)} ${bottom+14}) rotate(-38)`} textAnchor="end">{label}</text>
+          <g transform={`translate(${x(i)} ${bottom+14}) rotate(-38)`}>
+            {label==="Good"?<>
+              <g transform="translate(-45 -11)" color="#eef3f1"><MoveSymbol label="Good"/></g>
+              <text className="class-axis-label" textAnchor="end">{label}</text>
+            </>:<text className="class-axis-label" textAnchor="end">{symbols[label]} {label}</text>}
+          </g>
         </g>)}
         <path d={smoothPath(curve)} stroke={`url(#${id}line)`} strokeWidth="1.7" strokeLinecap="round" fill="none"/>
         {points.map((p,i)=><circle key={classes[i]} cx={p.x} cy={p.y} r="3.3" fill={colors[Math.round((i+1)/(classes.length+1)*(colors.length-1))]} stroke="#192629" strokeWidth="1"/>)}
