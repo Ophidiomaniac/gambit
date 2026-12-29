@@ -22,8 +22,8 @@ const pieces:Record<string,string>={K:"king",Q:"queen",R:"rook",B:"bishop",N:"kn
 function square(s:string){return files[s[0]]+" "+ranks[Number(s[1])]}
 export function speechText(text:string){
   return text
-    .replace(/\b(?:O|0)-(?:O|0)-(?:O|0)\b/g,"castle queenside")
-    .replace(/\b(?:O|0)-(?:O|0)\b/g,"castle kingside")
+    .replace(/\b(?:O|0)-(?:O|0)-(?:O|0)\b/g,"long castle")
+    .replace(/\b(?:O|0)-(?:O|0)\b/g,"short castle")
     .replace(/\b([KQRBN])([a-h1-8]{0,2})(x?)([a-h][1-8])(?:=([QRBN]))?([+#])?(?![\w])/g,
       (_,piece:string,origin:string,capture:string,to:string,promotion:string,check:string)=>{
         const from=origin?(" from "+[...origin].map(c=>files[c]||ranks[Number(c)]).join(" ")):"";
