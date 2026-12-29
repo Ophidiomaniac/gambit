@@ -358,7 +358,7 @@
 
 .stats-card-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .label-help-button{display:grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border-radius:50%;font-weight:750;color:#b6d8cb;font-size:var(--type-small)}
-.label-guide{width:min(510px,calc(100vw - 28px));max-height:min(75vh,720px);overflow:auto;padding:20px;border:1px solid #46605a;border-radius:14px;background:#192629;color:#e2eee7;box-shadow:0 12px 50px #0008}
+.label-guide{width:min(760px,calc(100vw - 28px));max-height:min(75vh,720px);overflow:auto;padding:20px;border:1px solid #46605a;border-radius:14px;background:#192629;color:#e2eee7;box-shadow:0 12px 50px #0008}
 .label-guide::backdrop{background:#07100db3}
 .label-guide-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;position:sticky;top:-20px;background:#192629;padding:10px 0;z-index:1}
 .label-guide-header button{padding:5px 9px;font-size:var(--type-small)}
