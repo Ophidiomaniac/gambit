@@ -103,7 +103,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       parts:current.parts.map(p=>({...p,text:withoutLabels(p.text)}))},memoryKey);
   },[data,index,memoryKey]);
   const scope=memoryKey.startsWith("self:")?"self:":"";
-  const key="gambit-board-read:"+scope+hash(memoryKey+"|"+index+"|"+(step?.text??"")+"|"+(step?.frames.at(-1)?.fen??""));
+  const key="gambit-board-read:"+scope+hash((narrationIdentity?"":"board-narration-v2|")+memoryKey+"|"+index+"|"+(step?.text??"")+"|"+(step?.frames.at(-1)?.fen??""));
   // Mark a step on entry, even if the user leaves before narration finishes.
   if(visits.current.key!==key){
     visits.current={key,first:autoAdvance?!visited.current.has(key):!seen("gambit-coach-countdown:"+scope+key)};
@@ -122,9 +122,9 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     if(!done){
       let voiceOff=false;
       try{voiceOff=localStorage.getItem("gambit-coach-voice")==="off"}catch{/* optional */}
-      const waitForSpeech=!!narrationIdentity&&!voiceOff&&
+      const waitForSpeech=!voiceOff&&
         "speechSynthesis" in window&&"SpeechSynthesisUtterance" in window;
-      // A theory slide can be queued behind another passage. Do not let the
+      // A board passage can be queued behind another passage. Do not let the
       // visual fallback finish and suppress its speech while it is waiting.
       if(waitForSpeech)return;
       // Speech drives the reveal when available. This also covers muted or
@@ -346,7 +346,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
         {step.line_step&&step.line_total? <small className="coach-line-count">{step.line_step} / {step.line_total}</small>:null}</span>}</h2>
       {onRegenerate&&<button onClick={onRegenerate}>Generate insight</button>}</div>}
     <div ref={root}><p key={key} className="lesson-content coach-writing-board board-lesson-chalk"
-      data-coach-speech data-coach-identity={narrationIdentity??(autoAdvance?("review:"+session+":"+key):memoryKey.startsWith("self:")?key:step.type==="breather"?key:undefined)} data-coach-source={step.text} data-coach-skip={finished||step.silent?"true":undefined}
+      data-coach-speech data-coach-identity={narrationIdentity??(autoAdvance?("review:"+session+":"+key):key)} data-coach-source={step.text} data-coach-skip={finished||step.silent?"true":undefined}
       data-coach-cues={narrationCues?JSON.stringify(narrationCues):undefined}
       data-coach-class={index===0?moveClass:undefined}
       data-coach-prosody={JSON.stringify(step.parts.map(p=>({tone:p.tone,markers:p.markers?.map(m=>m.kind)})))}
