@@ -257,13 +257,16 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None)
     after = before.copy(stack=False)
     after.push(move)
     name = color_name(side).capitalize()
-    verb = "played" if section == "played" and len(frames) == 1 else "can play"
-    if verb != "played" and side != prefix:
-        verb = "can reply with"
-    start = f"{name} {verb} {san}, moving the {chess.piece_name(piece.piece_type)} from {chess.square_name(src)} to {chess.square_name(dst)}"
+    actual = section == "played" and len(frames) == 1
+    if actual:
+        start = (f"{name} played {san}, moving the {chess.piece_name(piece.piece_type)} "
+                 f"from {chess.square_name(src)} to {chess.square_name(dst)}")
+    else:
+        start = (f"If {name} plays {san}, the {chess.piece_name(piece.piece_type)} moves "
+                 f"from {chess.square_name(src)} to {chess.square_name(dst)}")
     if before.is_capture(move):
         victim = chess.PAWN if before.is_en_passant(move) else before.piece_type_at(dst)
-        start += f" and capturing the {chess.piece_name(victim)}"
+        start += f" and captures the {chess.piece_name(victim)}" if not actual else f" and capturing the {chess.piece_name(victim)}"
     start += "."
     sacrifice = brilliant
     parts = [{"text": start, "squares": [chess.square_name(src), chess.square_name(dst)],
@@ -355,9 +358,10 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None)
                     continue
                 trade_seen.add(key)
                 outcome = "an even material balance" if trade["score"] == 0 else f"a gain of about {trade['score']/100:g} material points"
-                descriptions = [f"{turn} can {'play' if j == 0 else 'reply with'} {san_move}"
-                                for j, (turn, san_move, _, _, _) in enumerate(captures)]
-                text = "; ".join(descriptions) + f", leaving {outcome} for {name}."
+                descriptions = [f"{turn} can reply with {san_move}"
+                                for turn, san_move, _, _, _ in captures]
+                first_turn, first_san, _, _, _ = captures[0]
+                text = f"If {first_turn} plays {first_san}, " + "; ".join(descriptions[1:]) + f", leaving {outcome} for {name}."
                 add(text, [sq for _, _, a, z, _ in captures for sq in (a, z)],
                     [cue(a, z, k, j+1) for j, (_, _, a, z, k) in enumerate(captures)])
             elif len(viable) < 2:
@@ -406,19 +410,19 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None)
                 if singles:
                     descriptions, squares, arrows = [], [origin], []
                     for j, (reply, san_reply, assessment, captures) in enumerate(singles):
-                        label = chr(ord("a") + j)
+                        label = chr(ord("a") + j) if len(singles) > 1 else None
                         turn, san_capture, capture = captures[0]
-                        descriptions.append(f"({label}) {color_name(not side).capitalize()} can play {san_reply}, "
-                                            f"but {turn} can take with {san_capture}")
+                        descriptions.append(f"If {color_name(not side).capitalize()} plays {san_reply}, "
+                                            f"{turn} can take with {san_capture}")
                         squares.extend([reply.from_square, reply.to_square, capture.from_square, capture.to_square])
                         arrows.extend([cue(reply.from_square, reply.to_square, "move", label),
                                        cue(capture.from_square, capture.to_square,
                                            "trade_even" if assessment["score"] == 0 else "trade_gain", label)])
-                    add("; ".join(descriptions) + ".", squares, arrows)
+                    add(". ".join(descriptions) + ".", squares, arrows)
                 # A multi-capture exchange is one insight, with every move
                 # numbered on the same board, including the initiating move.
                 for reply, san_reply, assessment, captures in multiples:
-                    descriptions = [f"{color_name(not side).capitalize()} can play {san_reply}"]
+                    descriptions = [f"If {color_name(not side).capitalize()} plays {san_reply}"]
                     squares = [reply.from_square, reply.to_square]
                     arrows = [cue(reply.from_square, reply.to_square, "move", 1)]
                     for j, (turn, san_capture, capture) in enumerate(captures, 2):
@@ -503,13 +507,15 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None)
             final = state_key(b)
             if final not in trade_seen:
                 trade_seen.add(final)
-                descriptions = [f"{mover} can {'play' if i == 0 else 'reply with'} {notation}"
-                                for i, (mover, notation, _, _, _) in enumerate(sequence)]
+                descriptions = [f"{mover} can reply with {notation}"
+                                for mover, notation, _, _, _ in sequence]
                 starts_exchange = before.is_capture(move) and len(sequence) >= 1
                 net = result["score"] - (capture_value(before, move) if starts_exchange else 0)
                 beneficiary = color_name(not side if net > 0 else side).capitalize()
                 outcome = "an even exchange" if net == 0 else f"a material gain for {beneficiary}"
-                text = f"After {san}, " + "; ".join(descriptions) + f", leaving {outcome}."
+                first_mover, first_san, _, _, _ = sequence[0]
+                continuation = ("; " + "; ".join(descriptions[1:])) if len(sequence) > 1 else ""
+                text = f"After {san}, if {first_mover} plays {first_san}{continuation}, the result is {outcome}."
                 arrows = [cue(src, dst, "sacrifice" if sacrifice else "move", 1 if starts_exchange else None)]
                 squares = [src, dst]
                 for i, (_, _, _, source, target) in enumerate(sequence):

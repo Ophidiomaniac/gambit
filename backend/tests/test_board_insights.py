@@ -178,7 +178,7 @@ def test_prevention_omits_old_control_and_single_capture_lines():
     b = play("e4 e5 Nc3")
     lesson = exploration_lesson(b.fen(), b.parse_san("Bc5").uci(), "Good")[0]
     text = lesson["text"]
-    assert "White can play d4, but Black can take with Bxd4" in text
+    assert "If White plays d4, Black can take with Bxd4" in text
     assert "playing b4" not in text
     assert "After d4" not in text
     assert "checked sequence" not in text
@@ -232,7 +232,9 @@ def test_exchange_options_and_numbered_sequences_are_grouped():
     from ml.coaching.board_lesson import exploration_lesson
     b = chess.Board("4k3/8/8/1p6/r7/8/2B5/R3K3 w - - 0 1")
     parts = exploration_lesson(b.fen(), b.parse_san("Rxa4").uci(), "Good")[0]["parts"]
-    option = next(p for p in parts if any(a.get("label") == "a" for a in p["arrows"]))
+    option = next(p for p in parts if [a["kind"] for a in p["arrows"]] == ["move", "trade_gain"])
+    assert all(not a.get("label") for a in option["arrows"])
+    assert "If " in option["text"] and "(a)" not in option["text"]
     assert [a["kind"] for a in option["arrows"]] == ["move", "trade_gain"]
     exchange = next(p for p in parts if [a.get("label") for a in p["arrows"]] == ["1", "2", "3"])
     assert "material gain for White" in exchange["text"]

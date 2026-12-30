@@ -448,7 +448,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             onClick={()=>void goStep(step+1)}>{humanLoading?"Loading…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore further":"Next"}</button></div>
           {humanError&&<p className="hint">{humanError.includes("Maia")?"Predictions are unavailable right now.":humanError} {activeStep?.human_pending&&<button onClick={()=>setHumanRetry(n=>n+1)}>Retry</button>}</p>}
         </section>
-      : selectedMove&&!eligible ? null
+      : selectedMove&&!eligible ? <section className="card coach-panel">
+          <h2><TeacherIcon/> Coach</h2>
+          <p className="coach-writing-board" data-coach-speech data-coach-source="" data-coach-skip="true">
+            <span className="coach-writing-window finished"><span className="coach-writing-page"/></span>
+            <span className="coach-pointer-overlay" aria-hidden="true"/>
+          </p>
+        </section>
       : <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
           <p className="hint">{selectedMove?"No corrective lesson for this move.":
             working?"Coaching will be available after analysis.":

@@ -84,25 +84,44 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       step.parts.forEach((p,i)=>{if(offset>=n)chosen=i;n+=p.text.length+1});
       setPart(chosen);
     }
+    // Some speech engines never emit boundary events. Reveal continuously
+    // while an utterance is speaking, using boundaries to catch up when available.
+    let animation=0,revealed=0,limit=0,started=0,from=0;
+    function stopAnimation(){cancelAnimationFrame(animation);animation=0;}
+    function reveal(offset:number){
+      revealed=Math.max(revealed,Math.min(step.text.length,offset));
+      setVisible(revealed);choose(Math.max(0,revealed-1));
+    }
+    function tick(now:number){
+      const next=Math.min(Math.max(from,limit-1),from+Math.floor((now-started)/60));
+      if(next>revealed)reveal(next);
+      if(next<limit-1)animation=requestAnimationFrame(tick);
+    }
     function start(e:Event){
       const d=(e as CustomEvent<{element:Element;index:number;end:number}>).detail;
       if(!d||!root.current?.contains(d.element))return;
+      stopAnimation();
       speaking.current=true;completed.current=false;setFinished(false);setHover(null);
-      setVisible(Math.min(step.text.length,d.index));choose(d.index);
+      from=d.index;limit=d.end;revealed=d.index;started=performance.now();
+      setVisible(d.index);choose(d.index);
+      animation=requestAnimationFrame(tick);
     }
     function progress(e:Event){
-      const d=(e as CustomEvent<{element:Element;index:number}>).detail;
+      const d=(e as CustomEvent<{element:Element;index:number;finished:boolean}>).detail;
       if(!d||!root.current?.contains(d.element))return;
-      setVisible(v=>Math.max(v,Math.min(step.text.length,d.index)));choose(d.index);
+      if(d.finished)stopAnimation();
+      reveal(d.index);
     }
     function complete(e:Event){
       const d=(e as CustomEvent<{element:Element}>).detail;
       if(!d||!root.current?.contains(d.element))return;
+      stopAnimation();
       speaking.current=false;completed.current=true;setVisible(step.text.length);setFinished(true);remember(key);
     }
     function interrupt(e:Event){
       const d=(e as CustomEvent<{targets:Element[]}>).detail;
       if(!d?.targets.some(el=>root.current?.contains(el)))return;
+      stopAnimation();
       speaking.current=false;completed.current=true;
       setVisible(step.text.length);setFinished(true);setHover(null);remember(key);
     }
@@ -111,6 +130,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     window.addEventListener("gambit-coach-speech-progress",progress);
     window.addEventListener("gambit-coach-narration-complete",complete);
     return ()=>{
+      stopAnimation();
       window.removeEventListener("gambit-coach-interrupt",interrupt);
       window.removeEventListener("gambit-coach-speech-start",start);
       window.removeEventListener("gambit-coach-speech-progress",progress);
