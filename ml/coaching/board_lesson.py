@@ -610,7 +610,9 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
         old_origin = src if origin == dst else origin
         old_piece = before.piece_at(old_origin)
         old = set(before.attacks(old_origin)) if old_piece == own else set()
-        now = {s for s in after.attacks(origin) if influence_allowed(after, origin, s)}
+        # The vacated square is never a useful new influence target for this
+        # move. In particular, a retreating knight still attacks its origin.
+        now = {s for s in after.attacks(origin) if s != src and influence_allowed(after, origin, s)}
         added = now if origin == dst else now - old
         if origin == dst and before.is_castling(move):
             added = now
@@ -627,7 +629,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                 continue
             defense_reported.add(target)
             labels = [piece_name(after, sq) for sq in defenders]
-            add(f"The {piece_name(after, target)} is under attack and is protected by {names(labels)}.",
+            add(f"{piece_name(after, target).capitalize()} is under attack and is protected by {names(labels)}.",
                 [target] + defenders, [cue(sq, target, "defend") for sq in defenders])
         enemies = [s for s in sorted(added) if after.color_at(s) == (not side) and
                    after.piece_type_at(s) != chess.KING]
@@ -875,7 +877,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                 squares = [src, dst]
                 if defenders and dst not in defense_reported:
                     labels = names([piece_name(after, sq) for sq in defenders])
-                    text = (f"The {piece_name(after, dst)} is under attack and is protected by {labels}. "
+                    text = (f"{piece_name(after, dst).capitalize()} is under attack and is protected by {labels}. "
                             + text)
                     arrows.extend(cue(sq, dst, "defend") for sq in defenders)
                     squares.extend(defenders)
@@ -900,8 +902,10 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
     # Activity is a fallback for quiet moves only. Other observations already
     # explain captures, attacks, defences, checks and changes to lines.
     if len(parts) == 1 and not after.is_check() and not escaped and not before.is_capture(move) and not before.is_castling(move) and not move.promotion:
-        old_count = len(before.attacks(src))
-        new_count = len(after.attacks(dst))
+        # Compare influence on other squares only. The move's endpoints do
+        # not represent a gain or loss of useful activity.
+        old_count = len(set(before.attacks(src)) - {src, dst})
+        new_count = len(set(after.attacks(dst)) - {src, dst})
         if new_count != old_count:
             kind = chess.piece_name(piece.piece_type)
             intro = f"{name} played {san}" if actual else move_intro(name, san, line_ply)
@@ -919,7 +923,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
     # Mention new central influence only when no more specific insight exists.
     if len(parts) == 1 and not after.is_check() and not before.is_capture(move):
         center = [s for s in (chess.D4, chess.E4, chess.D5, chess.E5)
-                  if s in after.attacks(dst) and not before.is_attacked_by(side, s)
+                  if s != src and s in after.attacks(dst) and not before.is_attacked_by(side, s)
                   and not after.piece_at(s)]
         if center:
             relevant = {chess.Move.from_uci(uci).to_square for uci in top_replies()}

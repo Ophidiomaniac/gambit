@@ -35,3 +35,29 @@ def test_rook_file_and_outpost_are_contextual():
     after = board.copy()
     after.push(move)
     assert not any(t["theme"] == "Outpost" for t in positional_themes(board, after, move))
+
+def test_retreat_does_not_report_control_of_vacated_square(monkeypatch):
+    from ml.coaching import board_lesson
+    board = chess.Board("7k/8/8/8/4n3/3P4/8/K7 b - - 0 1")
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"d3e4"}))
+    step = board_lesson.exploration_lesson(board.fen(), "e4f6", None)[0]
+    assert "escaping the attack" in step["text"]
+    assert "central control of e4" not in step["text"]
+    assert not any(a["to"] == "e4" and a["kind"] in ("control", "defend")
+                   for part in step["parts"] for a in part["arrows"])
+
+
+def test_vacated_center_is_not_a_new_control_target(monkeypatch):
+    from ml.coaching import board_lesson
+    board = chess.Board("7k/8/8/8/4n3/8/8/K7 b - - 0 1")
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"d3e4"}))
+    step = board_lesson.exploration_lesson(board.fen(), "e4f6", None)[0]
+    assert "central control of e4" not in step["text"]
+    assert not any(a["to"] == "e4" and a["kind"] == "control"
+                   for part in step["parts"] for a in part["arrows"])
+
+def test_defense_sentence_has_one_article():
+    board = chess.Board("r6k/pp6/8/1P6/8/8/8/7K b - - 0 1")
+    step = exploration_lesson(board.fen(), "a7a6", None)[0]
+    assert "The black pawn on a6 is under attack" in step["text"]
+    assert "The the " not in step["text"]

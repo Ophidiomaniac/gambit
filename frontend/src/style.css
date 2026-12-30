@@ -287,3 +287,16 @@ main,.topbar{padding-inline:15vw}
 /* Keep bot navigation and sound controls the same size. */
 .bot-board-controls>button{width:36px;height:36px;min-height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .bot-board-controls .icon-control svg{width:16px;height:16px}
+
+.coach-legend{display:grid;gap:16px;margin-bottom:28px}
+.coach-legend .heading{margin-bottom:0}
+.coach-legend .card h2{margin-bottom:5px}
+.legend-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin-top:14px}
+.legend-item{display:flex;align-items:flex-start;gap:12px;min-width:0;padding:12px;border:1px solid #35484a;border-radius:10px;background:#1b292c}
+.legend-item strong{color:#e5efeb}.legend-item p,.legend-note p{color:#b4c5c2;font-size:var(--type-compact);line-height:1.45;margin:4px 0 0}
+.legend-marker{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:50%;background:#29213e}
+.legend-marker svg{width:24px;height:24px}
+.legend-arrow{width:62px;height:30px;flex:none;background:#718f81;border-radius:5px}
+.legend-note{margin-top:14px;padding:12px;border-left:3px solid #a57cc7;background:#252737;border-radius:4px}
+.legend-engine-swatch{width:28px;height:16px;border-radius:4px;flex:none}
+.coach-legend .quality{white-space:nowrap;flex:none}
