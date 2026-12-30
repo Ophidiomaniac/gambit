@@ -136,13 +136,16 @@ function installNarrator(){
     el.removeAttribute("data-narrating");
     narrationComplete(el,text,false,true);
   }
-  function stop(){
+  function stop(remember=true){
     // Invalidate callbacks before cancel(), which may synchronously fire events.
     generation++;
     clearTimeout(timer);timer=undefined;
     const old=active;active=null;
     synth.cancel();
-    if(old)markInterrupted(old.el,old.text);
+    if(old){
+      old.el.removeAttribute("data-narrating");
+      if(remember)markInterrupted(old.el,old.text);
+    }
     document.body.classList.remove("coach-speaking");
   }
   function interrupt(event:Event){
@@ -170,7 +173,11 @@ function installNarrator(){
     if(read(preference)==="off"){if(active)stop();return}
     if(active){
       const current=visibleText(active.el);
-      if(!active.el.isConnected||!current.startsWith(active.text)){stop()}
+      if(!active.el.isConnected||!current.startsWith(active.text)){
+        // React may replace a passage while its new position is loading.
+        // This is not a user interruption and must not mark it as read.
+        stop(false)
+      }
       else if(current!==active.text){active.text=current;active.changed=Date.now()}
     }
     if(!active){
@@ -318,7 +325,7 @@ function installNarrator(){
   return ()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener("gambit-voice-change",schedule);window.removeEventListener("gambit-coach-repeat",repeat);
     window.removeEventListener("gambit-coach-interrupt",interrupt);
     window.removeEventListener("pointerdown",scan);window.removeEventListener("keydown",scan);
-    synth.removeEventListener("voiceschanged",schedule);stop()};
+    synth.removeEventListener("voiceschanged",schedule);stop(false)};
 }
 
 // Occasional gestures are independent of audio and never run off screen.

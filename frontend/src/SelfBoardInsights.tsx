@@ -5,8 +5,11 @@ import type {InsightCue} from "./Board";
 import {interruptCoach} from "./coachNavigation";
 
 export function SelfBoardInsights({fen,previous,played,onCue,session,initialFen,history,label,reply,alternative,mate}:{session:string;initialFen?:string;history:string;fen:string;previous?:string;played?:string;label?:string;reply?:string;alternative?:string;mate?:number|null;onCue:(cue:InsightCue|null)=>void}){
-  const [result,setResult]=useState<BoardLessonData|null>(null),[error,setError]=useState("");
+  const [result,setResult]=useState<{key:string;data:BoardLessonData}|null>(null),[error,setError]=useState("");
   const [revision,setRevision]=useState(0),[loading,setLoading]=useState(false);
+  // Never mount the previous position's lesson under the new position's
+  // identity while the effect for the new request is still pending.
+  const requestKey=JSON.stringify([session,revision,fen,previous,played,initialFen,history,label,reply,alternative,mate]);
   const callback=useRef(onCue);callback.current=onCue;
   function regenerate(){
     if(!previous||!played)return;
@@ -18,12 +21,12 @@ export function SelfBoardInsights({fen,previous,played,onCue,session,initialFen,
     setLoading(!!previous&&!!played);
     if(previous&&played)void post<BoardLessonData>("board-insights",{fen,previous,played,initial_fen:initialFen,history:history?history.split(","):[],
         label,reply:reply?reply.split(","):[],alternative,mate},c.signal)
-      .then(r=>{if(!c.signal.aborted)setResult(r)})
+      .then(r=>{if(!c.signal.aborted)setResult({key:requestKey,data:r})})
       .catch(e=>{if(!c.signal.aborted)setError(e.message)})
       .finally(()=>{if(!c.signal.aborted)setLoading(false)});
     return ()=>{c.abort();callback.current(null)};
-  },[fen,previous,played,initialFen,history,revision,label,reply,alternative,mate]);
-  if(result?.steps.length)return <BoardLesson key={fen+":"+revision} data={result}
+  },[requestKey]);
+  if(result?.key===requestKey&&result.data.steps.length)return <BoardLesson key={requestKey} data={result.data}
     memoryKey={"self:"+session+":"+revision+":"+fen} onCue={onCue} onRegenerate={regenerate}/>;
   return <section className="card coach-panel"><div className="row"><h2>Board insights</h2>
     <button disabled={!previous||!played||loading} onClick={regenerate}>Generate insight</button></div>

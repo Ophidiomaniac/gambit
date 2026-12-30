@@ -96,3 +96,26 @@ test("successful speech completes only after the final utterance",()=>{
   assert.ok(f.events.some(e=>e.type==="gambit-coach-narration-complete"&&e.detail.spoken));
   f.dispose();
 });
+
+test("a replaced passage is not remembered as interrupted and the replacement speaks",()=>{
+  const f=fixture();f.advance(1000);
+  const old=f.elements[0];f.utterances[0].onstart();
+  old.isConnected=false;
+  f.elements[0]=new old.constructor(old.text);
+  f.win.dispatchEvent({type:"gambit-voice-change"});f.advance(1000);
+  assert.equal(f.utterances.length,2);
+  assert.equal(f.storage.has("gambit-coach-spoken"),false);
+  assert.ok(!f.events.some(e=>e.type==="gambit-coach-narration-complete"&&e.detail.interrupted));
+  f.dispose();
+});
+
+test("a changed passage on the same element is not marked as read",()=>{
+  const f=fixture();f.advance(1000);
+  f.utterances[0].onstart();
+  f.elements[0].text="Black played cxd4. The pawn captures on d4.";
+  f.win.dispatchEvent({type:"gambit-voice-change"});f.advance(1000);
+  assert.equal(f.utterances.length,2);
+  assert.match(f.utterances[1].text,/Black played/);
+  assert.equal(f.storage.has("gambit-coach-spoken"),false);
+  f.dispose();
+});
