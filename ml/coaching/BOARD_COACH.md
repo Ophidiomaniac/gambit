@@ -24,9 +24,10 @@ For either side, board lessons are available only for Good, Inaccuracy,
 Mistake, Miss, Blunder, Great, Brilliant and Tricky. Book, Best and Excellent
 have no coach explanation. Each step groups the effects of one move.
 For the learner's moves, one played reply and one alternate use up to eight
-plies per line. Opponent moves receive one lightweight board explanation.
-No reply search, sacrifice detection, or human-model requests are made for
-those explanations.
+plies per line. Opponent moves receive one current-move board explanation, including
+controls, threats, defenses, pins and capture exchanges. No continuation
+lessons, sacrifice detection, or human-model requests are made for those
+explanations.
 A separate Brilliant line is replayed from the original position when the
 played or alternate continuation contains a qualifying piece sacrifice.
 Only that replay marks the sacrifice. Human-model lines are added when their

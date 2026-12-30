@@ -243,7 +243,6 @@ def test_opponent_moves_are_single_step_without_search(client, monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("Opponent moves must not search continuations")
     monkeypatch.setattr(board_lesson, "build_lesson", forbidden)
-    monkeypatch.setattr(board_lesson, "trade_line", forbidden)
     monkeypatch.setattr(board_lesson, "sacrifice_in_line", forbidden)
     pgn = '[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 *'
     game = client.post("/api/library/games/import-pgn", json={"pgn": pgn, "colour": "white"}).json()
@@ -271,3 +270,13 @@ def test_opponent_moves_are_single_step_without_search(client, monkeypatch):
             response = client.get(f"/api/reviews/{run['id']}/insights/{ply}?human=true&board_only=true")
             assert response.json() == {"steps": [], "use_llm": False, "human_available": False}
     dependency.close()
+
+
+def test_opponent_current_move_has_full_evidence_without_extra_lines():
+    from ml.coaching.board_lesson import quick_lesson
+    b = chess.Board("4k3/8/8/1p6/r7/8/2B5/R3K3 w - - 0 1")
+    steps = quick_lesson(b.fen(), b.parse_san("Rxa4").uci())
+    assert len(steps) == 1 and "line" not in steps[0]
+    assert any([a.get("label") for a in p["arrows"]] == ["1", "2", "3"]
+               for p in steps[0]["parts"])
+    assert not any(a["kind"] == "sacrifice" for p in steps[0]["parts"] for a in p["arrows"])

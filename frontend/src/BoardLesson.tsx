@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import {TeacherIcon} from "./TeacherIcon";
+import {useChalkScroll} from "./useChalkScroll";
 import type {InsightCue} from "./Board";
 
 export type LessonFrame={fen:string;san:string|null;uci:string|null};
@@ -28,7 +29,8 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   const [visible,setVisible]=useState(0);
   const [countdown,setCountdown]=useState<number|null>(null);
   const cancelledCountdown=useRef<string|null>(null);
-  const root=useRef<HTMLDivElement>(null),speaking=useRef(false),completed=useRef(false);
+  const root=useRef<HTMLDivElement>(null),chalk=useRef<HTMLSpanElement>(null),speaking=useRef(false),completed=useRef(false);
+  useChalkScroll(chalk,visible,finished);
   const callbacks=useRef({onFrame,onCue});callbacks.current={onFrame,onCue};
   const step=data.steps[index];
   const key="gambit-board-read:"+hash(memoryKey+"|"+index+"|"+(step?.text??"")+"|"+(step?.frames.at(-1)?.fen??""));
@@ -159,7 +161,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     <div ref={root}><p key={key} className="lesson-content coach-writing-board board-lesson-chalk"
       data-coach-speech data-coach-source={step.text} data-coach-skip={finished?"true":undefined}
       data-coach-segments={JSON.stringify(step.parts.length?step.parts.map(p=>p.text):[step.text])}>
-      <span className="coach-writing-window finished"><span className="coach-writing-page">
+      <span ref={chalk} className={"coach-writing-window"+(finished?" finished":"")}><span className="coach-writing-page">
         {step.parts.length?step.parts.map((p,i)=>{
           const offset=step.parts.slice(0,i).reduce((n,x)=>n+x.text.length+1,0);
           const text=p.text.slice(0,Math.max(0,visible-offset));

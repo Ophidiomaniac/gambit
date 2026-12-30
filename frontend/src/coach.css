@@ -257,10 +257,10 @@ body[data-coach-teacher="male"]{
   [data-tapping]::before,.coach-speaking [data-narrating][data-tapping]::before{animation:none}
 }
 
-/* Four chalk lines are visible while writing. Completed text scrolls vertically. */
-.coach-writing-window{display:block;height:6em;line-height:1.5;overflow:hidden;scrollbar-width:none}
+/* Six chalk lines are visible. Longer text scrolls vertically. */
+.coach-writing-window{display:block;height:9em;line-height:1.5;overflow:hidden;scrollbar-width:none}
 .coach-writing-window::-webkit-scrollbar{display:none}
-.coach-writing-page{display:block;height:100%;column-count:1;column-gap:0;column-fill:auto;overflow-wrap:break-word}
+.coach-writing-page{display:block;height:auto;overflow-wrap:break-word}
 .coach-writing-pen{display:inline-block;width:1px;height:1em;vertical-align:bottom}
 .coach-writing-window.finished{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 .coach-writing-window.finished .coach-writing-page{height:auto;column-count:auto}

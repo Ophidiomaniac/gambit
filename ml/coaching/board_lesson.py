@@ -681,41 +681,15 @@ def exploration_lesson(before, uci, label):
 
 
 def quick_lesson(before, uci):
-    # Describe an actual move without searching any continuations.
+    # Explain the current move with the same board evidence as a learner move,
+    # without constructing played, alternate, human or Brilliant continuations.
     board = chess.Board(before)
     move = chess.Move.from_uci(uci)
     if move not in board.legal_moves:
         return []
-    side = board.turn
-    src, dst = move.from_square, move.to_square
-    piece = board.piece_at(src)
-    san = board.san(move)
-    text = (f"{color_name(side).capitalize()} played {san}, moving the "
-            f"{chess.piece_name(piece.piece_type)} from {chess.square_name(src)} to {chess.square_name(dst)}")
-    if board.is_capture(move):
-        victim = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(dst)
-        text += f" and capturing the {chess.piece_name(victim)}"
-    parts = [{"text": text + ".", "squares": [chess.square_name(src), chess.square_name(dst)],
-              "arrows": [cue(src, dst, "move")]}]
     after = board.copy(stack=False)
     f = frame(after, move)
-    if after.is_check():
-        parts.append({"text": "This gives checkmate." if after.is_checkmate() else "This gives check.",
-                      "squares": [chess.square_name(after.king(not side))], "arrows": []})
-    for origin, own in sorted(after.piece_map().items()):
-        if own.color != side:
-            continue
-        old_origin = src if origin == dst else origin
-        old = set(board.attacks(old_origin)) if board.piece_at(old_origin) == own else set()
-        added = {sq for sq in after.attacks(origin) if influence_allowed(after, origin, sq)}
-        if origin != dst:
-            added -= old
-        targets = sorted(sq for sq in added if after.color_at(sq) == (not side)
-                         and after.piece_type_at(sq) != chess.KING)
-        if targets:
-            subject = "It" if origin == dst else f"The {chess.piece_name(own.piece_type)} on {chess.square_name(origin)}"
-            parts.append({"text": f"{subject} attacks {names([piece_name(after, sq) for sq in targets])}.",
-                          "squares": [chess.square_name(sq) for sq in [origin] + targets],
-                          "arrows": [cue(origin, sq, "attack") for sq in targets]})
-    return [{"type": "move", "section": "opponent", "heading": "Move analysis",
-             "frames": [f], "parts": parts, "text": " ".join(p["text"] for p in parts)}]
+    step = move_step(board, move, [f], "played", board.turn, set())
+    step["section"] = "opponent"
+    step["heading"] = "Move analysis"
+    return [step]
