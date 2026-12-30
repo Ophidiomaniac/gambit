@@ -3,7 +3,7 @@ import {TeacherIcon} from "./TeacherIcon";
 import type {InsightCue} from "./Board";
 
 export type LessonFrame={fen:string;san:string|null;uci:string|null};
-type Part={text:string;squares:string[];arrows:InsightCue["arrows"]};
+type Part={text:string;squares:string[];arrows:InsightCue["arrows"];markers?:InsightCue["markers"]};
 export type LessonStep={type:"move"|"breather"|"reference"|"end";text:string;
   frames:LessonFrame[];line?:LessonFrame[];undo?:LessonFrame[][];parts:Part[]};
 export type BoardLessonData={steps:LessonStep[];use_llm:boolean;human_available?:boolean};
@@ -106,7 +106,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   useEffect(()=>{
     const active=hover!==null?hover:finished?null:part;
     const p=active===null?null:step?.parts[active],f=step?.frames.at(-1);
-    callbacks.current.onCue(!showing&&p&&f?{fen:f.fen,squares:p.squares,arrows:p.arrows}:null);
+    callbacks.current.onCue(!showing&&p&&f?{fen:f.fen,squares:p.squares,arrows:p.arrows,markers:p.markers}:null);
     return ()=>callbacks.current.onCue(null);
   },[step,part,hover,finished,showing]);
   function go(n:number){

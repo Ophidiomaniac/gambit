@@ -78,6 +78,103 @@ def hypothetical_capture(board, source, target, side):
         return None
     return trade_line(b, options[0])
 
+def viable_capture(board, source, target, side):
+    result = hypothetical_capture(board, source, target, side)
+    return result if result and result["score"] >= 0 else None
+
+
+def attacker_safe(board, square):
+    """Reject tactical cues when the attacker can be captured for a non-loss."""
+    for reply in board.legal_moves:
+        if reply.to_square != square or not board.is_capture(reply):
+            continue
+        result = trade_line(board, reply)
+        if result is None or result["score"] >= 0:
+            return False
+    return True
+
+
+def exposed_target(board, attacker, front, back, side):
+    """Can a legal move of the front piece expose a non-losing capture?"""
+    if board.turn == side:
+        return False
+    for reply in board.legal_moves:
+        if reply.from_square != front:
+            continue
+        b = board.copy(stack=False)
+        b.push(reply)
+        if b.piece_at(attacker) != board.piece_at(attacker) or b.color_at(back) != (not side):
+            continue
+        if viable_capture(b, attacker, back, side):
+            return True
+    return False
+
+
+def check_fork_targets(board, attacker, side):
+    """A checking fork must retain a viable target after every legal reply."""
+    if not board.is_check() or attacker not in board.checkers() or board.is_checkmate():
+        return []
+    king = board.king(not side)
+    targets = [s for s in board.attacks(attacker) if board.color_at(s) == (not side)
+               and s != king]
+    if not targets:
+        return []
+    seen = set()
+    for reply in board.legal_moves:
+        b = board.copy(stack=False)
+        b.push(reply)
+        if b.piece_at(attacker) != board.piece_at(attacker):
+            return []
+        viable = [s for s in targets if b.color_at(s) == (not side)
+                  and viable_capture(b, attacker, s, side)]
+        if not viable:
+            return []
+        seen.update(viable)
+    return [king] + sorted(seen) if seen else []
+
+
+def threat_for_move(board, side, move, legal=False):
+    """Assess one hypothetical move with the same conservative filters."""
+    b = board.copy(stack=False)
+    b.turn = side
+    b.ep_square = None
+    if not b.is_valid() or b.is_check() or (not legal and move not in b.legal_moves):
+        return None
+    checking = b.gives_check(move)
+    b.push(move)
+    if checking and b.is_checkmate():
+        b.pop()
+        return move, b.san(move), "mate", []
+    if b.is_check():
+        return None
+    targets = [s for s in b.attacks(move.to_square)
+               if b.color_at(s) == (not side) and b.piece_type_at(s) != chess.KING]
+    if len(targets) < 2:
+        return None
+    targets = [s for s in targets if viable_capture(b, move.to_square, s, side)]
+    if len(targets) < 2 or not attacker_safe(b, move.to_square):
+        return None
+    b.pop()
+    return move, b.san(move), "fork", sorted(targets)
+
+
+def next_move_threat(board, side):
+    """Find a concrete mate or sound fork if the side gets a spare move.
+
+    This is a hypothetical threat, not a forced continuation.
+    """
+    b = board.copy(stack=False)
+    b.turn = side
+    b.ep_square = None
+    if not b.is_valid() or b.is_check():
+        return None
+    for move in list(b.legal_moves):
+        result = threat_for_move(board, side, move, legal=True)
+        if result:
+            return result
+    return None
+
+
 def move_step(before, move, frames, section, prefix, trade_seen):
     side = before.turn
     src, dst = move.from_square, move.to_square
@@ -96,14 +193,29 @@ def move_step(before, move, frames, section, prefix, trade_seen):
     start += "."
     parts = [{"text": start, "squares": [chess.square_name(src), chess.square_name(dst)],
               "arrows": [cue(src, dst, "move")]}]
-    def add(text, squares, arrows):
-        parts.append({"text": text, "squares": list(dict.fromkeys(chess.square_name(s) for s in squares)),
-                      "arrows": arrows})
+    def add(text, squares, arrows, markers=None):
+        part = {"text": text, "squares": list(dict.fromkeys(chess.square_name(s) for s in squares)),
+                "arrows": arrows}
+        if markers:
+            part["markers"] = [{"square": chess.square_name(s), "kind": kind} for s, kind in markers]
+        parts.append(part)
     if after.is_check():
         king = after.king(not side)
         checkers = list(after.checkers())
-        add("This delivers checkmate." if after.is_checkmate() else "This gives check to the king.",
-            checkers + [king], [cue(s, king, "attack") for s in checkers])
+        if after.is_checkmate():
+            add("This delivers checkmate.", checkers + [king], [cue(s, king, "attack") for s in checkers])
+        else:
+            safe_checkers = [s for s in checkers if not any(
+                (r is None or r["score"] >= 0) for r in
+                (trade_line(after, m) for m in after.legal_moves if m.to_square == s and after.is_capture(m)))]
+            add("This gives check to the king.", safe_checkers + [king] if safe_checkers else [],
+                [cue(s, king, "attack") for s in safe_checkers])
+            for checker in safe_checkers:
+                targets = check_fork_targets(after, checker, side)
+                if targets:
+                    add(f"The checking piece forks {names([piece_name(after, s) for s in targets])}.",
+                        [checker] + targets, [cue(checker, s, "attack") for s in targets],
+                        [(checker, "fork")])
 
     legal_replies = list(after.legal_moves)
     threatened = {m.to_square for m in legal_replies if after.is_capture(m)}
@@ -128,14 +240,19 @@ def move_step(before, move, frames, section, prefix, trade_seen):
                 [origin] + friends, [cue(origin, s, "defend") for s in friends])
         enemies = [s for s in sorted(added) if after.color_at(s) == (not side) and
                    after.piece_type_at(s) != chess.KING]
-        for target in enemies:
-            trade = hypothetical_capture(after, origin, target, side)
-            if not trade or trade["score"] < 0:
-                continue
-            # Check whether the opponent can immediately take the attacker.
-            can_take = any(m.to_square == origin and after.is_capture(m)
-                           for m in legal_replies)
-            if can_take:
+        viable = {target: viable_capture(after, origin, target, side) for target in enemies}
+        viable = {target: result for target, result in viable.items() if result}
+        # A fork is useful only when the attacker cannot be taken for an
+        # equal or better exchange. Unknown exchanges are treated conservatively.
+        take_attacker = [m for m in legal_replies if m.to_square == origin and after.is_capture(m)]
+        unsafe = bool(viable) and any((result is None or result["score"] >= 0)
+                     for result in (trade_line(after, m) for m in take_attacker))
+        if len(viable) >= 2 and not unsafe:
+            targets = sorted(viable)
+            add(f"{subject} forks {names([piece_name(after, s) for s in targets])}.",
+                [origin] + targets, [cue(origin, s, "attack") for s in targets], [(origin, "fork")])
+        for target, trade in viable.items():
+            if unsafe:
                 continue
             if len(trade["moves"]) > 1:
                 kind = "trade_even" if trade["score"] == 0 else "trade_gain"
@@ -163,7 +280,7 @@ def move_step(before, move, frames, section, prefix, trade_seen):
                     if j == len(captures)-1:
                         text += f", leaving {outcome} for {name}"
                     add(text + ".", [source, target_square], [cue(source, target_square, k)])
-            elif not can_take:
+            elif len(viable) < 2:
                 add(f"{subject} attacks {piece_name(after,target)}.",
                     [origin, target], [cue(origin, target, "attack")])
         controlled = sorted(s for s in added if s != src and s in reachable and not after.piece_at(s))
@@ -234,14 +351,42 @@ def move_step(before, move, frames, section, prefix, trade_seen):
             continue
         if motif["attacker"]["colour"] != color_name(side) or signature in old_motifs:
             continue
+        if not attacker_safe(after, chess.parse_square(a)):
+            continue
         aa, ff, bb = map(chess.parse_square, (a, f, back))
         if motif["kind"] == "absolute_pin":
+            if not viable_capture(after, aa, ff, side):
+                continue
             text = f"The piece on {f} is pinned to the king on {back} by the piece on {a}."
         elif motif["kind"] == "skewer_candidate":
+            if not exposed_target(after, aa, ff, bb, side):
+                continue
             text = f"The piece on {f} stands in front of {back} on the attack from {a}, a possible skewer."
         else:
+            if not exposed_target(after, aa, ff, bb, side):
+                continue
             text = f"The piece on {f} shields the piece on {back} from the line on {a}, a relative pin candidate."
-        add(text, [aa, ff, bb], [cue(aa, ff, "attack")])
+        marker = "skewer" if motif["kind"] == "skewer_candidate" else "pin"
+        add(text, [aa, ff, bb], [cue(aa, ff, "attack")], [(ff, marker)])
+    # Show a concrete future threat separately from an existing attack.
+    # A mate threat is hypothetical: the opponent still has a move.
+    threat = next_move_threat(after, side)
+    previous_threat = threat_for_move(before, side, threat[0]) if threat else None
+    if threat and previous_threat != threat:
+        candidate, notation, kind, targets = threat
+        if kind == "mate":
+            text = f"If {name} gets another move, {notation} would be checkmate."
+            markers = []
+        else:
+            # Describe targets in the position after the hypothetical move.
+            future = after.copy(stack=False)
+            future.turn = side
+            future.ep_square = None
+            future.push(candidate)
+            text = f"If {name} gets another move, {notation} would fork {names([piece_name(future, s) for s in targets])}."
+            markers = [(candidate.to_square, "fork")]
+        add(text, [candidate.from_square, candidate.to_square] + targets,
+            [cue(candidate.from_square, candidate.to_square, "threat")], markers)
     if dst in threatened and piece.piece_type != chess.KING:
         replies = [m for m in legal_replies if m.to_square == dst and after.is_capture(m)]
         checked = [(reply, trade_line(after, reply)) for reply in replies]

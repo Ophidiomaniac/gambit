@@ -17,15 +17,16 @@ function point(sq:string,flipped:boolean){
   const x=files.indexOf(sq[0]),y=8-Number(sq[1]);
   return flipped?[7-x+.5,7-y+.5]:[x+.5,y+.5];
 }
-export type InsightCue = {squares:string[];arrows:{from:string;to:string;kind:"move"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"|"prevent"|"lost_control"}[];fen:string};
-const insightColors={move:"#f09a3e",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5",prevent:"#f09a3e",lost_control:"#ffffff"};
+export type InsightCue = {squares:string[];arrows:{from:string;to:string;kind:"move"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"|"prevent"|"lost_control"|"threat"}[];
+  markers?:{square:string;kind:"pin"|"fork"|"skewer"}[];fen:string};
+const insightColors={move:"#f09a3e",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5",prevent:"#f09a3e",lost_control:"#89949e",threat:"#ff705b"};
 export type ArrowTheme = "stockfish" | "high" | "mine";
 const arrowColors:Record<ArrowTheme,string[]> = {
   stockfish:["#167a50","#27965f","#4fae75"],
   high:["#7843bc","#9360cf","#ae83dc"],
   mine:["#008d92","#18a3a6","#52babb"]
 };
-function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish",color,corner=false}:{move:string;flipped:boolean;rank:number;warning?:boolean;narration?:boolean;theme?:ArrowTheme;color?:string;corner?:boolean}){
+function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish",color,corner=false,dashed=false}:{move:string;flipped:boolean;rank:number;warning?:boolean;narration?:boolean;theme?:ArrowTheme;color?:string;corner?:boolean;dashed?:boolean}){
   let [x,y]=point(move.slice(0,2),flipped),[tx,ty]=point(move.slice(2,4),flipped);
   const len=Math.hypot(tx-x,ty-y); if(!len)return null;
   const dx=(tx-x)/len,dy=(ty-y)/len,nx=-dy,ny=dx;
@@ -36,7 +37,12 @@ function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish
   const width=corner?Math.min(.15,head*.62):.21,shaft=.09;
   const bx=ex-dx*head,by=ey-dy*head;
   const pts=[[x+nx*shaft,y+ny*shaft],[bx+nx*shaft,by+ny*shaft],[bx+nx*width,by+ny*width],[ex,ey],[bx-nx*width,by-ny*width],[bx-nx*shaft,by-ny*shaft],[x-nx*shaft,y-ny*shaft]];
-  return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={color??(narration?"#f09a3e":warning?"#e45252":arrowColors[theme][rank])} opacity={narration ? .62 : warning ? .48 : [.78,.57,.40][rank]}/>;
+  const fill=color??(narration?"#f09a3e":warning?"#e45252":arrowColors[theme][rank]);
+  if(dashed)return <g opacity=".85">
+    <line x1={x} y1={y} x2={bx} y2={by} stroke={fill} strokeWidth=".15" strokeDasharray=".19 .12"/>
+    <polygon points={[[bx+nx*width,by+ny*width],[ex,ey],[bx-nx*width,by-ny*width]].map(p=>p.join(",")).join(" ")} fill={fill}/>
+  </g>;
+  return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={fill} opacity={narration ? .62 : warning ? .48 : [.78,.57,.40][rank]}/>;
 }
 function ArrowCross({from,to,flipped}:{from:string;to:string;flipped:boolean}){
   const [x,y]=point(from,flipped),[tx,ty]=point(to,flipped);
@@ -44,6 +50,20 @@ function ArrowCross({from,to,flipped}:{from:string;to:string;flipped:boolean}){
   return <g stroke="#ed5058" strokeWidth=".075" strokeLinecap="round">
     <line x1={cx-r} y1={cy-r} x2={cx+r} y2={cy+r}/>
     <line x1={cx-r} y1={cy+r} x2={cx+r} y2={cy-r}/>
+  </g>;
+}
+function TacticMarker({square,kind,flipped}:{square:string;kind:"pin"|"fork"|"skewer";flipped:boolean}){
+  const [x,y]=point(square,flipped);
+  const paths={
+    pin:"M8 3h8l-1 6 3 3v2H6v-2l3-3z M12 14v7",
+    fork:"M12 21V11 M12 15L5 8V3 M12 15l7-7V3 M12 11V3",
+    skewer:"M4 12h15 M15 8l4 4-4 4 M7 7v10 M11 8v8"
+  };
+  return <g transform={`translate(${x+.28} ${y-.28})`}>
+    <circle r=".19" fill="#29213e" stroke="#d1b4ff" strokeWidth=".035"/>
+    <g transform="translate(-.145 -.145) scale(.0121)" fill="none" stroke="#e7d6ff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d={paths[kind]}/>
+    </g>
   </g>;
 }
 export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free,badge,warningArrow,wrongSquare,hintSquare,focusSquare,moveDuration=190,arrowTheme="stockfish",badgeAtEdge=false,insightCue}:{
@@ -111,9 +131,10 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
     }))}
     {(!!arrows.length||!!warningArrow||!!cue?.arrow||!!visibleInsight?.arrows.length)&&<svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
       {visibleInsight?.arrows.map((a,i)=><React.Fragment key={i}>
-        <Arrow move={a.from+a.to} flipped={flipped} rank={0} color={insightColors[a.kind]} corner/>
+        <Arrow move={a.from+a.to} flipped={flipped} rank={0} color={insightColors[a.kind]} corner dashed={a.kind==="threat"}/>
         {(a.kind==="prevent"||a.kind==="lost_control")&&<ArrowCross from={a.from} to={a.to} flipped={flipped}/>}
       </React.Fragment>)}
+      {visibleInsight?.markers?.map((m,i)=><TacticMarker key={i} {...m} flipped={flipped}/>)}
       {cue?.arrow&&<Arrow move={cue.arrow} flipped={flipped} rank={0} narration/>}
       {warningArrow&&<Arrow move={warningArrow} flipped={flipped} rank={0} warning/>}
       {arrows.slice(0,3).map((m,i)=><Arrow key={i} move={m} rank={i} flipped={flipped} theme={arrowTheme}/>)}
