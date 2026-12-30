@@ -74,9 +74,9 @@ function DoneBadge(){
   </span>;
 }
 
-export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true,onRegenerate,moveClass,embedded=false}:{
+export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true,onRegenerate,moveClass,embedded=false,onFinished}:{
   data:BoardLessonData;locked?:boolean;onReturn?:()=>void;onRegenerate?:()=>void;previewReset?:number;
-  memoryKey?:string;title?:string;autoAdvance?:boolean;atActual?:boolean;moveClass?:string;embedded?:boolean;onFrame?:(frames:LessonFrame[])=>void;
+  memoryKey?:string;title?:string;autoAdvance?:boolean;atActual?:boolean;moveClass?:string;embedded?:boolean;onFinished?:()=>void;onFrame?:(frames:LessonFrame[])=>void;
   onPreview?:(frames:LessonFrame[])=>void;onCue:(cue:InsightCue|null)=>void
 }){
   const [index,setIndex]=useState(0),[part,setPart]=useState(0),[showing,setShowing]=useState(false);
@@ -141,6 +141,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     }
     return ()=>{clearTimeout(timer);clearInterval(interval)};
   },[key]);
+  useEffect(()=>{if(finished)onFinished?.()},[finished,onFinished]);
   const frameAllowed=step?.type!=="breather"||narratedKey===key;
   useEffect(()=>{
     if(!step||!frameAllowed)return;
