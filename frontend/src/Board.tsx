@@ -29,7 +29,8 @@ function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish
   let [x,y]=point(move.slice(0,2),flipped),[tx,ty]=point(move.slice(2,4),flipped);
   const len=Math.hypot(tx-x,ty-y); if(!len)return null;
   const dx=(tx-x)/len,dy=(ty-y)/len,nx=-dy,ny=dx;
-  const ex=tx,ey=ty;
+  const inset=corner ? .30 : .10;
+  const ex=tx-dx*inset,ey=ty-dy*inset;
   const head=corner?Math.min(.27,Math.hypot(ex-x,ey-y)*.48):.35;
   const width=corner?Math.min(.15,head*.62):.21,shaft=.09;
   const bx=ex-dx*head,by=ey-dy*head;

@@ -15,15 +15,18 @@ export function BoardLesson({data,onFrame,onCue,locked=false,onReturn,previewRes
   frameCallback.current=onFrame;cueCallback.current=onCue;
   const board=useRef<HTMLDivElement>(null),narrating=useRef(false);
   const [visible,setVisible]=useState(0);
+  const [speechRange,setSpeechRange]=useState<{start:number;end:number}|null>(null);
   const step=data.steps[index];
   const stepKey=index+":"+step?.type+":"+step?.text+":"+step?.frames.at(-1)?.fen;
   useEffect(()=>{
     if(!step)return;
+    setSpeechRange(null);
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){setVisible(step.text.length);return;}
     setVisible(0);
     let id=0,start=0;
     const parts=step.parts.length?step.parts.map(p=>p.text):[step.text];
     function draw(now:number){
+      if(narrating.current)return;
       if(!start)start=now;
       let elapsed=now-start,count=0,active=0;
       for(let i=0;i<parts.length;i++){
@@ -57,15 +60,32 @@ export function BoardLesson({data,onFrame,onCue,locked=false,onReturn,previewRes
   },[stepKey]);
   useEffect(()=>{setShowing(false)},[previewReset]);
   useEffect(()=>{
+    if(!speechRange)return;
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      setVisible(v=>Math.max(v,speechRange.end));return;
+    }
+    let id=0,startTime=0;
+    function reveal(now:number){
+      if(!startTime)startTime=now;
+      const n=Math.min(speechRange!.end,speechRange!.start+Math.floor((now-startTime)/84));
+      setVisible(v=>Math.max(v,n));
+      if(n<speechRange!.end)id=requestAnimationFrame(reveal);
+    }
+    id=requestAnimationFrame(reveal);
+    return ()=>cancelAnimationFrame(id);
+  },[speechRange]);
+  useEffect(()=>{
     function selectSpokenPart(index:number){
       let offset=0,chosen=0;
       (step?.parts??[]).forEach((p,i)=>{if(index>=offset)chosen=i;offset+=p.text.length+1});
       setPart(chosen);
     }
     function start(e:Event){
-      const d=(e as CustomEvent<{element:Element;index:number}>).detail;
+      const d=(e as CustomEvent<{element:Element;index:number;end:number}>).detail;
       if(!d||!board.current?.contains(d.element))return;
       narrating.current=true;
+      setVisible(v=>Math.max(v,Math.min(step.text.length,d.index)));
+      setSpeechRange({start:d.index,end:Math.min(step.text.length,d.end)});
       selectSpokenPart(d.index);
     }
     function progress(e:Event){
@@ -89,7 +109,8 @@ export function BoardLesson({data,onFrame,onCue,locked=false,onReturn,previewRes
   return <section className="card coach-panel board-lesson">
     <h2><TeacherIcon/> Coach</h2>
     <div ref={board}><p key={index+":"+step.text} className="lesson-content coach-writing-board board-lesson-chalk"
-      data-coach-speech data-coach-source={step.text}>
+      data-coach-speech data-coach-source={step.text}
+      data-coach-segments={JSON.stringify(step.parts.length?step.parts.map(p=>p.text):[step.text])}>
       <span className="coach-writing-window finished"><span className="coach-writing-page">
         {step.parts.length?step.parts.map((p,i)=>{
           const offset=step.parts.slice(0,i).reduce((n,x)=>n+x.text.length+1,0);

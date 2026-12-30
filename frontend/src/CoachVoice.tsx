@@ -127,6 +127,19 @@ function installNarrator(){
     const settled=Date.now()-state.changed>=800;
     const sentenceEnd=boundary?boundary.index+boundary[0].length:0;
     let length=sentenceEnd&&sentenceEnd<=240?sentenceEnd:0;
+    // Board lessons supply exact sentence boundaries. Chess notation such as
+    // f6. ends in a digit, so punctuation heuristics cannot split it safely.
+    const segments=state.el.getAttribute("data-coach-segments");
+    if(segments){
+      try{
+        const parts=JSON.parse(segments) as string[];
+        let end=0;
+        for(const part of parts){
+          end+=part.length+1;
+          if(end>state.offset){length=Math.min(rest.length,end-state.offset);break;}
+        }
+      }catch{/* fall back to ordinary sentence splitting */}
+    }
     if(!length&&rest.length>=110){
       const commas=[...rest.slice(0,220).matchAll(/,\s+(?=\S)/g)];
       const comma=commas.filter(m=>(m.index??0)>=35).at(-1);
@@ -156,7 +169,7 @@ function installNarrator(){
       utterance.rate=0.88;
       state.speaking=true;
       utterance.onstart=()=>{if(state.token===generation){
-        window.dispatchEvent(new CustomEvent("gambit-coach-speech-start",{detail:{element:state.el,index:state.offset}}));
+        window.dispatchEvent(new CustomEvent("gambit-coach-speech-start",{detail:{element:state.el,index:state.offset,end:state.offset+raw.length}}));
         progress(0);
         state.el.setAttribute("data-narrating","");document.body.classList.add("coach-speaking");
         lastSpoken={el:state.el,text:state.text};
