@@ -536,8 +536,11 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             safe_checkers = [s for s in checkers if not any(
                 (r is None or r["score"] >= 0) for r in
                 (trade_line(after, m) for m in after.legal_moves if m.to_square == s and after.is_capture(m)))]
-            add("This gives check to the king.", safe_checkers + [king] if safe_checkers else [],
-                [cue(s, king, "attack") for s in safe_checkers])
+            # SAN already includes "+" and speech reads it as "check".
+            # Keep the king's visual cue with the move without repeating it.
+            if safe_checkers:
+                squares.extend([*map(chess.square_name, safe_checkers), chess.square_name(king)])
+                move_arrows.extend(cue(s, king, "attack") for s in safe_checkers)
             for checker in safe_checkers:
                 targets = check_fork_targets(after, checker, side)
                 if targets:
@@ -871,7 +874,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                 add(text, squares, arrows)
     # Activity is a fallback for quiet moves only. Other observations already
     # explain captures, attacks, defences, checks and changes to lines.
-    if len(parts) == 1 and not escaped and not before.is_capture(move) and not before.is_castling(move) and not move.promotion:
+    if len(parts) == 1 and not after.is_check() and not escaped and not before.is_capture(move) and not before.is_castling(move) and not move.promotion:
         old_count = len(before.attacks(src))
         new_count = len(after.attacks(dst))
         if new_count != old_count:
@@ -936,7 +939,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
     for part in parts[1:]:
         if part["text"].startswith("If "):
             part["text"] = "Then, if " + part["text"][3:].replace(" plays ", " responds with ", 1)
-    silent = actual and len(parts) == 1 and parts[0]["text"] == f"{name} played {san}."
+    silent = actual and not after.is_check() and len(parts) == 1 and parts[0]["text"] == f"{name} played {san}."
     if silent:
         parts[0]["text"] = "This move is alright."
     return {"type": "move", "section": section, "frames": frames, "parts": parts, "silent": silent,

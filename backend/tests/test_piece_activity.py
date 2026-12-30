@@ -149,3 +149,13 @@ def test_capture_can_escape_king_attack_without_lost_control_distraction():
     assert "no longer controls" not in step["text"]
     assert any(a["from"] == "f3" and a["to"] == "e4" and a["kind"] == "attack"
                for part in step["parts"] for a in part["arrows"])
+
+
+def test_check_is_spoken_once_and_keeps_king_cue():
+    board = chess.Board("7k/8/8/8/8/8/4r3/K7 b - - 0 1")
+    step = exploration_lesson(board.fen(), board.parse_san("Re1+").uci(), None)[0]
+    assert "Re1+" in step["text"]
+    assert "gives check" not in step["text"]
+    assert not step["silent"]
+    assert any(a["to"] == "a1" and a["kind"] == "attack"
+               for part in step["parts"] for a in part["arrows"])
