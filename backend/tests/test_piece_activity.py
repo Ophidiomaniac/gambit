@@ -1,0 +1,149 @@
+import chess
+
+from ml.coaching.board_lesson import exploration_lesson
+from ml.coaching.piece_activity import (
+    advance_unmoved, initial_unmoved, history_unmoved, unmoved_positions,
+)
+
+
+def test_development_only_for_a_piece_known_to_be_unmoved():
+    board = chess.Board()
+    unmoved = initial_unmoved(board)
+    move = board.parse_san("Nc3")
+    text = exploration_lesson(board.fen(), move.uci(), None, unmoved)[0]["text"]
+    assert "developing the knight" in text
+    history = []
+    for san in ("Nc3", "a6", "Nb1", "a5"):
+        move = board.parse_san(san)
+        history.append(move.uci())
+        unmoved = advance_unmoved(board, move, unmoved)
+        board.push(move)
+    assert chess.B1 not in unmoved
+    assert history_unmoved(chess.STARTING_FEN, history, board.fen()) == unmoved
+    text = exploration_lesson(board.fen(), board.parse_san("Na3").uci(), None, unmoved)[0]["text"]
+    assert "more active position" in text
+    assert "developing" not in text
+
+
+def test_quiet_equal_activity_and_existing_insights_are_unchanged():
+    board = chess.Board()
+    text = exploration_lesson(board.fen(), board.parse_san("h3").uci(), None, initial_unmoved(board))[0]["text"]
+    assert text == "White played h3."
+    text = exploration_lesson(board.fen(), board.parse_san("e4").uci(), None, initial_unmoved(board))[0]["text"]
+    assert "opening lines" in text
+    assert "developing" not in text
+
+
+def test_castling_marks_rook_moved_and_unknown_history_stays_unknown():
+    board = chess.Board()
+    moves = [chess.Move.from_uci(u) for u in ("e2e4", "e7e5", "g1f3", "b8c6", "f1e2", "g8f6", "e1g1", "a7a6")]
+    states = unmoved_positions(board, moves)
+    assert chess.H1 not in states[7]
+    assert chess.E1 not in states[7]
+    assert history_unmoved("8/8/8/8/8/8/8/K6k w - - 0 1", [], board.fen()) is None
+
+
+def test_forks_exclude_pawns_and_report_legal_defenders():
+    from ml.coaching.board_lesson import exploration_lesson
+    board = chess.Board()
+    for san in ("e4", "e5", "Nf3", "Nc6"):
+        board.push_san(san)
+    step = exploration_lesson(board.fen(), board.parse_san("Nxe5").uci(), None)[0]
+    assert not any(m["kind"] == "fork" for p in step["parts"] for m in p.get("markers", []))
+
+    board = chess.Board("6k1/1p3r2/2b5/8/8/5N2/8/K7 w - - 0 1")
+    step = exploration_lesson(board.fen(), board.parse_san("Ne5").uci(), None)[0]
+    fork = next(p for p in step["parts"] if any(m["kind"] == "fork" for m in p.get("markers", [])))
+    assert "protected by" in fork["text"]
+    assert "positive exchange" in fork["text"] or "even exchange" in fork["text"]
+    assert "negative exchange" not in fork["text"]
+
+
+def test_defense_requires_a_non_losing_legal_recapture():
+    from ml.coaching.board_lesson import trade_line
+    from ml.coaching.board_insights import defense_survives
+
+    def score(board, move):
+        result = trade_line(board, move)
+        return result["score"] if result else None
+
+    board = chess.Board("r1bqk2r/2pp1ppp/p1n2n2/1pb1p3/3PP3/1BN2N2/PPP2PPP/R1BQK2R b KQkq - 0 1")
+    assert board.is_valid()
+    assert not defense_survives(board, chess.D1, chess.D4, chess.WHITE, score)
+    before = board.copy()
+    before.turn = chess.WHITE
+    before.remove_piece_at(chess.D4)
+    before.set_piece_at(chess.D2, chess.Piece(chess.PAWN, chess.WHITE))
+    step = exploration_lesson(before.fen(), "d2d4", None)[0]
+    assert not any("queen on d1 protects" in p["text"] for p in step["parts"])
+
+    safe = chess.Board("7k/8/8/4p3/3P4/5N2/8/3QK3 b - - 0 1")
+    assert defense_survives(safe, chess.D1, chess.D4, chess.WHITE, score)
+
+
+def test_losing_capture_is_not_an_attack_and_all_safe_defenders_are_named():
+    board = chess.Board("r6k/p7/8/1B6/8/8/8/7K b - - 0 1")
+    step = exploration_lesson(board.fen(), "a7a6", None)[0]
+    assert "under attack" not in step["text"]
+    assert "White can capture the pawn on a6" not in step["text"]
+
+    board = chess.Board("r6k/pp6/8/1P6/8/8/8/7K b - - 0 1")
+    step = exploration_lesson(board.fen(), "a7a6", None)[0]
+    text = step["text"]
+    assert "black pawn on a6 is under attack" in text
+    assert "black rook on a8" in text and "black pawn on b7" in text
+
+
+def test_retreat_explains_the_verified_attack_before_activity():
+    board = chess.Board()
+    for san in ("e4", "e5", "Nf3", "Nc6", "Bb5", "a6"):
+        board.push_san(san)
+    step = exploration_lesson(board.fen(), board.parse_san("Ba4").uci(), None)[0]
+    assert step["parts"][0]["text"].startswith("White played Ba4, escaping the attack by the black pawn on a6")
+    assert "less active" not in step["text"]
+    assert any(a["from"] == "a6" and a["to"] == "b5" for a in step["parts"][0]["arrows"])
+
+
+def test_unprofitable_attack_does_not_explain_a_retreat():
+    from ml.coaching.board_lesson import escaped_attack
+    board = chess.Board("7k/8/b7/1P6/8/8/8/1R5K w - - 0 1")
+    move = board.parse_san("b6")
+    after = board.copy()
+    after.push(move)
+    assert escaped_attack(board, after, move) is None
+
+
+def test_knight_bishop_recapture_is_an_even_exchange():
+    from ml.coaching.board_lesson import trade_line
+
+    board = chess.Board("7k/8/2r1b3/8/8/5N2/8/7K w - - 0 1")
+    board.push_san("Nd4")
+    board.turn = chess.WHITE
+    bishop_trade = trade_line(board, board.parse_san("Nxe6"))
+    rook_trade = trade_line(board, board.parse_san("Nxc6"))
+    assert bishop_trade["score"] == 0
+    assert rook_trade["score"] > 0
+    board.pop()
+    step = exploration_lesson(board.fen(), "f3d4", None)[0]
+    fork = next(p for p in step["parts"] if any(m["kind"] == "fork" for m in p.get("markers", [])))
+    assert "even exchange" in fork["text"]
+    assert "positive exchange" in fork["text"]
+
+
+def test_hanging_piece_shows_lost_defender_and_attacker_separately():
+    board = chess.Board("7k/8/2r1b3/8/3N4/8/8/7K b - - 0 1")
+    step = exploration_lesson(board.fen(), board.parse_san("Rc5").uci(), None)[0]
+    part = next(p for p in step["parts"] if "bishop on e6 is hanging" in p["text"])
+    arrows = part["arrows"]
+    assert any(a["from"] == "c6" and a["to"] == "e6" and a["kind"] == "hanging" for a in arrows)
+    assert any(a["from"] == "d4" and a["to"] == "e6" and a["kind"] == "attack" for a in arrows)
+    assert not any(a["from"] == "d4" and a["kind"] == "hanging" for a in arrows)
+
+
+def test_capture_can_escape_king_attack_without_lost_control_distraction():
+    board = chess.Board("7k/8/4N3/8/4r3/5K2/8/8 b - - 0 1")
+    step = exploration_lesson(board.fen(), board.parse_san("Rxe6").uci(), None)[0]
+    assert "capturing the knight and escaping the white king's attack" in step["text"]
+    assert "no longer controls" not in step["text"]
+    assert any(a["from"] == "f3" and a["to"] == "e4" and a["kind"] == "attack"
+               for part in step["parts"] for a in part["arrows"])

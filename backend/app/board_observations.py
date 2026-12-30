@@ -5,7 +5,7 @@ import os
 
 from ml.coaching import board_lesson
 
-VERSION = 2
+VERSION = 11
 _log = logging.getLogger(__name__)
 _pool = ThreadPoolExecutor(max_workers=max(1, min(8, int(os.environ.get(
     "GAMBIT_BOARD_INSIGHT_WORKERS", "4")))), thread_name_prefix="board-insight")
@@ -15,7 +15,7 @@ def prepare(move, learner_colour, rating=None, cancellation=None):
     if cancellation:
         cancellation.check()
     if move.colour != learner_colour:
-        steps = board_lesson.quick_lesson(move.fen_before, move.uci)
+        steps = board_lesson.quick_lesson(move.fen_before, move.uci, getattr(move, "unmoved", None))
         human_available = False
     else:
         lines = []
@@ -59,7 +59,12 @@ def prepare_missing(db, run_id, progress=None, cancellation=None):
     from ml.human import maia
 
     run = db.get(GameAnalysis, run_id)
-    colour = owner_colour(db, db.get(Game, run.game_id))
+    game = db.get(Game, run.game_id)
+    colour = owner_colour(db, game)
+    from app.reviews import parse_game
+    from ml.coaching.piece_activity import unmoved_positions
+    initial, played = parse_game(game.pgn)
+    unmoved_by_ply = unmoved_positions(initial, played)
     existing = set(db.scalars(select(BoardObservation.ply).where(
         BoardObservation.analysis_id == run_id, BoardObservation.version == VERSION)))
     moves = [snapshot(m) for m in db.scalars(select(AnalyzedMove).where(
@@ -70,6 +75,7 @@ def prepare_missing(db, run_id, progress=None, cancellation=None):
     rating = human_steps.current_rating(db) if colour and maia.status()["available"] else None
     futures = {}
     for move in moves:
+        move.unmoved = unmoved_by_ply[move.ply - 1] if 0 < move.ply <= len(unmoved_by_ply) else None
         if cancellation:
             cancellation.check()
         if progress:

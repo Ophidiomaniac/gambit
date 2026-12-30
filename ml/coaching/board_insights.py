@@ -7,7 +7,7 @@ import hashlib
 import chess
 from ml.coaching.board_tactics import ray_motifs
 
-VALUE = {chess.PAWN: 100, chess.KNIGHT: 320, chess.BISHOP: 330,
+VALUE = {chess.PAWN: 100, chess.KNIGHT: 320, chess.BISHOP: 320,
          chess.ROOK: 500, chess.QUEEN: 900, chess.KING: 20000}
 FILES = "abcdefgh"
 
@@ -137,6 +137,34 @@ def arrow(src, dst, kind):
     return {"from": chess.square_name(src), "to": chess.square_name(dst), "kind": kind}
 
 
+def defense_survives(board, defender, target, side, assess):
+    """Require this defender to recapture without losing material after every
+    legal capture of the target. Geometry alone is insufficient.
+    """
+    victim = board.piece_at(target)
+    if not victim or victim.color != side or victim.piece_type == chess.KING or board.turn == side:
+        return False
+    attacks = [m for m in board.legal_moves if m.to_square == target and board.is_capture(m)]
+    # A geometrical attack that loses material needs no defensive claim.
+    attacks = [m for m in attacks if (score := assess(board, m)) is not None and score >= 0]
+    if not attacks:
+        return False
+    for attack in attacks:
+        after = board.copy(stack=False)
+        value = VALUE[victim.piece_type]
+        if attack.promotion:
+            value += VALUE[attack.promotion] - VALUE[chess.PAWN]
+        after.push(attack)
+        replies = [m for m in after.legal_moves if m.from_square == defender
+                   and m.to_square == target and after.is_capture(m)]
+        if not replies:
+            return False
+        scores = [assess(after, reply) for reply in replies]
+        if not any(score is not None and score >= value for score in scores):
+            return False
+    return True
+
+
 def exchange_score(board, source, target, limit=160):
     """Best legal capture from source, then optional recaptures on target.
 
@@ -234,12 +262,18 @@ def move_insights(board, move, path):
         add("promotion", [square(dst)], move_arrow, promoted=chess.piece_name(move.promotion))
 
     targets = sorted(s for s in after.attacks(dst) if after.color_at(s) == (not side)
-                     and influence_allowed(after, dst, s))
+                     and influence_allowed(after, dst, s)
+                     and (score := exchange_score(after, dst, s)) is not None and score >= 0)
     if targets:
         labels = names([piece_name(after, s) for s in targets])
-        kind = "fork" if len(targets) >= 2 else "attack"
-        add(kind, [square(dst)] + [square(s) for s in targets],
-            [arrow(dst, s, "attack") for s in targets], targets=labels)
+        fork_targets = [s for s in targets if after.piece_type_at(s) in
+                        (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN)
+                        and (score := exchange_score(after, dst, s)) is not None and score >= 0]
+        kind = "fork" if len(fork_targets) >= 2 else "attack"
+        shown = fork_targets if kind == "fork" else targets
+        add(kind, [square(dst)] + [square(s) for s in shown],
+            [arrow(dst, s, "attack") for s in shown],
+            targets=names([piece_name(after, s) for s in shown]))
         for target in targets:
             gain = exchange_score(after, dst, target)
             if gain is not None and gain > 0 and after.piece_type_at(target) != chess.KING:
@@ -251,7 +285,9 @@ def move_insights(board, move, path):
     # Only highlight newly supported pieces, comparing the moving piece's
     # previous influence. Castling and promotion are handled by the board.
     old = set(before.attacks(move.from_square))
-    friends = [s for s in friends if s not in old]
+    friends = [s for s in friends if s not in old and after.piece_type_at(s) != chess.KING
+               and defense_survives(after, dst, s, side,
+                                    lambda b, m: exchange_score(b, m.from_square, m.to_square))]
     if friends:
         add("defend", [square(dst)] + [square(s) for s in friends],
             [arrow(dst, s, "defend") for s in friends],

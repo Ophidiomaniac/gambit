@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from "react";
 import {TeacherIcon} from "./TeacherIcon";
 import {useChalkScroll} from "./useChalkScroll";
 import type {InsightCue} from "./Board";
+import {exchangeFrames} from "./exchangeReplay";
 
 export type LessonFrame={fen:string;san:string|null;uci:string|null};
 type Part={text:string;squares:string[];arrows:InsightCue["arrows"];markers?:InsightCue["markers"]};
@@ -35,14 +36,50 @@ function hash(text:string){
 
 
 
-export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true}:{
-  data:BoardLessonData;locked?:boolean;onReturn?:()=>void;previewReset?:number;
+function DoneBadge(){
+  const ref=useRef<HTMLSpanElement>(null);
+  useEffect(()=>{
+    const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
+    const letters=Array.from(ref.current?.querySelectorAll("g")??[]);
+    let animation:Animation|undefined,stopped=false,last:SVGGElement|undefined;
+    function jump(){
+      if(stopped||motion.matches||!letters.length)return;
+      const choices=letters.filter(l=>l!==last);
+      const letter=choices[Math.floor(Math.random()*choices.length)]??letters[0];
+      last=letter;
+      if(typeof letter.animate!=="function")return;
+      animation=letter.animate([
+        {transform:"translateY(0)"},
+        {transform:"translateY(-5px)"},
+        {transform:"translateY(0)"}
+      ],{duration:340,easing:"ease-in-out"});
+      animation.onfinish=jump;
+    }
+    jump();
+    return ()=>{stopped=true;animation?.cancel()};
+  },[]);
+  return <span ref={ref} className="coach-done-badge" role="status" aria-label="Done!">
+    <svg viewBox="0 0 58 26" aria-hidden="true">
+      {Array.from("Done!").map((letter,i)=>{
+        const x=[8,19,29,39,49][i],dx=x-28;
+        const y=15+0.012*dx*dx;
+        const angle=Math.atan(0.024*dx)*180/Math.PI;
+        return <g key={i}><text x={x} y={y} textAnchor="middle"
+          transform={`rotate(${angle} ${x} ${y})`}>{letter}</text></g>;
+      })}
+    </svg>
+  </span>;
+}
+
+export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true,onRegenerate}:{
+  data:BoardLessonData;locked?:boolean;onReturn?:()=>void;onRegenerate?:()=>void;previewReset?:number;
   memoryKey?:string;title?:string;autoAdvance?:boolean;atActual?:boolean;onFrame?:(frames:LessonFrame[])=>void;
   onPreview?:(frames:LessonFrame[])=>void;onCue:(cue:InsightCue|null)=>void
 }){
   const [index,setIndex]=useState(0),[part,setPart]=useState(0),[showing,setShowing]=useState(false);
   const [hover,setHover]=useState<number|null>(null),[finished,setFinished]=useState(false);
   const [visible,setVisible]=useState(0);
+  const [replay,setReplay]=useState<{key:string;part:number;fen:string;arrow?:InsightCue["arrows"][number]}|null>(null);
   const [narratedKey,setNarratedKey]=useState<string|null>(null),[frameReadyKey,setFrameReadyKey]=useState<string|null>(null);
   // A review move owns its narration session. Changing the recorded move
   // remounts this component, so revisiting it narrates again.
@@ -84,14 +121,14 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       // unsupported speech engines without leaving the board blank.
       timer=setTimeout(()=>{
         if(speaking.current||completed.current)return;
-        let count=0,idx=0,wait=0;
+        let count=0,idx=0,waitUntil=0;
         const parts=step.parts.length?step.parts.map(p=>p.text):[step.text];
         interval=setInterval(()=>{
           if(speaking.current||completed.current){clearInterval(interval);return;}
-          if(wait>0){wait--;return;}
+          if(root.current?.querySelector("[data-coach-replaying]")||performance.now()<waitUntil)return;
           count=Math.min(step.text.length,count+1);setVisible(count);
           if(idx<parts.length-1&&count>=parts.slice(0,idx+1).reduce((a,p)=>a+p.length+1,0)){
-            idx++;setPart(idx);wait=9;
+            idx++;setPart(idx);waitUntil=performance.now()+100;
           }
           if(count>=step.text.length){
             clearInterval(interval);completed.current=true;setFinished(true);setNarratedKey(key);if(!autoAdvance)remember(key);
@@ -180,12 +217,53 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       window.removeEventListener("gambit-coach-narration-complete",complete);
     };
   },[key]);
+  // During a numbered exchange, preview each legal capture in order. Keep
+  // the recorded game untouched, then rewind before the next spoken part.
+  useEffect(()=>{
+    if(!step||finished||showing)return;
+    const p=step.parts[part],base=step.frames.at(-1);
+    const speech=root.current?.querySelector<HTMLElement>("[data-coach-speech]");
+    if(!p||!base||!speech)return;
+    const frames=exchangeFrames(base.fen,p.arrows,base.uci??undefined,p.text);
+    if(!frames.length)return;
+    speech.setAttribute("data-coach-replaying","");
+    let timer:ReturnType<typeof setTimeout>|undefined,cancelled=false;
+    function forward(i:number){
+      if(cancelled)return;
+      if(i<frames.length){
+        setReplay({key,part,fen:frames[i].fen,arrow:frames[i].arrow});
+        timer=setTimeout(()=>forward(i+1),2500);
+      }else rewind(frames.length-2);
+    }
+    function rewind(i:number){
+      if(cancelled)return;
+      if(i>=0){
+        setReplay({key,part,fen:frames[i].fen});
+        timer=setTimeout(()=>rewind(i-1),750);
+      }else{
+        setReplay(null);
+        speech!.removeAttribute("data-coach-replaying");
+        window.dispatchEvent(new Event("gambit-voice-change"));
+      }
+    }
+    forward(0);
+    return ()=>{
+      cancelled=true;clearTimeout(timer);
+      speech.removeAttribute("data-coach-replaying");
+      setReplay(null);
+      window.dispatchEvent(new Event("gambit-voice-change"));
+    };
+  },[key,part,finished,showing]);
   useEffect(()=>{
     const active=hover!==null?hover:finished?null:part;
     const p=active===null?null:step?.parts[active],f=step?.frames.at(-1);
-    callbacks.current.onCue(!showing&&p&&f?{fen:f.fen,squares:p.squares,arrows:p.arrows,markers:p.markers}:null);
+    const preview=replay&&replay.key===key&&replay.part===active?replay:null;
+    callbacks.current.onCue(!showing&&p&&f?{fen:f.fen,
+      previewFen:preview?.fen,squares:preview?[]:p.squares,
+      arrows:preview?(preview.arrow?[preview.arrow]:[]):p.arrows,
+      markers:preview?undefined:p.markers}:null);
     return ()=>callbacks.current.onCue(null);
-  },[step,part,hover,finished,showing]);
+  },[step,part,hover,finished,showing,replay,key]);
   useEffect(()=>{
     setCountdown(null);
     if(!autoAdvance||!finished||(step?.type==="breather"&&frameReadyKey!==key)||showing||locked||index>=data.steps.length-1||
@@ -220,9 +298,10 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   }
   if(!step)return null;
   return <section className="card coach-panel board-lesson">
-    <h2><TeacherIcon/> {title}
+    <div className="row"><h2><TeacherIcon/> {title}
       {autoAdvance&&step.heading&&<span className="coach-step-heading">{step.heading}
         {step.line_step&&step.line_total? <small className="coach-line-count">{step.line_step} / {step.line_total}</small>:null}</span>}</h2>
+      {onRegenerate&&<button onClick={onRegenerate}>Generate insight</button>}</div>
     <div ref={root}><p key={key} className="lesson-content coach-writing-board board-lesson-chalk"
       data-coach-speech data-coach-identity={autoAdvance?("review:"+session+":"+key):memoryKey.startsWith("self:")?key:step.type==="breather"?key:undefined} data-coach-source={step.text} data-coach-skip={finished?"true":undefined}
       data-coach-segments={JSON.stringify(step.parts.length?step.parts.map(p=>p.text):[step.text])}>
@@ -236,6 +315,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
             tabIndex={finished&&!showing?0:undefined}>{text}</span>{" "}</React.Fragment>:null;
         }):step.text.slice(0,visible)}
       </span></span><span className="coach-pointer-overlay" aria-hidden="true"/>
+      {finished&&narratedKey===key&&<DoneBadge/>}
     </p></div>
     <div className="coach-navigation">
       {(autoAdvance||locked)&&onReturn&&<button data-review-shortcut="return" disabled={autoAdvance&&atActual}

@@ -11,17 +11,17 @@ def play(sans):
 
 
 def test_fork_and_defense_are_board_derived():
-    b = play("e4 e5 Nf3 Nc6")
-    move = b.parse_san("Nxe5")
+    b = chess.Board("7k/5r2/2q5/8/8/5N2/8/K7 w - - 0 1")
+    move = b.parse_san("Ne5")
     steps = insights.move_insights(b, move, [move.uci()])
     fork = next(x for x in steps if x["kind"] == "fork")
-    assert {"e5", "c6", "d7", "f7"} <= set(fork["squares"])
-    assert {a["to"] for a in fork["arrows"]} == {"c6", "d7", "f7"}
+    assert {"e5", "c6", "f7"} <= set(fork["squares"])
+    assert {a["to"] for a in fork["arrows"]} == {"c6", "f7"}
     assert all(a["kind"] == "attack" for a in fork["arrows"])
     b = play("e4 e5 Nf3")
     move = b.parse_san("Nc6")
-    defense = next(x for x in insights.move_insights(b, move, []) if x["kind"] == "defend")
-    assert {"from": "c6", "to": "e5", "kind": "defend"} in defense["arrows"]
+    # Nxe5 loses the knight to Nxe5, so the pawn is not meaningfully attacked.
+    assert not any(x["kind"] == "defend" for x in insights.move_insights(b, move, []))
 
 
 def test_discovered_attack_and_legal_exchange():
@@ -227,7 +227,7 @@ def test_capture_explanation_keeps_hypothetical_move_arrow():
         if any(a["from"] == "e4" and a["to"] == "f5" for a in part["arrows"]):
             assert part["arrows"][0]["kind"] == "move"
             assert part["arrows"][0]["from"] == "d7"
-            assert "wins material" in part["text"]
+            assert "positive exchange for White" in part["text"]
             break
     else:
         raise AssertionError("Expected a capture of the offered bishop")
@@ -243,8 +243,13 @@ def test_exchange_options_and_numbered_sequences_are_grouped(monkeypatch):
     assert all(not a.get("label") for a in option["arrows"])
     assert "preventing " in option["text"] and "(a)" not in option["text"]
     assert [a["kind"] for a in option["arrows"]][-2:] == ["move", "trade_gain"]
+    # The original rook capture is already favourable for White; do not
+    # present Black's losing reply as an exchange opportunity.
+    assert not any([a.get("label") for a in p["arrows"]] == ["1", "2", "3"] for p in parts)
+    b = chess.Board("4k3/8/8/1p6/p7/8/2B5/R3K3 w - - 0 1")
+    parts = exploration_lesson(b.fen(), b.parse_san("Rxa4").uci(), "Good")[0]["parts"]
     exchange = next(p for p in parts if [a.get("label") for a in p["arrows"]] == ["1", "2", "3"])
-    assert "positive exchange for White" in exchange["text"]
+    assert "positive exchange for Black" in exchange["text"]
 
 
 def test_opponent_moves_are_single_step_without_search(client, monkeypatch):
@@ -297,7 +302,7 @@ def test_opponent_moves_are_single_step_without_search(client, monkeypatch):
 
 def test_opponent_current_move_has_full_evidence_without_extra_lines():
     from ml.coaching.board_lesson import quick_lesson
-    b = chess.Board("4k3/8/8/1p6/r7/8/2B5/R3K3 w - - 0 1")
+    b = chess.Board("4k3/8/8/1p6/p7/8/2B5/R3K3 w - - 0 1")
     steps = quick_lesson(b.fen(), b.parse_san("Rxa4").uci())
     assert len(steps) == 1 and "line" not in steps[0]
     assert any([a.get("label") for a in p["arrows"]] == ["1", "2", "3"]
@@ -439,7 +444,8 @@ def test_hypothetical_capture_does_not_repeat_the_movers_turn(monkeypatch):
     step = board_lesson.move_step(b, chess.Move.from_uci("e4e5"),
                                  frames, "alternative", chess.WHITE, set(), line_ply=11)
     assert "If White responds with exf6" not in step["text"]
-    assert "gets another turn to play exf6" in step["text"]
+    assert "If White captures with exf6" in step["text"]
+    assert "gets another turn" not in step["text"]
     assert "Black can reply with dxc3" in step["text"]
 
 
@@ -451,7 +457,7 @@ def test_hanging_piece_includes_discovered_exposure(monkeypatch):
     step = board_lesson.exploration_lesson(b.fen(), b.parse_san("Bc4").uci(), "Good")[0]
     hanging = next(p for p in step["parts"] if "rook on d1 is hanging" in p["text"])
     assert hanging["tone"] == "negative"
-    assert {"from": "d8", "to": "d1", "kind": "hanging"} in hanging["arrows"]
+    assert {"from": "d8", "to": "d1", "kind": "attack"} in hanging["arrows"]
     defended = chess.Board("3rk3/8/8/8/8/8/4R3/4K3 w - - 0 1")
     defended.push_san("Rd2")
     assert board_lesson.hanging_capture(defended, chess.D2) is None

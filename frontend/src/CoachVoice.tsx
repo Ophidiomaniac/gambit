@@ -161,6 +161,7 @@ function installNarrator(){
     if(!active)return;
     const state=active;
     if(state.speaking)return;
+    if(state.el.hasAttribute("data-coach-replaying")){schedule();return;}
     const rest=state.text.slice(state.offset);
     // Keep clauses together. In particular, never end a chunk on a
     // conjunction such as "or" or "and".
@@ -225,7 +226,7 @@ function installNarrator(){
         const heading=state.el.querySelector("h1,h2,h3,h4,h5,h6")?.textContent?.trim();
         const afterHeading=!!heading&&raw.trim().replace(/[.!?]$/,"")===heading.replace(/[.!?]$/,"");
         const boardLesson=!!state.el.closest(".board-lesson");
-        const pause=boardLesson?500:afterHeading?300:/\b(?:plays?|played|moves?|moved|captures?|repl(?:y|ies))\b/i.test(raw)?500:0;
+        const pause=boardLesson?100:afterHeading?300:/\b(?:plays?|played|moves?|moved|captures?|repl(?:y|ies))\b/i.test(raw)?300:0;
         clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;scan()},pause);
       };
       utterance.onerror=()=>{

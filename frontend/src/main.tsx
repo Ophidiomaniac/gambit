@@ -299,7 +299,7 @@ function App(){
           </div>
           {draft!==null&&<div className="editor">
             <p>Move any piece, or select a piece to place on the board.</p>
-            <div className="actions editor-actions"><button onClick={()=>setDraft(empty)}>Clear board</button></div>
+            <div className="actions editor-actions"><button onClick={()=>{setDraft(start.fen);setSelected(null);setTool("move")}}>Standard board</button><button onClick={()=>{setDraft(empty);setSelected(null)}}>Clear board</button></div>
             <div className="palette">{["move","erase",..."KQRBNPkqrbnp"].map(p=><button key={p} className={tool===p?"active":""} onClick={()=>{setTool(p);setSelected(null)}}>
               {p==="move"?"Move":p==="erase"?"Erase":<span className="palette-piece"><Piece piece={p}/></span>}</button>)}</div>
             <div className="actions"><label>Turn <select value={draft.split(" ")[1]} onChange={e=>setDraft(editFen(draft,{},e.target.value))}>
@@ -311,6 +311,10 @@ function App(){
         </section>
         <aside className="panels">
           {draft===null&&<TablebasePanel fen={fen} onMove={uci=>void play([uci])}/>}
+          {view==="analysis"&&draft===null&&boardInsights&&<SelfBoardInsights key={insightRun} session={insightRun} fen={fen}
+            initialFen={positions[0]?.fen} history={positions.slice(1,index).map(p=>p.uci).filter(Boolean).join(",")}
+            previous={index>0?positions[index-1]?.fen:undefined} played={positions[index]?.uci??undefined}
+            onCue={setSelfCue}/>}
           <section className="card engine-card board-engine-card">
             <div className="board-engine-heading"><h2>Engine analysis</h2>
               <div className="engine-picker" role="radiogroup" aria-label="Engine arrows on board">
@@ -354,9 +358,6 @@ function App(){
             })}
             {draft!==null&&<p className="engine-message">Apply a valid position to analyse.</p>}
           </section>
-          {view==="analysis"&&draft===null&&boardInsights&&<SelfBoardInsights key={insightRun} session={insightRun} fen={fen}
-            previous={index>0?positions[index-1]?.fen:undefined} played={positions[index]?.uci??undefined}
-            onCue={setSelfCue}/>}
           <section className="card history-card"><div className="row"><h2>Move history</h2>
             <div className="actions history-actions">
               <button title="Go to the start of the current move history" disabled={index===0&&draft===null} onClick={()=>{

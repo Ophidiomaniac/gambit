@@ -83,8 +83,14 @@ def explore_insights(analysis_id: int, body: ExploreRequest, db: Session = Depen
         run = db.get(GameAnalysis, analysis_id)
         mode = (run.settings or {}).get("coach_mode", "board")
         from ml.coaching import board_lesson
+        from ml.coaching.piece_activity import history_unmoved
+        from app.models import Game
+        from app.reviews import parse_game
+        initial, played = parse_game(db.get(Game, run.game_id).pgn)
+        history = [m.uci() for m in played[:body.root_ply]] + body.moves[:-1]
+        unmoved = history_unmoved(initial.fen(), history, before)
         if body.board_only:
-            return {"steps": board_lesson.exploration_lesson(before, move.uci(), None), "use_llm": False}
+            return {"steps": board_lesson.exploration_lesson(before, move.uci(), None, unmoved), "use_llm": False}
         data = exploration.context(before, move.uci())
         use_llm = mode == "llm" and not body.board_only
         if mode == "hybrid" and not body.board_only:
@@ -92,6 +98,6 @@ def explore_insights(analysis_id: int, body: ExploreRequest, db: Session = Depen
                                   lines=data["before_lines"], after_lines=data["lines"])
             use_llm = board_insights.use_language_model(mode, row)
         from ml.coaching import board_lesson
-        return {"steps": [] if use_llm else board_lesson.exploration_lesson(before, move.uci(), data["label"]),
+        return {"steps": [] if use_llm else board_lesson.exploration_lesson(before, move.uci(), data["label"], unmoved),
                 "use_llm": use_llm}
     return call(run)

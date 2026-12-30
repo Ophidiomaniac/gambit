@@ -26,7 +26,7 @@ def test_pin_and_fork_have_distinct_markers():
     assert "fork" in markers(fork)
 
 
-def test_future_mate_is_a_threat_not_a_current_attack():
+def test_spare_turn_mate_is_not_reported_as_a_current_insight():
     step = lesson("7k/8/5K2/6Q1/8/8/8/8 w - - 0 1", "Qg6")
-    assert any(a["kind"] == "threat" for p in step["parts"] for a in p["arrows"])
-    assert any("gets another move" in p["text"] for p in step["parts"])
+    assert not any("gets another move" in p["text"] for p in step["parts"])
+    assert not any(a["kind"] == "threat" for p in step["parts"] for a in p["arrows"])

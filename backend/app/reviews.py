@@ -116,6 +116,8 @@ def run_review(run_id, db_engine):
             run = db.get(GameAnalysis, run_id)
             game = db.get(Game, run.game_id)
             board, moves = parse_game(game.pgn)
+            from ml.coaching.piece_activity import unmoved_positions
+            unmoved_by_ply = unmoved_positions(board, moves)
             settings = dict(run.settings)
             settings["mode"] = run.mode
             settings.setdefault("coach_mode", "board")
@@ -164,6 +166,7 @@ def run_review(run_id, db_engine):
                     snapshot = SimpleNamespace(**{key: getattr(row, key) for key in (
                         "ply", "fen_before", "fen_after", "san", "uci", "colour", "move_number",
                         "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")})
+                    snapshot.unmoved = unmoved_by_ply[row.ply - 1]
                     progress.queue_insight()
                     observation = board_observations.submit(snapshot, colour, insight_rating, cancel)
                     insight_futures[observation] = row.ply

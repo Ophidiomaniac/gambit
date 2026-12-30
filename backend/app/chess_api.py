@@ -236,6 +236,8 @@ def analyse_stream(request: StreamRequest):
 class BoardInsightsRequest(PositionRequest):
     previous: str | None = Field(default=None, max_length=200)
     played: str | None = Field(default=None, max_length=5)
+    initial_fen: str | None = Field(default=None, max_length=200)
+    history: list[str] = Field(default_factory=list, max_length=500)
 
 
 @router.post("/board-insights")
@@ -255,5 +257,7 @@ def board_insights(request: BoardInsightsRequest):
         after.push(move)
         if after.fen() != board.fen():
             raise HTTPException(422, detail="Played move does not match position")
-        steps = exploration_lesson(before.fen(), move.uci(), None)
+        from ml.coaching.piece_activity import history_unmoved
+        unmoved = history_unmoved(request.initial_fen, request.history, before.fen())
+        steps = exploration_lesson(before.fen(), move.uci(), None, unmoved)
     return {"steps": steps, "use_llm": False}

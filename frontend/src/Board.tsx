@@ -18,9 +18,9 @@ function point(sq:string,flipped:boolean){
   const x=files.indexOf(sq[0]),y=8-Number(sq[1]);
   return flipped?[7-x+.5,7-y+.5]:[x+.5,y+.5];
 }
-export type InsightCue = {squares:string[];arrows:{from:string;to:string;label?:string;kind:"move"|"sacrifice"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"|"prevent"|"lost_control"|"hanging"|"threat"}[];
+export type InsightCue = {previewFen?:string;squares:string[];arrows:{from:string;to:string;label?:string;kind:"move"|"sacrifice"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"|"prevent"|"lost_control"|"hanging"|"threat"}[];
   markers?:{square:string;kind:"pin"|"fork"|"skewer"}[];fen:string};
-const insightColors={move:"#f09a3e",sacrifice:"#16b8b8",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5",prevent:"#f09a3e",lost_control:"#89949e",hanging:"#718da8",threat:"#ff705b"};
+const insightColors={move:"#f09a3e",sacrifice:"#16b8b8",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5",prevent:"#f09a3e",lost_control:"#89949e",hanging:"#4698f1",threat:"#ff705b"};
 export type ArrowTheme = "stockfish" | "high" | "mine";
 const arrowColors:Record<ArrowTheme,string[]> = {
   stockfish:["#167a50","#27965f","#4fae75"],
@@ -32,7 +32,7 @@ function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish
   const len=Math.hypot(tx-x,ty-y); if(!len)return null;
   const dx=(tx-x)/len,dy=(ty-y)/len,nx=-dy,ny=dx;
   const inset=corner ? .30 : .10;
-  if(corner){x+=dx*.19;y+=dy*.19;}
+  if(corner){x+=dx*.32;y+=dy*.32;}
   const ex=tx-dx*inset,ey=ty-dy*inset;
   const head=corner?Math.min(.27,Math.hypot(ex-x,ey-y)*.48):.35;
   const width=corner?Math.min(.15,head*.62):.21,shaft=.09;
@@ -69,9 +69,9 @@ function TacticMarker({square,kind,flipped}:{square:string;kind:"pin"|"fork"|"sk
     fork:"M12 21V11 M12 15L5 8V3 M12 15l7-7V3 M12 11V3",
     skewer:"M4 12h15 M15 8l4 4-4 4 M7 7v10 M11 8v8"
   };
-  return <g transform={`translate(${x+.28} ${y-.28})`}>
-    <circle r=".19" fill="#29213e" stroke="#d1b4ff" strokeWidth=".035"/>
-    <g transform="translate(-.145 -.145) scale(.0121)" fill="none" stroke="#e7d6ff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+  return <g transform={`translate(${x-.32} ${y-.32})`}>
+    <circle r=".18" fill="#29213e"/>
+    <g transform="translate(-.13 -.13) scale(.01083)" fill="none" stroke="#e7d6ff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
       <path d={paths[kind]}/>
     </g>
   </g>;
@@ -81,7 +81,8 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
   onSelect:(sq:string)=>void;onMove:(from:string,to:string)=>void;arrows:string[];free:boolean;warningArrow?:string|null;badge?:{square:string;label:string}|null;
   wrongSquare?:string|null;hintSquare?:string|null;focusSquare?:string|null;moveDuration?:number;arrowTheme?:ArrowTheme;badgeAtEdge?:boolean;insightCue?:InsightCue|null;
 }){
-  const pieces=squares(fen),ref=useRef<HTMLDivElement>(null),previous=useRef(fen);
+  const displayFen=insightCue?.fen===fen?(insightCue.previewFen??fen):fen;
+  const pieces=squares(displayFen),ref=useRef<HTMLDivElement>(null),previous=useRef(displayFen),previousBase=useRef(fen);
   const [cue,setCue]=useState<NarrationCue|null>(null);
   const cueTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   useEffect(()=>{
@@ -104,8 +105,9 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
   const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
   const columns=flipped?[...files].reverse():[...files];
   useLayoutEffect(()=>{
-    if(previous.current!==fen)interruptCoach("position");
-    const before=squares(previous.current);previous.current=fen;
+    if(previousBase.current!==fen)interruptCoach("position");
+    previousBase.current=fen;
+    const before=squares(previous.current);previous.current=displayFen;
     if(!ref.current||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     const gone=Object.keys(before).filter(s=>pieces[s]!==before[s]);
     const added=Object.keys(pieces).filter(s=>before[s]!==pieces[s]);
@@ -117,7 +119,7 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
       el.animate([{transform:`translate(${(fx-tx)*size}px,${(fy-ty)*size}px)`},{transform:"translate(0,0)"}],
         {duration:moveDuration,easing:"cubic-bezier(.2,.75,.25,1)"});
     }
-  },[fen]);
+  },[displayFen,fen]);
   const targets=new Set(info?.legal.filter(m=>m.uci.slice(0,2)===selected).map(m=>m.uci.slice(2,4)));
   const canDrag=(sq:string)=>!!pieces[sq]&&(free||!!info?.legal.some(m=>m.uci.slice(0,2)===sq));
   return <div className={"board"+(badgeAtEdge?" badges-at-edge":"")} ref={ref} aria-label="Chessboard">
