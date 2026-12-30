@@ -1,3 +1,4 @@
+from ml.curriculum.study_layout import active_stages
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -32,10 +33,10 @@ def catalog(db: Session = Depends(get_db)):
     progress = {e.event_key.removeprefix("course:"): e.details for e in db.scalars(
         select(Activity).where(Activity.kind == "course_progress"))}
     return easiest_first([{"id": l.id, "title": l.title, "colour": l.colour, "idea": l.idea, "difficulty": difficulty(l.id), "parent": GAMBIT_PARENTS.get(l.id),
-             "stage_total": len(curriculum.stages_for(l)),
+             "stage_total": len(active_stages("opening", l.id, len(curriculum.stages_for(l)))),
              "lesson_done": (l.id, "lesson") in done, "challenge_done": (l.id, "challenge") in done,
              "started": l.id in progress, "stage": progress.get(l.id, {}).get("stage", 0),
-             "completed": [int(k) for k,v in progress.get(l.id, {}).get("stages", {}).items() if v.get("done")]}
+             "completed": [int(k) for k,v in progress.get(l.id, {}).get("stages", {}).items() if v.get("done") and int(k) in active_stages("opening", l.id, len(curriculum.stages_for(l)))]}
             for l in COURSE])
 
 

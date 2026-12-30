@@ -49,14 +49,19 @@ def test_guided_learning_progress_and_challenge(client):
     catalog = client.get("/api/learning", params={"category": lesson.category}).json()
     assert lesson.id in {item["id"] for item in catalog}
     assert act("open")["stage"] == 0
-    for stage in range(5):
+    from ml.curriculum.study_layout import active_stages, next_stage
+    active = active_stages("concept", lesson.id, 9)
+    stage = 0
+    while stage < 5:
         state = act("next", stage)
-        assert state["stage"] == stage + 1
-    guided = state
-    for _ in range(guided["line_length"]):
-        guided = act("forward", 5)
-    assert guided["done"]
-    practice = act("next", 5)
+        stage = next_stage("concept", lesson.id, stage + 1, 9)
+        assert state["stage"] == stage
+    if 5 in active:
+        guided = state
+        for _ in range(guided["line_length"]):
+            guided = act("forward", 5)
+        assert guided["done"]
+    practice = act("next", 5) if 5 in active else state
     assert practice["hint"] and practice["stage"] == 6
     for move in compiled(lesson.examples[0])[2][::2]:
         practice = act("move", 6, move)
@@ -68,7 +73,7 @@ def test_guided_learning_progress_and_challenge(client):
     assert challenge["done"]
     assert act("next", 7)["stage"] == 8
     finished = act("next", 8)
-    assert len(finished["completed"]) == 9
+    assert set(finished["completed"]) == set(active)
     assert act("open")["stage"] == 8
     report = client.get("/api/coach/progress").json()
     assert report["training_progress"]["gambits_lessons"] == 1

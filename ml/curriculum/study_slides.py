@@ -217,12 +217,12 @@ def study_text_cues(board, text):
                 add(base + match.start(), base + match.end(), [name])
     return sorted(cues, key=lambda cue: (cue["start"], -cue["end"]))
 
-def case_chapter(case, definition):
+def case_chapter(case, definition, compact=False):
     board = chess.Board(case["fen"])
     start = board.copy(stack=False)
     positions = [{"fen": board.fen(), "san": None, "uci": None}]
     slides = [{"title": case["title"], "text": " ".join(dict.fromkeys((definition, case["teaching_point"]))), "position": 0},
-              {"title": "Read the position", "text": describe_position(board), "position": 0}]
+              {"title": "Read the position", "text": "" if compact else describe_position(board), "position": 0}]
     comparisons = {c["ply"]: c for c in case.get("comparisons", [])}
     for ply, uci in enumerate(case["moves"]):
         move = chess.Move.from_uci(uci)
@@ -249,29 +249,95 @@ def case_chapter(case, definition):
     for slide in slides:
         slide["text"] = re.sub(r"\s+", " ", slide["text"]).strip()
         position = chess.Board(positions[slide["position"]]["fen"])
-        slide["cues"] = study_text_cues(position, slide["text"])
+        if not compact:
+            slide["cues"] = study_text_cues(position, slide["text"])
     return {"title": case["title"], "paragraphs": [case["teaching_point"], "Study the position and follow the example one move at a time."],
             "positions": positions, "slides": slides, "question": None, "answer": None}
 
 
+def grouped_chapter(cases, definition, sentences, edges):
+    """Show each position and move once while retaining distinct branches and notes."""
+    from ml.curriculum.study_layout import position_key
+    positions, slides, indices = [], [], {}
+    local_moves = 0
+
+    def position(frame):
+        key = position_key(chess.Board(frame["fen"]))
+        if key not in indices:
+            indices[key] = len(positions)
+            positions.append(frame)
+        return key, indices[key]
+
+    def note(text, at, title):
+        fresh = []
+        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z])", text.strip()):
+            normalized = " ".join(sentence.lower().split())
+            if normalized and normalized not in sentences:
+                sentences.add(normalized)
+                fresh.append(sentence)
+        if fresh:
+            slides.append({"title": title, "text": " ".join(fresh), "position": at})
+
+    for case in cases:
+        chapter = case_chapter(case, definition, compact=True)
+        frames, original = chapter["positions"], chapter["slides"]
+        _, root = position(frames[0])
+        # The authored explanation belongs to this case's starting position.
+        note(original[0]["text"], root, case["title"])
+        for ply, frame in enumerate(frames[1:]):
+            before_key, before = position(frames[ply])
+            after_key, after = position(frame)
+            edge = (before_key, frame["uci"])
+            source_slide = original[ply + 2]
+            if edge in edges:
+                # Keep a distinct screened comparison even when the move was shown.
+                if " Compare the stronger continuation," in source_slide["text"]:
+                    comparison = "Compare the stronger continuation," + source_slide["text"].split(" Compare the stronger continuation,", 1)[1]
+                    note(comparison, after, "Compare the continuation")
+                continue
+            edges.add(edge)
+            slide = {**source_slide, "position": after, "before_position": before,
+                     "move_ply": len(edges)-1, "uci": frame["uci"]}
+            slides.append(slide)
+        # Generic balance reminders add no new teaching. Keep authored notes
+        # and concrete consequences, including intentional tactical comparisons.
+        conclusion = original[-1]["text"]
+        conclusion = conclusion.replace(
+            "The material balance is unchanged across the shown sequence. Compare the activity and king safety in the final position.", "")
+        _, final = position(frames[-1])
+        note(conclusion, final, "Connect the idea")
+    for slide in slides:
+        if "move_ply" not in slide:
+            slide["cues"] = study_text_cues(chess.Board(positions[slide["position"]]["fen"]), slide["text"])
+    return {"title": cases[0]["title"], "paragraphs": [definition, "Study the distinct continuations."],
+            "positions": positions, "slides": slides, "question": None, "answer": None}
+
+
 def chapters_for(kind, lesson_id):
-    cases = CONTENT.get("study_examples", {}).get(kind, {}).get(lesson_id)
-    if cases is None:
+    from ml.curriculum.study_layout import layout
+    plan = layout(kind, lesson_id)
+    if plan is None:
         return None
+    cases = CONTENT["study_examples"][kind][lesson_id]
     if kind == "endgame":
         definition = next(c[2] for c in CONTENT["endgames"]["courses"] if c[0] == lesson_id)
     else:
         items = CONTENT["openings"]["courses"] if kind == "opening" else CONTENT["concepts"]["lessons"]
         definition = next(c["idea"] for c in items if c["id"] == lesson_id)
-    return [case_chapter(case, definition) for case in cases]
+    sentences, edges = set(), set()
+    return [grouped_chapter([cases[i] for i in group], definition, sentences, edges) for group in plan[0]]
 
 
 def board_study_step(chapter, ply):
     """Build a single lesson move with the same evidence and arrows as board review."""
     positions = chapter.get("positions", [])
-    if not 0 <= ply < len(positions) - 1:
+    slide = next((s for s in chapter.get("slides", []) if s.get("move_ply") == ply), None)
+    if slide is None:
         raise ValueError("Invalid study move")
-    return _board_study_step(positions[ply]["fen"], positions[ply + 1]["uci"])
+    before = positions[slide.get("before_position", ply)]
+    after = positions[slide["position"]]
+    return _board_study_step(before["fen"], slide.get("uci", after["uci"]))
+
 
 
 @lru_cache(maxsize=2048)

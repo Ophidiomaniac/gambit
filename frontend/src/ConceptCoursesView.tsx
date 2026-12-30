@@ -21,7 +21,7 @@ export const conceptPaths = {
   structures: { title: "Pawn structures", description: "Understand pawn chains, isolated and hanging pawns, and passed-pawn plans." },
 };
 type Lesson = { stage_total?: number; track?: "play" | "counter"; difficulty: Difficulty; id: string; title: string; idea: string; started: boolean; stage: number; completed: number[] };
-type CourseState = { stage: number; stages: string[]; completed: number[]; fen: string; last_uci: string | null;
+type CourseState = { study_chapters?:Record<number,number[]>; hidden_stages?:number[]; stage: number; stages: string[]; completed: number[]; fen: string; last_uci: string | null;
   colour: "white" | "black"; done: boolean; cursor: number; line_length: number; attempts: number; correct: number;
   coach: string; reading: { title: string; body: string }[]; hint: string | null; wrong: boolean; unit: number; unit_count: number };
 type Action = "open" | "reset" | "next" | "move" | "forward" | "back" | "finish_study";
@@ -128,17 +128,17 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
           {hint && state.hint && <span className="hint">{state.hint}</span>}
         </div>
       </section><aside className="course-side">
-        <CourseStageList kind="concept" stages={state.stages} current={state.stage} completed={state.completed}
+        <CourseStageList kind="concept" stages={state.stages} current={state.stage} completed={state.completed} hidden={state.hidden_stages}
           busy={busy} onOpen={i => void action(lesson, "open", i)}/>
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
           {state.stage <= 5 ? <StudyChapters kind="concept" lessonId={lesson.id} onPosition={setStudyPosition} onCue={setStudyCue}
-            stageIndex={state.stage} onStage={i => void action(lesson, "open", i)} onNext={() => void action(lesson, state.stage === 5 ? "finish_study" : "next", state.stage)}/> : <>
+            stageIndex={state.study_chapters?undefined:state.stage} chapterIndices={state.study_chapters?.[state.stage]} onStage={i => void action(lesson, "open", i)} onNext={() => void action(lesson, state.stage === 5 ? "finish_study" : "next", state.stage)}/> : <>
             {state.reading.map(r => <div className="course-reading" data-coach-speech key={r.title}><h4>{lessonTitle(r.title)}</h4><p>{r.body}</p></div>)}
             <p data-coach-speech role="status" className={"course-feedback" + (state.wrong ? " wrong" : "")}>{state.coach}</p></>}
           {state.stage === 7 && !state.done && <p className="hint">Challenge mode has no hints. You can retry freely.</p>}
           {state.stage > 5 && (state.stage === 8 || state.done) && <button className="primary" disabled={busy}
             onClick={() => void action(lesson, "next", state.stage)}>{state.stage === 8 ? "Finish lesson" : "Next stage"}</button>}
-          {state.stage === 8 && state.completed.length === 9 && <p className="course-complete">Lesson completed.</p>}
+          {state.stage === 8 && state.completed.length === state.stages.length-(state.hidden_stages?.length??0) && <p className="course-complete">Lesson completed.</p>}
         </section>
       </aside></div>
     </>}

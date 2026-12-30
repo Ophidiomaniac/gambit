@@ -70,9 +70,10 @@ def catalog(db, category=None):
                 db.scalars(select(Activity).where(Activity.kind == "learning_progress"))}
     totals = {"exchange-workshop": len(WORKSHOP_STAGES), "strong-moves-masterclass": len(CALCULATION_STAGES),
               "self-analysis-masterclass": len(SELF_ANALYSIS_STAGES)}
-    return easiest_first([{"stage_total": totals.get(lesson.id, 9), "id": lesson.id, "category": lesson.category, "track": lesson.track, "title": lesson.title, "idea": lesson.idea, "difficulty": difficulty(lesson.id),
+    from ml.curriculum.study_layout import active_stages
+    return easiest_first([{"stage_total": len(active_stages("concept", lesson.id, totals.get(lesson.id, 9))), "id": lesson.id, "category": lesson.category, "track": lesson.track, "title": lesson.title, "idea": lesson.idea, "difficulty": difficulty(lesson.id),
              "started": lesson.id in progress, "stage": progress.get(lesson.id, {}).get("stage", 0),
-             "completed": [int(k) for k, v in progress.get(lesson.id, {}).get("stages", {}).items() if v.get("done")]}
+             "completed": [int(k) for k, v in progress.get(lesson.id, {}).get("stages", {}).items() if v.get("done") and int(k) in active_stages("concept", lesson.id, totals.get(lesson.id, 9))]}
             for lesson in LESSONS if category is None or lesson.category == category])
 
 
@@ -99,7 +100,8 @@ def view(lesson, at, state, data, feedback="", wrong=False):
             example.explanation if state["done"] else
             "Play the move that fits the plan." if at == 6 else "Apply the idea in this new position without a hint.")
         reading = []
-    return {"stage": at, "stages": list(STAGES), "completed": [int(k) for k, v in data["stages"].items() if v.get("done")],
+    from ml.curriculum.study_layout import navigation, display_stages, active_stages
+    return {**navigation("concept", lesson.id), "stage": at, "stages": display_stages("concept", lesson.id, STAGES), "completed": [int(k) for k, v in data["stages"].items() if v.get("done") and int(k) in active_stages("concept", lesson.id, len(STAGES))] ,
             "fen": board.fen(), "last_uci": last, "colour": "white" if root.turn else "black",
             "done": state["done"], "cursor": state["cursor"], "line_length": len(line),
             "attempts": state["attempts"], "correct": state["correct"], "coach": coach,
@@ -129,7 +131,9 @@ def session(db, lesson_id, action, stage=None, move=None, reflection=None):
             db.add(row)
             db.flush()
         data = upgrade(row.details)
+        from ml.curriculum.study_layout import next_stage, active_stages
         at = data["stage"] if stage is None else stage
+        if 0 <= at < len(STAGES): at = next_stage("concept", lesson_id, at, len(STAGES))
         if not 0 <= at < len(STAGES):
             raise CoachError(422, "Invalid learning stage")
         state = {**fresh(), **data["stages"].get(str(at), {})}
@@ -154,7 +158,7 @@ def session(db, lesson_id, action, stage=None, move=None, reflection=None):
             if not state["done"]:
                 raise CoachError(422, "Complete this stage first")
             data["stages"][str(at)] = state
-            at = min(at + 1, len(STAGES) - 1)
+            at = next_stage("concept", lesson_id, at+1, len(STAGES))
             state = {**fresh(), **data["stages"].get(str(at), {})}
         elif action == "move":
             if at not in (6, 7) or state["done"] or not move:
@@ -193,7 +197,7 @@ def session(db, lesson_id, action, stage=None, move=None, reflection=None):
             raise CoachError(422, "Unknown learning action")
         data["stages"][str(at)] = state
         data["stage"] = at
-        if all(data["stages"].get(str(i), {}).get("done") for i in range(len(STAGES))):
+        if all(data["stages"].get(str(i), {}).get("done") for i in active_stages("concept", lesson_id, len(STAGES))):
             event_key = "learning-complete:" + lesson_id
             if not db.scalar(select(Activity.id).where(Activity.event_key == event_key)):
                 db.add(Activity(event_key=event_key, kind="learning_lesson_completed", count=1,

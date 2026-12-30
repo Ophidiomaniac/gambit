@@ -10,8 +10,8 @@ import { StudyChapters, type StudyPosition } from "./StudyChapters";
 import { CourseStageList } from "./CourseStageList";
 import { TablebasePanel } from "./TablebasePanel";
 
-type Course={difficulty:Difficulty;colour:"white"|"black";id:string;title:string;idea:string;started:boolean;stage:number;completed:number[]};
-type State={stage:number;stages:string[];completed:number[];fen:string;last_uci:string|null;done:boolean;
+type Course={difficulty:Difficulty;colour:"white"|"black";id:string;title:string;idea:string;started:boolean;stage:number;completed:number[];stage_total?:number};
+type State={study_chapters?:Record<number,number[]>;hidden_stages?:number[];stage:number;stages:string[];completed:number[];fen:string;last_uci:string|null;done:boolean;
   unit:number;unit_count:number;attempts:number;correct:number;coach:string;plan:string;hint:string|null};
 const groups=[
   {title:"Mating techniques",description:"Coordinate your king and pieces to confine the defender and recognise mating patterns.",
@@ -76,8 +76,8 @@ export function EndgamesView(){
           <h3>{g.title}</h3><p className="hint">{g.description}</p>
           <div className="opening-grid">{courses.filter(c=>g.ids.includes(c.id)).map(c=><article className="lesson-item" key={c.id}>
             <h4>{c.title}</h4><p className="hint">{c.idea}</p><DifficultyBadge difficulty={c.difficulty}/>
-            <div className="course-card-bottom"><span>{c.completed.length}/9 stages</span>
-              <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===9?0:undefined)}>{c.completed.length===9?"Revisit":c.started?"Resume":"Start"}</button></div>
+            <div className="course-card-bottom"><span>{c.completed.length}/{c.stage_total??9} stages</span>
+              <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===(c.stage_total??9)?0:undefined)}>{c.completed.length===(c.stage_total??9)?"Revisit":c.started?"Resume":"Start"}</button></div>
           </article>)}</div>
         </section>)}
     </section>:<>
@@ -91,11 +91,11 @@ export function EndgamesView(){
           {hint&&<span className="hint">Consider {state.hint}</span>}</div>
       </section><aside className="course-side">
         <TablebasePanel fen={state.stage<5?studyPosition?.fen??state.fen:state.fen}/>
-        <CourseStageList kind="endgame" stages={state.stages} current={state.stage} completed={state.completed}
+        <CourseStageList kind="endgame" stages={state.stages} current={state.stage} completed={state.completed} hidden={state.hidden_stages}
           busy={busy} onOpen={i=>void action(course,"open",i)}/>
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
           {state.stage<5?<StudyChapters key={state.stage} kind="endgame" lessonId={course.id} onPosition={setStudyPosition} onCue={setStudyCue}
-            chapterIndices={[[0],[1],[2],[3,5],[4]][state.stage]} onNext={()=>void action(course,"next",state.stage)}/>:
+            chapterIndices={state.study_chapters?.[state.stage]??[[0],[1],[2],[3,5],[4]][state.stage]} onNext={()=>void action(course,"next",state.stage)}/>:
             <p data-coach-speech className="course-feedback" role="status">{state.coach}</p>}
           {state.stage>=5&&<p className="hint">{state.stage>=7?"Challenge mode has no hints.":"Play the move on the board. The opponent replies automatically."}</p>}
           {state.attempts>0&&<p className="hint">Correct moves {state.correct} / {state.attempts}</p>}

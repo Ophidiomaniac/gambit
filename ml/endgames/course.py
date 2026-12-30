@@ -75,7 +75,8 @@ def view(course, stage, state, data, feedback=""):
     if stage in (5, 6) and not state["done"] and not board.is_game_over():
         opts = analysis(board.fen())
         if opts: expected = board.san(chess.Move.from_uci(opts[0][0]))
-    return {"stage": stage, "stages": list(STAGES), "completed": [int(k) for k,v in data["stages"].items() if v["done"]],
+    from ml.curriculum.study_layout import navigation, display_stages, active_stages
+    return {**navigation("endgame", course[0]), "stage": stage, "stages": display_stages("endgame", course[0], STAGES), "completed": [int(k) for k,v in data["stages"].items() if v["done"] and int(k) in active_stages("endgame", course[0], len(STAGES))] ,
             "fen": board.fen(), "last_uci": last, "done": state["done"], "unit": state["unit"],
             "unit_count": len(positions(course, stage, state)), "attempts": state["attempts"], "correct": state["correct"],
             "coach": feedback or state.get("feedback") or TECHNIQUES.get(course[0], course[2]),
@@ -93,7 +94,9 @@ def session(db, course_id, action, stage=None, uci=None):
             db.add(row)
             db.flush()
         data = upgrade(row.details, endgame=True)
+        from ml.curriculum.study_layout import next_stage, active_stages
         at = data["stage"] if stage is None else stage
+        if 0 <= at < len(STAGES): at = next_stage("endgame", course_id, at, len(STAGES))
         if not 0 <= at < len(STAGES): raise CoachError(422, "Invalid stage")
         state = {**state_for(course, at), **data["stages"].get(str(at), {})}
         feedback = ""
@@ -103,7 +106,7 @@ def session(db, course_id, action, stage=None, uci=None):
             if at < 5: state["done"] = True
             if not state["done"]: raise CoachError(422, "Complete this stage first")
             data["stages"][str(at)] = state
-            at = min(at+1, len(STAGES)-1)
+            at = next_stage("endgame", course_id, at+1, len(STAGES))
             state = {**state_for(course, at), **data["stages"].get(str(at), {})}
         elif action == "move":
             if at < 5 or state["done"] or not uci: raise CoachError(422, "No move is expected")
@@ -144,7 +147,7 @@ def session(db, course_id, action, stage=None, uci=None):
             raise CoachError(422, "Unknown action")
         data["stages"][str(at)] = state
         data["stage"] = at
-        if all(data["stages"].get(str(i), {}).get("done") for i in range(len(STAGES))):
+        if all(data["stages"].get(str(i), {}).get("done") for i in active_stages("endgame", course_id, len(STAGES))):
             complete_event(db, course_id, "lesson")
         row.details = data
         db.commit()

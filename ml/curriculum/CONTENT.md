@@ -66,3 +66,19 @@ flagged. The stored comparisons explain selected alternatives in context.
 The build script is a starting point for generating cases, and hand-authored
 cases and comparisons should be preserved when editing the catalogue.
 See [STUDY_AUDIT.md](STUDY_AUDIT.md) for the audit scope and counts.
+
+## Study repetition
+
+The shared study reader groups a case with a longer line when its positions
+are a subset of that line. Lines with the same starting and ending position
+can also be grouped. Different branches remain available, and an identical
+position and move is explained only once per lesson. Original cases and notes
+remain in `study_examples` in `content.json`.
+
+Stage IDs remain stable for saved progress. Redundant study slots are hidden
+and skipped during navigation. Practice, challenges and specialist courses
+keep their existing workflows.
+
+Regenerate the per-lesson report inside the backend container with
+`python -m ml.curriculum.audit_study_repetition`. See
+[STUDY_REPETITION_AUDIT.md](STUDY_REPETITION_AUDIT.md).

@@ -10,6 +10,7 @@ from ml.learning.catalog import LESSONS, CATEGORIES
 
 
 def stage_progress(db):
+    from ml.curriculum.study_layout import active_stages
     from ml.learning.exchange_workshop import STAGES as WORKSHOP_STAGES, upgrade_workshop
     from ml.learning.calculation_masterclass import STAGES as CALCULATION_STAGES
     from ml.learning.self_analysis import STAGES as SELF_ANALYSIS_STAGES
@@ -26,6 +27,10 @@ def stage_progress(db):
         ("course_progress", "endgame_progress", "learning_progress")))))
     result = {}
     for name, (kind, prefix, ids, stage_count) in groups.items():
+        def visible(ident):
+            limit = totals.get(ident, opening_totals.get(ident, stage_count))
+            study_kind = "opening" if kind == "course_progress" else "endgame" if kind == "endgame_progress" else "concept"
+            return active_stages(study_kind, ident, limit)
         completed = {}
         for row in rows:
             if row.kind != kind or not row.event_key.startswith(prefix):
@@ -38,14 +43,14 @@ def stage_progress(db):
                 data = upgrade_workshop(data) if ident == "exchange-workshop" else upgrade(data, endgame=kind == "endgame_progress")
             limit = totals.get(ident, opening_totals.get(ident, stage_count))
             completed[ident] = sum(1 for k, state in data.get("stages", {}).items()
-                                   if k.isdigit() and 0 <= int(k) < limit and state.get("done"))
-        result[name] = {"done": sum(completed.values()), "total": sum(totals.get(i, opening_totals.get(i, stage_count)) for i in ids)}
+                                   if k.isdigit() and int(k) in visible(ident) and state.get("done"))
+        result[name] = {"done": sum(completed.values()), "total": sum(len(visible(i)) for i in ids)}
     gambits = result["gambits_lessons"]
-    gambits["total"] += sum(opening_totals[i] for i in GAMBIT_PARENTS)
+    gambits["total"] += sum(len(active_stages("opening", i, opening_totals[i])) for i in GAMBIT_PARENTS)
     for row in rows:
         if row.kind == "course_progress" and row.event_key.removeprefix("course:") in GAMBIT_PARENTS:
             gambits["done"] += sum(1 for k, state in (row.details or {}).get("stages", {}).items()
-                                   if k.isdigit() and 0 <= int(k) < opening_totals[row.event_key.removeprefix("course:")] and state.get("done"))
+                                   if k.isdigit() and int(k) in active_stages("opening", row.event_key.removeprefix("course:"), opening_totals[row.event_key.removeprefix("course:")]) and state.get("done"))
     pattern_rows = list(db.scalars(select(Activity).where(Activity.kind == "pattern_progress")))
     from ml.patterns.catalog import PATTERNS, PINNED_IDS
     result["patterns_lessons"] = {"done": sum(len(set(r.details.get("completed", []))) for r in pattern_rows),

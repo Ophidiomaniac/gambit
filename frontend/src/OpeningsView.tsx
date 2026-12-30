@@ -13,9 +13,9 @@ import { CourseStageList } from "./CourseStageList";
 import { VideoPlaylist, type LessonVideo } from "./VideoPlaylist";
 
 type Lesson={difficulty:Difficulty;parent:string|null;id:string;title:string;colour:"white"|"black";idea:string;started:boolean;stage:number;completed:number[];stage_total:number};
-type CourseState={stage:number;stages:string[];completed:number[];unit:number;unit_count:number;done:boolean;attempts:number;correct:number;fen:string;history:{uci:string;san:string}[];coach:string;reading:{title:string;body:string}[];examples:{title:string;fen:string;history:{uci:string;san:string}[];positions:Position[]}[];hint:string|null;pending:boolean;live_coach?:boolean;wrong:boolean;videos:LessonVideo[]};
+type CourseState={study_chapters?:Record<number,number[]>;hidden_stages?:number[];stage:number;stages:string[];completed:number[];unit:number;unit_count:number;done:boolean;attempts:number;correct:number;fen:string;history:{uci:string;san:string}[];coach:string;reading:{title:string;body:string}[];examples:{title:string;fen:string;history:{uci:string;san:string}[];positions:Position[]}[];hint:string|null;pending:boolean;live_coach?:boolean;wrong:boolean;videos:LessonVideo[]};
 type HumanLines={elo:number;lines:{opening:string;fen:string;lines:{san:string[];uci:string[]}[]}[]};
-const studyCases:Record<number,number[]>={0:[0],1:[3],2:[1],4:[2,5],7:[4]};
+const defaultStudyCases:Record<number,number[]>={0:[0],1:[3],2:[1],4:[2,5],7:[4]};
 const descriptions=[
   "Understand the position and the plans behind the opening.",
   "Compare this opening with related systems and identify the differences.",
@@ -41,6 +41,7 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
   const attempted=useRef<string|null>(null);
   const [catalog,setCatalog]=useState<Lesson[]>([]),[lesson,setLesson]=useState<Lesson|null>(null);
   const [state,setState]=useState<CourseState|null>(null),[info,setInfo]=useState<BoardInfo|null>(null);
+  const studyCases=state?.study_chapters??defaultStudyCases;
   const [selected,setSelected]=useState<string|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[hint,setHint]=useState(false);
   const [human,setHuman]=useState<HumanLines|null>(null),[humanStatus,setHumanStatus]=useState("");
   const [preview,setPreview]=useState<Position[]|null>(null),[previewIndex,setPreviewIndex]=useState(0);
@@ -128,7 +129,7 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
       {state.stage===10?<div className="course-layout course-video-layout">
         <section className="card course-video-stage"><div className="course-board-title"><strong>Optional video playlist</strong><span>{state.videos.length} videos</span></div>
           <VideoPlaylist videos={state.videos}/></section>
-        <aside className="course-side"><CourseStageList kind="opening" stages={state.stages} current={state.stage} completed={state.completed}
+        <aside className="course-side"><CourseStageList kind="opening" stages={state.stages} current={state.stage} completed={state.completed} hidden={state.hidden_stages}
             busy={busy} onOpen={i=>void action(lesson,"open",i)}/>
           <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
             <p className="hint">{descriptions[state.stage]}</p>{state.reading.map((r,i)=><div className="course-reading" data-coach-speech key={i}><h4>{lessonTitle(r.title)}</h4><p>{r.body}</p></div>)}
@@ -156,7 +157,7 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
             </div>}
         </section>
         <aside className="course-side">
-          <CourseStageList kind="opening" stages={state.stages} current={state.stage} completed={state.completed}
+          <CourseStageList kind="opening" stages={state.stages} current={state.stage} completed={state.completed} hidden={state.hidden_stages}
             busy={busy} onOpen={i=>void action(lesson,"open",i)}/>
           <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
             <p className="hint">{descriptions[state.stage]}</p>

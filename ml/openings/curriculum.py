@@ -217,7 +217,8 @@ def view(lesson, stage, state, all_state, feedback="", wrong=False, pending=Fals
         move = chess.Move.from_uci(uci)
         history.append({"uci": uci, "san": replay.san(move)})
         replay.push(move)
-    return {"stage": stage, "stages": list(stages_for(lesson)), "completed": [int(k) for k,v in all_state["stages"].items() if v.get("done")],
+    from ml.curriculum.study_layout import navigation, display_stages, active_stages
+    return {**navigation("opening", lesson.id), "stage": stage, "stages": display_stages("opening", lesson.id, stages_for(lesson)), "completed": [int(k) for k,v in all_state["stages"].items() if v.get("done") and int(k) in active_stages("opening", lesson.id, len(stages_for(lesson)))] ,
             "unit": state["unit"], "unit_count": len(options), "done": state["done"],
             "attempts": state["attempts"], "correct": state["correct"], "fen": board.fen(),
             "history": history, "examples": examples, "coach": coach, "reading": reading(lesson, stage),
@@ -337,8 +338,10 @@ def session(db, lesson_id, action, stage=None, move=None):
         raise CoachError(404, "Opening lesson not found")
     row = progress_row(db, lesson_id)
     data = {"stage": row.details.get("stage", 0), "stages": dict(row.details.get("stages", {}))}
-    at = data["stage"] if stage is None else stage
+    from ml.curriculum.study_layout import next_stage, active_stages
     stages = stages_for(lesson)
+    at = data["stage"] if stage is None else stage
+    if 0 <= at < len(stages): at = next_stage("opening", lesson.id, at, len(stages))
     if not 0 <= at < len(stages):
         raise CoachError(422, "Invalid stage")
     states = data["stages"]
@@ -370,7 +373,7 @@ def session(db, lesson_id, action, stage=None, move=None):
         if not state["done"]:
             raise CoachError(422, "Complete this stage first")
         states[str(at)] = state
-        at = min(at+1, len(stages)-1)
+        at = next_stage("opening", lesson.id, at+1, len(stages))
         state = dict(states.get(str(at), stage_state(lesson, at)))
     elif action == "move":
         if at in READING or state["done"] or not move or state.get("pending"):
@@ -422,7 +425,7 @@ def session(db, lesson_id, action, stage=None, move=None):
         state.pop("feedback", None)
         state.pop("wrong", None)
     states[str(at)] = state
-    if all(states.get(str(i), {}).get("done") for i in range(len(stages))):
+    if all(states.get(str(i), {}).get("done") for i in active_stages("opening", lesson.id, len(stages))):
         completion_event(db, lesson, "lesson")
     if action == "open":
         feedback, wrong = state.get("feedback", ""), state.get("wrong", False)

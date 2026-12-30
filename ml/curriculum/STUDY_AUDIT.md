@@ -1,5 +1,10 @@
 # Study curriculum audit
 
+For the current repetition audit and per-lesson stage consolidation, see
+[STUDY_REPETITION_AUDIT.md](STUDY_REPETITION_AUDIT.md). The figures below describe
+the earlier catalogue audit.
+
+
 The active catalogue contains 164 lessons and patterns across 1,636 stages,
 including optional video stages. The previous catalogue had 175 entries and
 1,735 stages. The 11 Fundamentals lessons were removed from the active catalogue.

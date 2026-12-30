@@ -47,24 +47,37 @@ def test_middlegame_practice_has_multiple_positions(client):
 ])
 def test_study_chapters_and_replays(kind, lesson):
     material = chapters(kind, lesson)
-    assert len(material) >= 4
+    from ml.curriculum.study_layout import layout, position_key
+    plan = layout(kind, lesson)
+    assert len(material) >= 1
+    if plan is None:
+        assert len(material) >= 4
+        return
+    assert len(material) == len(plan[0])
+    shown = set()
     for chapter in material:
         assert len(chapter["paragraphs"]) >= 2
-        if "slides" in chapter:
-            assert len(chapter["slides"]) == len(chapter["positions"]) + 2
-            assert all(0 <= slide["position"] < len(chapter["positions"]) and slide["text"]
-                       for slide in chapter["slides"])
-        else:
-            assert chapter["question"] and chapter["answer"]
         positions = chapter["positions"]
-        assert chess.Board(positions[0]["fen"]).is_valid()
-        board = chess.Board(positions[0]["fen"])
-        for position in positions[1:]:
-            move = chess.Move.from_uci(position["uci"])
+        for slide in chapter["slides"]:
+            assert slide["text"] and 0 <= slide["position"] < len(positions)
+            if "move_ply" not in slide:
+                continue
+            board = chess.Board(positions[slide["before_position"]]["fen"])
+            edge = (position_key(board), slide["uci"])
+            assert edge not in shown
+            shown.add(edge)
+            move = chess.Move.from_uci(slide["uci"])
             assert move in board.legal_moves
-            assert board.san(move) == position["san"]
             board.push(move)
-            assert board.fen() == position["fen"]
+            assert position_key(board) == position_key(chess.Board(positions[slide["position"]]["fen"]))
+    from ml.curriculum.content import CONTENT
+    expected = set()
+    for case in CONTENT["study_examples"][kind][lesson]:
+        board = chess.Board(case["fen"])
+        for uci in case["moves"]:
+            expected.add((position_key(board), uci))
+            board.push_uci(uci)
+    assert shown == expected
 
 
 def test_study_read_progress(client, monkeypatch):
@@ -146,20 +159,31 @@ def test_study_has_no_background_coach_or_audit(client, monkeypatch):
     monkeypatch.setattr(verify, "schedule", unexpected)
     response = client.get("/api/course-study/opening/scotch")
     response.raise_for_status()
-    assert len(response.json()["chapters"]) == 6
+    from ml.curriculum.study_layout import layout
+    assert len(response.json()["chapters"]) == len(layout("opening", "scotch")[0])
     assert "audit_status" not in response.json()
 
 
 def test_guided_study_can_finish_without_quiz_answers(client):
-    for path, stage in [
-        ("/api/openings/scotch/session", 2),
-        ("/api/openings/scotch/session", 4),
-        ("/api/learning/minority-attack/session", 5),
+    from ml.curriculum.study_layout import next_stage
+    for path, kind, ident, stage, total in [
+        ("/api/openings/scotch/session", "opening", "scotch", 4, 10),
+        ("/api/learning/minority-attack/session", "concept", "minority-attack", 5, 9),
     ]:
+        if next_stage(kind, ident, stage, total) != stage:
+            continue
         response = client.post(path, json={"action": "finish_study", "stage": stage})
         response.raise_for_status()
-        assert response.json()["stage"] == stage + 1
+        assert response.json()["stage"] == next_stage(kind, ident, stage + 1, total)
         assert stage in response.json()["completed"]
+
+
+def test_scholars_mate_keeps_longest_lines_and_skips_redundant_stages():
+    from ml.curriculum.study_layout import layout, next_stage
+    groups, stages, hidden = layout("concept", "scholars-mate")
+    assert groups == ((0, 2, 4), (1, 3, 5))
+    assert len(stages) == 2 and set(hidden) == {2, 3, 4, 5}
+    assert next_stage("concept", "scholars-mate", 2, 9) == 6
 
 
 def test_screened_alternatives_are_legal():
