@@ -18,25 +18,34 @@ Choose the mode in the library or before reanalysis. Changing the selection
 does not rewrite an existing review. The prompts and model pipeline remain
 available for hybrid, LLM and on-demand chat.
 
+## Review lessons
+
+Board lessons are available for Good, Inaccuracy, Mistake, Miss, Blunder,
+Great, Brilliant and Tricky. Each step groups the effects of one move.
+Played replies and alternatives use up to eight plies per line. Shared prefixes
+are rewound at one second per move. Repeated positions and capture sequences
+are identified using the board, side to move, castling and en-passant rights.
+Optional Maia lines are added when available and not already represented.
+
+Speech progress selects the current highlight. Without speech, select a
+sentence to inspect its cue. Orange marks the move, red an attack, blue a
+defence, white control, yellow an even trade, green a favourable capture and
+pink the opponent's reply in a favourable trade.
+
+N and P navigate coach steps. L shows an available line and R returns to the
+current board view. Arrow keys navigate the recorded game during a guided
+lesson.
+
 ## Evidence and limits
 
-Each observation includes the exact replay path, position, squares and arrows.
-Orange shows the move, red an attack, blue a defended piece and white a
-controlled square. A single observation is displayed at a time. The board
-stays at its preview position until the learner returns or navigates.
-
-Legal replay checks moves, captures, checks, promotions and castling.
-Attack maps and pin geometry identify tactical candidates. A bounded
-capture-only search evaluates recaptures on the target square, including
-legal moves and promotions. It can miss quiet moves, intermediate checks,
-threats elsewhere and deeper tactics. Its material balance is an estimate,
-not a proof of a forced win. If the search exceeds its limit or the
-hypothetical position is invalid, no exchange claim is made.
-
-Square-control counts are geometric evidence, not a guarantee that a piece
-can safely occupy the square. Stockfish supplies the candidate continuations.
-Only distinct, similarly scored alternatives are offered, up to three, using
-a 35-centipawn window or the same mate score.
+Legal moves and board geometry supply the observations. Control is shown only
+for empty squares the opponent can legally reach on the next move. Defences
+are limited to friendly pieces currently under legal capture threat.
+Capture-only searches include counter-captures on other squares and deduplicate
+final positions. They are bounded to seven plies and 600 nodes. When the
+search cannot finish, the outcome is left uncertain. Quiet moves and
+intermediate checks require engine analysis. A material estimate is not proof
+of a forced win.
 
 ## Chat
 

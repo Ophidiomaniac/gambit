@@ -519,7 +519,7 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/{run_id}/insights/{ply}")
-def review_board_insights(run_id: int, ply: int, db: Session = Depends(get_db)):
+def review_board_insights(run_id: int, ply: int, human: bool = False, db: Session = Depends(get_db)):
     from ml.coaching.service import CoachError
     from ml.coaching import review_chat
     try:
@@ -529,8 +529,24 @@ def review_board_insights(run_id: int, ply: int, db: Session = Depends(get_db)):
             raise CoachError(404, "Move not found")
         run = db.get(GameAnalysis, run_id)
         mode = (run.settings or {}).get("coach_mode", "board")
-        return {**board_insights.review_insights(move),
-                "use_llm": board_insights.use_language_model(mode, move)}
+        from ml.coaching import board_lesson, human_steps
+        human_lines = []
+        if human and move.label.lower() in study.COACHED_LABELS:
+            from ml.human import maia
+            if maia.status()["available"]:
+                elo = human_steps.current_rating(db)
+                for rating, title in ((2600, "a high-rated player"), (elo, "a player near your rating")):
+                    try:
+                        options = maia.predict(move.fen_before, rating, rating, count=1)["moves"]
+                        if options:
+                            path = human_steps.continuation(move.fen_before, options[0]["uci"], rating)
+                            human_lines.append((title, path))
+                    except CoachError:
+                        pass
+        use_llm = board_insights.use_language_model(mode, move)
+        from ml.human import maia
+        return {"steps": [] if use_llm else board_lesson.build_lesson(move, human_lines),
+                "use_llm": use_llm, "human_available": maia.status()["available"]}
     except CoachError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 

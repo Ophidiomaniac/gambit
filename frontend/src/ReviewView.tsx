@@ -1,4 +1,4 @@
-import { BoardCoach, type BoardInsight, type BoardReview, type InsightOption } from "./BoardCoach";
+import { BoardLesson, type BoardLessonData, type LessonFrame } from "./BoardLesson";
 import { CoachModeSelect, readCoachMode, type CoachMode } from "./CoachMode";
 import { ReviewChat } from "./ReviewChat";
 import type { InsightCue } from "./Board";
@@ -36,8 +36,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null);
   const [error,setError]=useState(""),[mode,setMode]=useState("deep"),[refresh,setRefresh]=useState(0);
   const [coachMode,setCoachMode]=useState<CoachMode>(readCoachMode);
-  const [boardReview,setBoardReview]=useState<BoardReview|null>(null),[insightCue,setInsightCue]=useState<InsightCue|null>(null);
-  const [exploredBoard,setExploredBoard]=useState<BoardReview|null>(null);
+  const [boardReview,setBoardReview]=useState<BoardLessonData|null>(null),[insightCue,setInsightCue]=useState<InsightCue|null>(null);
+  const [exploredBoard,setExploredBoard]=useState<BoardLessonData|null>(null);
   const insightRequest=useRef(0);
   const [flipped,setFlipped]=useState(false),[arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
   const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[promote,setPromote]=useState<string[]>([]);
@@ -79,9 +79,15 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   useEffect(()=>{
     let live=true;
     setBoardReview(null);setInsightCue(null);insightRequest.current++;
-    if(!runId||!coachPly||!moves.length||activeCoachMode==="llm")return;
-    reviewRequest<BoardReview>(runId+"/insights/"+coachPly)
-      .then(d=>{if(live)setBoardReview(d)}).catch(e=>{if(live)setError(e.message)});
+    if(!runId||!coachPly||!moves.length||activeCoachMode==="llm"||
+      !["Good","Inaccuracy","Mistake","Miss","Blunder","Great","Brilliant","Tricky"].includes(moves[coachPly-1]?.label))return;
+    reviewRequest<BoardLessonData>(runId+"/insights/"+coachPly)
+      .then(d=>{
+        if(!live)return;
+        setBoardReview(d);
+        if(!d.use_llm&&d.human_available&&d.steps.length)void reviewRequest<BoardLessonData>(runId+"/insights/"+coachPly+"?human=true")
+          .then(h=>{if(live&&h.steps.length>d.steps.length)setBoardReview(h)}).catch(()=>{});
+      }).catch(e=>{if(live)setError(e.message)});
     return ()=>{live=false;insightRequest.current++};
   },[runId,coachPly,activeCoachMode,moves.length]);
   useEffect(()=>{
@@ -195,7 +201,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     setExplorationLoading(true);setExplorationError("");
     try{
       if(activeCoachMode!=="llm"){
-        const board=await reviewRequest<BoardReview>(runId+"/explore/insights",{root_ply:branch.root,moves:uci});
+        const board=await reviewRequest<BoardLessonData>(runId+"/explore/insights",{root_ply:branch.root,moves:uci});
         if(activeAnnotation.current!==key)return;
         if(!board.use_llm){setExploredBoard(board);return}
       }
@@ -220,9 +226,20 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   }
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
-      if(["INPUT","SELECT","TEXTAREA"].includes((e.target as HTMLElement).tagName))return;
+      const target=e.target as HTMLElement;
+      if(["INPUT","SELECT","TEXTAREA"].includes(target.tagName)||target.isContentEditable||
+         e.ctrlKey||e.metaKey||e.altKey||e.repeat||document.querySelector('[aria-modal="true"]'))return;
+      const shortcut=({n:"next",p:"previous",l:"line",r:"return"} as Record<string,string>)[e.key.toLowerCase()];
+      if(shortcut){
+        const button=document.querySelector<HTMLButtonElement>(`.review-view [data-review-shortcut="${shortcut}"]:not(:disabled)`);
+        if(button&&button.getClientRects().length){e.preventDefault();e.stopPropagation();button.click();}
+        return;
+      }
       if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
-        e.preventDefault();e.stopPropagation();navigate((branch?branch.index:index)+(e.key==="ArrowLeft"?-1:1));
+        e.preventDefault();e.stopPropagation();
+        const delta=e.key==="ArrowLeft"?-1:1;
+        if(branch?.guided)mainGo(coachPly+delta);
+        else navigate((branch?branch.index:index)+delta);
       }
     };
     window.addEventListener("keydown",key,true);return ()=>window.removeEventListener("keydown",key,true);
@@ -355,45 +372,29 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     : index?moves[index-1]?.after_score:moves[0]?.before_score;
   const working=run&&["pending","running","cancelling"].includes(run.status);
   const coachPending=!!coachPly&&!!run?.coach_pending_plies?.includes(coachPly);
-  async function previewInsight(insight:BoardInsight){
+  function showLessonFrame(frames:LessonFrame[]){
     if(!selectedMove)return;
-    const token=++insightRequest.current,root=selectedMove.ply-1;
-    const actual=insight.path.every((u,i)=>moves[root+i]?.uci===u);
-    setInsightCue(null);
-    if(actual){
-      returnIndex.current=selectedMove.ply;
-      if(insight.path.length===1){
-        setBranch(null);setIndex(selectedMove.ply);
-      }else{
-        setBranch({root,positions:positions.slice(root,root+insight.path.length+1),
-          index:insight.path.length,title:"Coach insight",guided:true});
-      }
-      setSelected(null);setInsightCue(insight);return;
-    }
-    try{
-      const result=await post<{positions:Position[]}>("line",{fen:positions[root].fen,moves:insight.path});
-      if(token!==insightRequest.current)return;
-      if(!branch)returnIndex.current=selectedMove.ply;
-      setBranch({root,positions:result.positions,index:result.positions.length-1,title:"Coach insight",guided:true});
-      setSelected(null);setInsightCue(insight);
-    }catch(e){if(token===insightRequest.current)setError((e as Error).message)}
+    const root=selectedMove.ply-1;
+    returnIndex.current=selectedMove.ply;
+    const actual=frames.every((f,i)=>moves[root+i]?.uci===f.uci);
+    setSelected(null);
+    if(actual){setBranch(null);setIndex(root+frames.length);return;}
+    const replay=[positions[root],...frames.map((f,i)=>({...f,ply:i+1}))];
+    setBranch({root,positions:replay,index:frames.length,title:"Coach lesson",guided:true});
   }
-  function showInsightLine(line:InsightOption){
-    if(!selectedMove)return;
-    cancelAuto();insightRequest.current++;setInsightCue(null);
-    void openLine({id:0,root_ply:selectedMove.ply-1,kind:"coach_played",title:line.title,moves:line.moves},step,line.moves.length);
-  }
+  const eligible=!!selectedMove&&["Good","Inaccuracy","Mistake","Miss","Blunder","Great","Brilliant","Tricky"].includes(selectedMove.label);
   const localBoard=activeCoachMode!=="llm"&&!!boardReview&&!boardReview.use_llm;
-  const coachPanel=selectedMove&&activeCoachMode!=="llm"&&!boardReview&&!(branch&&!branch.guided)
+  const coachPanel=eligible&&selectedMove&&activeCoachMode!=="llm"&&!boardReview&&!(branch&&!branch.guided)
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">Loading board observations…</p></section>
-    : selectedMove&&localBoard&&! (branch&&!branch.guided)
-    ? <BoardCoach key={String(runId)+":"+coachPly} data={boardReview!} ply={coachPly}
-        onInsight={v=>void previewInsight(v)} onLine={showInsightLine}/>
+    : eligible&&selectedMove&&localBoard&&! (branch&&!branch.guided)
+    ? <BoardLesson key={String(runId)+":"+coachPly} data={boardReview!}
+        onFrame={showLessonFrame} onCue={setInsightCue}/>
     : branch&&!branch.guided&&branch.index===0
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · Exploration</h2><p className="hint">Play a move to explore its purpose.</p></section>
     : branch&&!branch.guided&&exploredBoard
-    ? <BoardCoach data={exploredBoard} ply={branch.index} exploration
-        onInsight={v=>setInsightCue(v)} onLine={()=>{}}/>
+    ? (exploredBoard.steps.length?<BoardLesson data={exploredBoard}
+        onFrame={()=>{}} onCue={setInsightCue}/>:<section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
+          <p className="hint">This move does not need a coaching insight.</p></section>)
     : branch&&!branch.guided
     ? <section className="card coach-panel">
         <div className="row"><h2><TeacherIcon/> Coach · Exploration</h2></div>
@@ -405,11 +406,11 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           onClick={()=>void explainExploration()}>{explorationLoading?"Explaining…":explorationError?"Retry explanation":"Explain move"}</button>}
         {annotationError&&<p className="hint">Engine details unavailable: {annotationError}</p>}
       </section>
-    : selectedMove&&coachPending
+    : eligible&&selectedMove&&coachPending
       ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · {selectedMove.san}</h2>
           <p className="hint" role="status">{run?.status==="coach_failed"?"Coach explanation unavailable. Retry coaching below.":"Coach is thinking…"}</p>
         </section>
-    : selectedMove&&lesson
+    : eligible&&selectedMove&&lesson
       ? <section className="card coach-panel">
           <div className="row"><h2><TeacherIcon/> Coach · {activeStep?.section==="played"?"Played move: "+selectedMove.san:activeStep?.section==="alternative"?"Alternative":selectedMove.san}</h2></div>
           <div className="step-progress"><div style={{width:((step+1)/Math.max(1,steps.length)*100)+"%"}}/></div>
@@ -424,12 +425,12 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
               className={activeStep?.section?"lesson-content coach-review-paragraph":"lesson-content"}
               text={(activeStep?.human_pending?humanText:activeStep?.body??"").replace(/Maia.s likely reply/g,"The predicted reply").replace(/Maia/g,"the model")}/>
           {activeStep?.human_pending&&!humanText&&<p className="hint">Coach is preparing this explanation…</p>}
-          <div className="coach-navigation"><button className={activeStep?.section&&activeStep.line_ready?"primary":""} disabled={!branch?.guided&&(!activeStep?.line_id||activeStep.line_ready===false)} onClick={()=>{
+          <div className="coach-navigation"><button data-review-shortcut={branch?.guided?"return":"line"} className={activeStep?.section&&activeStep.line_ready?"primary":""} disabled={!branch?.guided&&(!activeStep?.line_id||activeStep.line_ready===false)} onClick={()=>{
             if(branch?.guided){returnGame();return;}
             const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
           }}>{branch?.guided?"Return to game":"Show line on board"}</button>
-          <button disabled={step===0} onClick={()=>void goStep(step-1)}>Previous</button><span aria-hidden="true">|</span>
-          <button className="primary" disabled={humanLoading||(step>=steps.length-1&&steps.some(s=>s.human_rating!==undefined))}
+          <button data-review-shortcut="previous" disabled={step===0} onClick={()=>void goStep(step-1)}>Previous</button><span aria-hidden="true">|</span>
+          <button data-review-shortcut="next" className="primary" disabled={humanLoading||(step>=steps.length-1&&steps.some(s=>s.human_rating!==undefined))}
             onClick={()=>void goStep(step+1)}>{humanLoading?"Loading…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore further":"Next"}</button></div>
           {humanError&&<p className="hint">{humanError.includes("Maia")?"Predictions are unavailable right now.":humanError} {activeStep?.human_pending&&<button onClick={()=>setHumanRetry(n=>n+1)}>Retry</button>}</p>}
         </section>
@@ -465,14 +466,14 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <button onClick={()=>navigate((branch?.index??index)+1)}>›</button>
           <button onClick={()=>navigate(branch?branch.positions.length-1:positions.length-1)}>›|</button></div>
           <span className="muted">{branch?"Line "+branch.index+" / "+(branch.positions.length-1):"Ply "+index+" / "+Math.max(0,positions.length-1)}</span></div>
-        {branch&&<div className="actions branch-actions"><button onClick={returnGame}>Return to game</button>
+        {branch&&<div className="actions branch-actions"><button data-review-shortcut="return" onClick={returnGame}>Return to game</button>
           <button className="primary" disabled={busy||!!branch.id||branch.index<1} onClick={()=>void saveLine()}>{branch.id?"Line saved":"Save line"}</button></div>}
         {moves.length>0&&<section className="card graph-card"><h2>Evaluation graph</h2><div className="eval-legend"><span><i className="white-key"/> White advantage</span><span><i className="black-key"/> Black advantage</span></div><EvalGraph moves={moves} index={index} go={mainGo}/></section>}
       </section>
       <aside className="panels">
         {fen&&<TablebasePanel fen={fen}/>}
         <section className="card"><div className="row"><h2>Move history</h2>
-          {branch&&<button onClick={returnGame}>Return to game</button>}</div>
+          {branch&&<button data-review-shortcut="return" onClick={returnGame}>Return to game</button>}</div>
           <p className="hint">Select a move to jump to that position in the game.</p>
           <div className="move-table review-table"><div className="table-head"><span>Move</span><span>White</span><span>Black</span></div>
             {moveRows(positions).map(row=><div className="table-row" key={row.number}><span className="move-number">{row.number}.</span>

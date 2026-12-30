@@ -17,20 +17,32 @@ function point(sq:string,flipped:boolean){
   const x=files.indexOf(sq[0]),y=8-Number(sq[1]);
   return flipped?[7-x+.5,7-y+.5]:[x+.5,y+.5];
 }
-export type InsightCue = {squares:string[];arrows:{from:string;to:string;kind:"move"|"attack"|"defend"|"control"}[];fen:string};
-const insightColors={move:"#f09a3e",attack:"#ed5058",defend:"#4698f1",control:"#ffffff"};
+export type InsightCue = {squares:string[];arrows:{from:string;to:string;kind:"move"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"}[];fen:string};
+const insightColors={move:"#f09a3e",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5"};
 export type ArrowTheme = "stockfish" | "high" | "mine";
 const arrowColors:Record<ArrowTheme,string[]> = {
   stockfish:["#167a50","#27965f","#4fae75"],
   high:["#7843bc","#9360cf","#ae83dc"],
   mine:["#008d92","#18a3a6","#52babb"]
 };
-function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish",color}:{move:string;flipped:boolean;rank:number;warning?:boolean;narration?:boolean;theme?:ArrowTheme;color?:string}){
-  const [x,y]=point(move.slice(0,2),flipped),[tx,ty]=point(move.slice(2,4),flipped);
+function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish",color,corner=false}:{move:string;flipped:boolean;rank:number;warning?:boolean;narration?:boolean;theme?:ArrowTheme;color?:string;corner?:boolean}){
+  let [x,y]=point(move.slice(0,2),flipped),[tx,ty]=point(move.slice(2,4),flipped);
+  const straight=move[0]===move[2]||move[1]===move[3];
+  if(corner&&!straight){
+    const offsets=[[-.34,-.34],[-.34,.34],[.34,-.34],[.34,.34]];
+    const candidates=offsets.flatMap(([a,b])=>offsets.map(([c,d])=>[x+a,y+b,tx+c,ty+d]));
+    candidates.sort((a,b)=>Math.hypot(a[2]-a[0],a[3]-a[1])-Math.hypot(b[2]-b[0],b[3]-b[1]));
+    [x,y,tx,ty]=candidates[0];
+  }
   const len=Math.hypot(tx-x,ty-y); if(!len)return null;
   const dx=(tx-x)/len,dy=(ty-y)/len,nx=-dy,ny=dx;
-  const ex=tx-dx*.10,ey=ty-dy*.10,bx=ex-dx*.42,by=ey-dy*.42;
-  const pts=[[x+nx*.09,y+ny*.09],[bx+nx*.09,by+ny*.09],[bx+nx*.25,by+ny*.25],[ex,ey],[bx-nx*.25,by-ny*.25],[bx-nx*.09,by-ny*.09],[x-nx*.09,y-ny*.09]];
+  if(corner&&straight){x+=dx*.23;y+=dy*.23;}
+  const inset=corner&&straight ? .23 : .10;
+  const ex=tx-dx*inset,ey=ty-dy*inset;
+  const head=corner?Math.min(.27,Math.hypot(ex-x,ey-y)*.48):.35;
+  const width=corner?Math.min(.15,head*.62):.21,shaft=corner ? .055 : .09;
+  const bx=ex-dx*head,by=ey-dy*head;
+  const pts=[[x+nx*shaft,y+ny*shaft],[bx+nx*shaft,by+ny*shaft],[bx+nx*width,by+ny*width],[ex,ey],[bx-nx*width,by-ny*width],[bx-nx*shaft,by-ny*shaft],[x-nx*shaft,y-ny*shaft]];
   return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={color??(narration?"#f09a3e":warning?"#e45252":arrowColors[theme][rank])} opacity={narration ? .62 : warning ? .48 : [.78,.57,.40][rank]}/>;
 }
 export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free,badge,warningArrow,wrongSquare,hintSquare,focusSquare,moveDuration=190,arrowTheme="stockfish",badgeAtEdge=false,insightCue}:{
@@ -97,7 +109,7 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
       </button>
     }))}
     {(!!arrows.length||!!warningArrow||!!cue?.arrow||!!visibleInsight?.arrows.length)&&<svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
-      {visibleInsight?.arrows.map((a,i)=><Arrow key={i} move={a.from+a.to} flipped={flipped} rank={0} color={insightColors[a.kind]}/>)}
+      {visibleInsight?.arrows.map((a,i)=><Arrow key={i} move={a.from+a.to} flipped={flipped} rank={0} color={insightColors[a.kind]} corner/>)}
       {cue?.arrow&&<Arrow move={cue.arrow} flipped={flipped} rank={0} narration/>}
       {warningArrow&&<Arrow move={warningArrow} flipped={flipped} rank={0} warning/>}
       {arrows.slice(0,3).map((m,i)=><Arrow key={i} move={m} rank={i} flipped={flipped} theme={arrowTheme}/>)}

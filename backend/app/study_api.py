@@ -81,13 +81,13 @@ def explore_insights(analysis_id: int, body: ExploreRequest, db: Session = Depen
         move = chess.Move.from_uci(body.moves[-1])
         run = db.get(GameAnalysis, analysis_id)
         mode = (run.settings or {}).get("coach_mode", "board")
+        data = exploration.context(before, move.uci())
         use_llm = mode == "llm"
         if mode == "hybrid":
-            data = exploration.context(before, move.uci())
             row = SimpleNamespace(fen_before=before, uci=move.uci(), label=data["label"] or "",
                                   lines=data["before_lines"], after_lines=data["lines"])
             use_llm = board_insights.use_language_model(mode, row)
-        return {"played": [{"title": "Explored move", "moves": [move.uci()],
-                           "insights": board_insights.move_insights(board, move, [move.uci()])}],
-                "alternatives": [], "use_llm": use_llm}
+        from ml.coaching import board_lesson
+        return {"steps": [] if use_llm else board_lesson.exploration_lesson(before, move.uci(), data["label"]),
+                "use_llm": use_llm}
     return call(run)

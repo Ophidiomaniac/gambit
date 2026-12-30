@@ -131,7 +131,7 @@ def piece_name(board, sq):
 def influence_allowed(board, origin, target):
     piece = board.piece_at(origin)
     return bool(piece and (not board.is_pinned(piece.color, origin) or
-                           target in board.pin_mask(piece.color, origin)))
+                           bool(board.pin_mask(piece.color, origin) & chess.BB_SQUARES[target])))
 
 
 def arrow(src, dst, kind):

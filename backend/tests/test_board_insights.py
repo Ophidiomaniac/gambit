@@ -72,7 +72,10 @@ def test_default_review_uses_no_llm_and_chat_is_on_demand(client, monkeypatch):
     assert result["settings"]["coach_mode"] == "board"
     data = client.get(f"/api/reviews/{run_id}/insights/3")
     assert data.status_code == 200 and not data.json()["use_llm"]
-    assert data.json()["played"][0]["insights"]
+    assert isinstance(data.json()["steps"], list)
+    assert all(m["label"].lower() in {"good","inaccuracy","mistake","miss","blunder","great","brilliant","tricky"}
+               or not client.get(f"/api/reviews/{run_id}/insights/{m['ply']}").json()["steps"]
+               for m in result["moves"])
     explored = client.post(f"/api/reviews/{run_id}/explore/insights",
                            json={"root_ply": 2, "moves": ["g1f3"]})
     assert explored.status_code == 200 and not explored.json()["use_llm"]
@@ -104,3 +107,45 @@ def test_self_board_insights_validate_position(client):
         "fen": before.fen(), "previous": before.fen(), "played": move.uci()})
     assert invalid.status_code == 422
     assert client.post("/api/chess/board-insights", json={"fen": before.fen()}).json()["played"] == []
+
+
+def test_pinned_influence_uses_bitboard():
+    b = chess.Board("k3r3/8/8/8/8/8/4R3/4K3 w - - 0 1")
+    assert insights.influence_allowed(b, chess.E2, chess.E3)
+    assert not insights.influence_allowed(b, chess.E2, chess.D2)
+    insights.move_insights(b, b.parse_san("Re3"), [])
+
+
+def test_board_lesson_groups_moves_and_rewinds_without_replaying_prefix():
+    from ml.coaching.board_lesson import build_lesson, trade_line
+    b = chess.Board()
+    row = SimpleNamespace(label="Inaccuracy", fen_before=b.fen(), uci="e2e4",
+        after_lines=[{"cp": 20, "uci": ["e7e5", "g1f3", "b8c6"]},
+                     {"cp": 10, "uci": ["e7e5", "b1c3", "b8c6"]}],
+        lines=[{"cp": 30, "uci": ["d2d4", "d7d5"]}])
+    steps = build_lesson(row)
+    assert steps[0]["type"] == "move" and "played e4" in steps[0]["text"]
+    assert "can reply with" in steps[1]["text"]
+    breather = next(s for s in steps if s["type"] == "breather")
+    assert len(breather["frames"]) == 2
+    assert len(breather["undo"]) == 2
+    assert steps[-1]["type"] == "end"
+    row.label = "Best"
+    assert build_lesson(row) == []
+    capture = chess.Board("4k3/8/2p5/3p4/4P3/8/8/4K3 w - - 0 1")
+    assert trade_line(capture, capture.parse_san("exd5"))["score"] == 0
+
+
+def test_trade_dedup_uses_final_position_and_rights():
+    from ml.coaching.board_lesson import state_key, exploration_lesson
+    start = chess.Board("4k3/8/8/8/p6p/8/8/R3K2R w - - 0 1")
+    a, b = start.copy(), start.copy()
+    for u in ["a1a4", "e8e7", "h1h4", "e7e8"]:
+        a.push_uci(u)
+    for u in ["h1h4", "e8e7", "a1a4", "e7e8"]:
+        b.push_uci(u)
+    assert state_key(a) == state_key(b)
+    b.remove_piece_at(chess.H4)
+    b.set_piece_at(chess.H4, chess.Piece(chess.BISHOP, chess.WHITE))
+    assert state_key(a) != state_key(b)
+    assert exploration_lesson(start.fen(), "a1a4", "Best") == []
