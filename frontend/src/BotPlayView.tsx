@@ -3,6 +3,8 @@ import React, { useEffect, useState } from "react";
 import { Board } from "./Board";
 import { post, type BoardInfo, type Position } from "./api";
 import { progressRequest } from "./progressApi";
+import { moveSound, sound, unlockAudio } from "./study";
+import { Icon } from "./Icon";
 
 type BotGame={id:number;colour:"white"|"black";engine:"maia"|"stockfish";rating:number;outcome:"playing"|"win"|"loss"|"draw";positions:Position[]};
 type Colour="random"|"white"|"black";
@@ -18,6 +20,19 @@ export function BotPlayView(){
   const [game,setGame]=useState<BotGame|null>(null),[cursor,setCursor]=useState(0),[info,setInfo]=useState<BoardInfo|null>(null);
   const [selected,setSelected]=useState<string|null>(null),[promotion,setPromotion]=useState<string[]>([]);
   const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[confirm,setConfirm]=useState(false);
+  const [muted,setMuted]=useState(false);
+  const muteRef=React.useRef(false);
+  muteRef.current=muted;
+  function playMoveSound(before:string,after:Position){
+    if(muteRef.current)return;
+    const san=after.san??"";
+    sound(moveSound(before,after.fen,san.includes("+"),san.includes("#")));
+  }
+  useEffect(()=>{
+    const unlock=()=>unlockAudio();
+    window.addEventListener("pointerdown",unlock);window.addEventListener("keydown",unlock);
+    return ()=>{window.removeEventListener("pointerdown",unlock);window.removeEventListener("keydown",unlock)};
+  },[]);
   const position=game?.positions[cursor],fen=position?.fen;
   useEffect(()=>{
     let live=true;
@@ -40,7 +55,11 @@ export function BotPlayView(){
   function receive(g:BotGame){setGame(g);setCursor(g.positions.length-1)}
   async function start(){
     setBusy(true);setError("");
-    try{receive(await request<BotGame>("",{colour,engine,rating}))}
+    try{
+      const started=await request<BotGame>("",{colour,engine,rating});
+      receive(started);
+      if(started.positions.length>1)playMoveSound(started.positions[0].fen,started.positions[1]);
+    }
     catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   async function play(uci:string){
@@ -49,9 +68,14 @@ export function BotPlayView(){
     setBusy(true);setError("");setSelected(null);setPromotion([]);
     try{
       const local=await post<{positions:Position[]}>("line",{fen,moves:[uci]});
-      setGame({...game,positions:[...game.positions,{...local.positions[1],ply:ply+1}]});setCursor(ply+1);
+      const played={...local.positions[1],ply:ply+1};
+      setGame({...game,positions:[...game.positions,played]});setCursor(ply+1);
+      playMoveSound(fen,played);
       const next=await request<BotGame>("/"+game.id+"/move",{uci,ply});
-      await new Promise(r=>setTimeout(r,180));receive(next);
+      await new Promise(r=>setTimeout(r,180));
+      const reply=next.positions[ply+2];
+      if(reply)playMoveSound(played.fen,reply);
+      receive(next);
     }catch(e){
       receive(previous);setError((e as Error).message);
       try{receive(await request<BotGame>("/"+previous.id))}catch{}
@@ -73,7 +97,12 @@ export function BotPlayView(){
     try{receive(await request<BotGame>("/"+game.id+"/resign",{}));setConfirm(false)}
     catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
-  function navigate(n:number){if(game&&!busy)setCursor(Math.max(0,Math.min(game.positions.length-1,n)))}
+  function navigate(n:number){
+    if(!game||busy)return;
+    const target=Math.max(0,Math.min(game.positions.length-1,n));
+    if(target!==cursor)playMoveSound(game.positions[cursor].fen,game.positions[target]);
+    setCursor(target);
+  }
   useEffect(()=>{
     function key(e:KeyboardEvent){
       if(!game||["INPUT","SELECT","TEXTAREA"].includes((e.target as HTMLElement).tagName))return;
@@ -107,7 +136,9 @@ export function BotPlayView(){
         onSelect={select} onMove={move} arrows={[]} free={false}/>
         {!!promotion.length&&<PromotionDialog moves={promotion} fen={fen??""} onChoose={m=>void play(m)} onCancel={()=>setPromotion([])}/>}
         <div className="actions practice-board-controls"><button disabled={busy||cursor===0} onClick={()=>navigate(cursor-1)}>‹</button>
-          <button disabled={busy||cursor===game.positions.length-1} onClick={()=>navigate(cursor+1)}>›</button></div>
+          <button disabled={busy||cursor===game.positions.length-1} onClick={()=>navigate(cursor+1)}>›</button>
+          <button className="icon-control" aria-label={muted?"Enable sound":"Mute sound"} onClick={()=>{setMuted(!muted);unlockAudio()}}>
+            <Icon name={muted?"muted":"sound"}/></button></div>
       </section>
       <aside className="panels"><section className="card"><h2>{game.engine==="maia"?"Maia":"Stockfish"} · {game.rating}</h2>
         <p className="hint">You play {game.colour}. {busy?"Opponent is thinking…":game.outcome==="playing"?"Game in progress.":"Result saved."}</p>
