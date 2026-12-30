@@ -23,6 +23,7 @@ export function CourseStageList({ kind, stages, current, completed, hidden=[], b
   kind: Kind; stages: string[]; current: number; completed: number[]; hidden?:number[]; busy: boolean; onOpen: (stage: number) => void;
 }) {
   const visibleGroups=groups[kind].map(g=>({...g,stages:g.stages.filter(i=>!hidden.includes(i))})).filter(g=>g.stages.length);
+  const stageNumbers=new Map(visibleGroups.flatMap(g=>g.stages).map((id,index)=>[id,index+1]));
   const activeGroup = visibleGroups.findIndex(g => g.stages.includes(current));
   const [expanded, setExpanded] = useState<number[]>(() => visibleGroups.map((_, i) => i));
   useEffect(() => {
@@ -41,7 +42,7 @@ export function CourseStageList({ kind, stages, current, completed, hidden=[], b
         {expanded.includes(gi) && <div className="stage-list">{group.stages.map(i =>
           <button key={i} className={i === current ? "active" : ""} disabled={busy}
             aria-current={i === current ? "step" : undefined} onClick={() => onOpen(i)}>
-            <span>{completed.includes(i) ? "✓" : i + 1}</span>{stages[i]}
+            <span>{completed.includes(i) ? "✓" : stageNumbers.get(i)}</span>{stages[i]}
           </button>)}</div>}
       </div>;
     })}</div>
