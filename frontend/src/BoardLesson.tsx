@@ -74,9 +74,9 @@ function DoneBadge(){
   </span>;
 }
 
-export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true,onRegenerate,moveClass,embedded=false,onFinished}:{
+export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true,onRegenerate,moveClass,embedded=false,onFinished,narrationCues}:{
   data:BoardLessonData;locked?:boolean;onReturn?:()=>void;onRegenerate?:()=>void;previewReset?:number;
-  memoryKey?:string;title?:string;autoAdvance?:boolean;atActual?:boolean;moveClass?:string;embedded?:boolean;onFinished?:()=>void;onFrame?:(frames:LessonFrame[])=>void;
+  memoryKey?:string;title?:string;autoAdvance?:boolean;atActual?:boolean;moveClass?:string;embedded?:boolean;onFinished?:()=>void;narrationCues?:unknown[];onFrame?:(frames:LessonFrame[])=>void;
   onPreview?:(frames:LessonFrame[])=>void;onCue:(cue:InsightCue|null)=>void
 }){
   const [index,setIndex]=useState(0),[part,setPart]=useState(0),[showing,setShowing]=useState(false);
@@ -340,6 +340,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       {onRegenerate&&<button onClick={onRegenerate}>Generate insight</button>}</div>}
     <div ref={root}><p key={key} className="lesson-content coach-writing-board board-lesson-chalk"
       data-coach-speech data-coach-identity={autoAdvance?("review:"+session+":"+key):memoryKey.startsWith("self:")?key:step.type==="breather"?key:undefined} data-coach-source={step.text} data-coach-skip={finished||step.silent?"true":undefined}
+      data-coach-cues={narrationCues?JSON.stringify(narrationCues):undefined}
       data-coach-class={index===0?moveClass:undefined}
       data-coach-prosody={JSON.stringify(step.parts.map(p=>({tone:p.tone,markers:p.markers?.map(m=>m.kind)})))}
       data-coach-segments={JSON.stringify(step.parts.length?step.parts.map(p=>p.text):[step.text])}>

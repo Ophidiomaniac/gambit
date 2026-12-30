@@ -1,5 +1,5 @@
 import { lessonTitle } from "./lessonText";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {BoardLesson, type BoardLessonData} from "./BoardLesson";
 import type {InsightCue} from "./Board";
 
@@ -8,6 +8,7 @@ export type StudyPosition = { fen: string; san: string | null; uci: string | nul
 type Slide = { title: string; text: string; position: number; move_ply?: number; cues?: unknown[] };
 type Chapter = { title: string; positions: StudyPosition[]; slides: Slide[] };
 type Study = { chapters: Chapter[]; read: number[] };
+const noCue=()=>{};
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch("/api/course-study/" + path, body === undefined ? undefined :
@@ -57,6 +58,10 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, chapterI
     if(off||!("speechSynthesis" in window))setReadyKey(slideKey);
   },[slideKey]);
   const movePly = slide?.move_ply;
+  // Theory and move explanations share the same chalkboard presentation.
+  const theoryBoard=useMemo<BoardLessonData|null>(()=>slide&&position?{
+    use_llm:false,steps:[{type:"move",text:slide.text,frames:[position],parts:[]}]
+  }:null,[slide,position]);
   useEffect(() => {
     const controller = new AbortController();
     setInsight(null); setInsightError(""); onCue?.(null);
@@ -105,16 +110,6 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, chapterI
     window.addEventListener("gambit-coach-narration-complete",complete);
     return ()=>window.removeEventListener("gambit-coach-narration-complete",complete);
   },[slideKey,slide]);
-  useEffect(()=>{
-    if(!slide)return;
-    let voiceOff=false;
-    try{voiceOff=localStorage.getItem("gambit-coach-voice")==="off"}catch{/* optional */}
-    if(!("speechSynthesis" in window)||voiceOff){
-      if(movePly!==undefined&&onCue)return;
-      const t=setTimeout(()=>setReadyKey(slideKey),1200);
-      return ()=>clearTimeout(t);
-    }
-  },[slideKey,slide,movePly,onCue]);
   const advance=useRef<()=>void>(()=>{});
   advance.current=()=>{if(!busy){if(slideIndex===((chapter?.slides.length??1)-1))void finish();
     else setSlideIndex(i=>i+1)}};
@@ -140,15 +135,18 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, chapterI
   return <div className="study-reader" ref={reader}>
     <div className="study-slide-progress"><span>{lessonTitle(chapter.title)}</span>
       <small>{slideIndex + 1} / {chapter.slides.length}</small></div>
-    <div className="study-slide" data-coach-speech={movePly === undefined ? "" : undefined}
-      data-coach-source={movePly === undefined ? slide.text : undefined}
-      data-coach-cues={movePly === undefined && slide.cues ? JSON.stringify(slide.cues) : undefined}
-      key={index + ":" + slideIndex}>
+    <div className="study-slide" key={index + ":" + slideIndex}>
       {movePly !== undefined && onCue ? (insight
         ? <BoardLesson key={path + ":" + index + ":" + movePly} data={insight} embedded locked
             memoryKey={"study:" + path + ":" + index + ":" + movePly} onCue={onCue}
             onFinished={boardFinished}/>
-        : <p>{insightError ? slide.text : "Preparing board insight…"}</p>) : <p>{slide.text}</p>}
+        : insightError && theoryBoard
+          ? <BoardLesson data={theoryBoard} embedded locked memoryKey={"study:"+slideKey+":fallback"}
+              onCue={onCue} narrationCues={slide.cues??[]} onFinished={boardFinished}/>
+          : <p className="hint">Preparing board insight…</p>)
+        : theoryBoard&&<BoardLesson key={slideKey} data={theoryBoard} embedded locked
+            memoryKey={"study:"+slideKey+":theory"} onCue={onCue??noCue}
+            narrationCues={slide.cues??[]} onFinished={boardFinished}/>}
       {movePly !== undefined && insight && slide.text.includes(" Compare the stronger continuation,") &&
         <p data-coach-speech>Compare the stronger continuation,{slide.text.split(" Compare the stronger continuation,")[1]}</p>}
     </div>
