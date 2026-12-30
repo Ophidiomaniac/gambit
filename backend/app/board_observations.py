@@ -5,7 +5,7 @@ import os
 
 from ml.coaching import board_lesson
 
-VERSION = 17
+VERSION = 18
 _log = logging.getLogger(__name__)
 _pool = ThreadPoolExecutor(max_workers=max(1, min(8, int(os.environ.get(
     "GAMBIT_BOARD_INSIGHT_WORKERS", "4")))), thread_name_prefix="board-insight")

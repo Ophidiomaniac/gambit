@@ -1,6 +1,7 @@
 """Move-sized, replayable board lessons. All claims originate in legal board states."""
 import chess
 from ml.coaching.piece_activity import advance_unmoved
+from ml.coaching.positional_themes import positional_themes
 from ml.coaching.prevention_engine import opponent_top_moves, top_moves
 from ml.coaching.board_tactics import ray_motifs
 from ml.coaching.board_insights import (
@@ -681,8 +682,12 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                 add(text, [sq for _, _, a, z, _ in captures for sq in (a, z)],
                     [cue(a, z, k, j+1) for j, (_, _, a, z, k) in enumerate(captures)])
             elif not is_fork:
-                add(f"{subject} attacks {piece_name(after,target)}.",
-                    [origin, target], [cue(origin, target, "attack")])
+                discovered = origin != dst and old_piece == own and target not in old
+                text = f"{subject} attacks {piece_name(after,target)}."
+                if discovered:
+                    text = f"{subject} now attacks {piece_name(after,target)} in a discovered attack."
+                add(text, [origin, target], [cue(origin, target, "attack")],
+                    [(origin, "discovered")] if discovered else None)
         new_control = added - old
         controlled = sorted(s for s in new_control if s != src and s in reachable and not after.piece_at(s))
         if controlled:
@@ -883,6 +888,15 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                     label = i+2 if starts_exchange else i+1 if len(sequence) > 1 else None
                     arrows.append(cue(source, target, kind, label))
                 add(text, squares, arrows)
+    # Positional themes describe actual changes, independently of the tactical
+    # observations above. Do not infer material wins from a theme label.
+    themes = positional_themes(before, after, move)
+    for theme in themes:
+        if theme["theme"] in ("Double check", "Discovered check") and after.is_checkmate():
+            continue
+        arrows = [cue(a, z, kind) for a, z, kind in theme["arrows"]]
+        add(theme["text"], theme["squares"], arrows,
+            [theme["marker"]] if theme["marker"] else None)
     # Activity is a fallback for quiet moves only. Other observations already
     # explain captures, attacks, defences, checks and changes to lines.
     if len(parts) == 1 and not after.is_check() and not escaped and not before.is_capture(move) and not before.is_castling(move) and not move.promotion:
@@ -902,6 +916,18 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                         f"{intro}, but the {kind} becomes less active.")
             parts[0]["text"] = text
 
+    # Mention new central influence only when no more specific insight exists.
+    if len(parts) == 1 and not after.is_check() and not before.is_capture(move):
+        center = [s for s in (chess.D4, chess.E4, chess.D5, chess.E5)
+                  if s in after.attacks(dst) and not before.is_attacked_by(side, s)
+                  and not after.piece_at(s)]
+        if center:
+            relevant = {chess.Move.from_uci(uci).to_square for uci in top_replies()}
+            center = [s for s in center if s in relevant and influence_allowed(after, dst, s)]
+        if center:
+            add(f"It gains central control of {names([chess.square_name(s) for s in center])}.",
+                [dst] + center, [cue(dst, s, "control") for s in center], [(dst, "center")])
+
     # Present the first consequence together with the move and both cues.
     # This keeps the orange move arrow and its first tactical arrow in sync.
     if len(parts) > 1 and not escaped and not move.promotion:
@@ -915,6 +941,8 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             parts[0] = {"text": opening, "squares": list(dict.fromkeys(parts[0]["squares"] + first["squares"])),
                         "arrows": parts[0]["arrows"] + first["arrows"]}
             parts[0]["tone"] = first.get("tone", "positive")
+            if first.get("markers"):
+                parts[0]["markers"] = first["markers"]
             parts.pop(1)
         elif first["text"].startswith(("The move blocks the ", "The move blocks lines for ")):
             detail = first["text"].replace("The move blocks ", "", 1)
@@ -939,6 +967,14 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             if first.get("markers"):
                 parts[0]["markers"] = first["markers"]
             parts.pop(1)
+    first = parts[0]
+    if not first.get("markers"):
+        basic = ("promotion" if move.promotion else "checkmate" if after.is_checkmate()
+                 else "check" if after.is_check() else "capture" if before.is_capture(move)
+                 else "development" if "developing the " in first["text"] else None)
+        if basic:
+            mark = after.king(not side) if basic in ("check", "checkmate") else dst
+            first["markers"] = [{"square": chess.square_name(mark), "kind": basic}]
     for i, part in enumerate(parts):
         if i and part["text"].startswith("The move blocks "):
             previous = parts[i-1]
