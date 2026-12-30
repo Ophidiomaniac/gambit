@@ -16,8 +16,7 @@ def color_name(colour):
 
 # Stable variation keeps saved explanations consistent between visits.
 TEMPLATES = {
-    "move": ("{side} plays {san}, moving the {piece} from {src} to {dst}.",
-             "{san} takes the {piece} from {src} to {dst} for {side}."),
+    "move": ("{side} plays {san}.", "{side} chooses {san}."),
     "attack": ("From {dst}, the {piece} attacks {targets}.",
                "The {piece} on {dst} now attacks {targets}."),
     "defend": ("The {piece} on {dst} now protects {targets}.",

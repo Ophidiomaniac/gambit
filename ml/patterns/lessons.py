@@ -165,7 +165,7 @@ def candidate_step(board, candidate, label, plan, caution=None):
     capture = board.piece_at(move.to_square)
     after = board.copy()
     after.push(move)
-    body = f"{colour(board.turn)} plays {san}, moving the {PIECE[piece.piece_type]} from {square(move.from_square)} to {square(move.to_square)}."
+    body = f"{colour(board.turn)} plays {san}."
     if capture:
         body += " It captures the " + PIECE[capture.piece_type] + "."
     if after.is_check():

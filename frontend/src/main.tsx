@@ -33,6 +33,7 @@ import "./boardCoach.css";
 import "./study.css";
 import "./typography.css";
 
+const newInsightSession=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():Date.now()+"-"+Math.random();
 const start:Position={fen:"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",ply:0,san:null,uci:null};
 const empty="8/8/8/8/8/8/8/8 w - - 0 1";
 function score(cp:number|null,mate:number|null){
@@ -76,7 +77,7 @@ function App(){
   const [draft,setDraft]=useState<string|null>(null),[tool,setTool]=useState("move");
   const [notice,setNotice]=useState("");
   const [selfCue,setSelfCue]=useState<InsightCue|null>(null);
-  const [insightRun,setInsightRun]=useState(0);
+  const [insightRun,setInsightRun]=useState(newInsightSession);
   const playback=useRef(0),previous=useRef(start.fen),soundOff=useRef(false);
   const analysisFen=useRef<string|null>(null);
   const pendingQuality=useRef<{fen:string;beforeFen:string;uci:string;before:Analysis;depth:number}|null>(null);
@@ -353,7 +354,7 @@ function App(){
             })}
             {draft!==null&&<p className="engine-message">Apply a valid position to analyse.</p>}
           </section>
-          {view==="analysis"&&draft===null&&boardInsights&&<SelfBoardInsights key={insightRun} fen={fen}
+          {view==="analysis"&&draft===null&&boardInsights&&<SelfBoardInsights key={insightRun} session={insightRun} fen={fen}
             previous={index>0?positions[index-1]?.fen:undefined} played={positions[index]?.uci??undefined}
             onCue={setSelfCue}/>}
           <section className="card history-card"><div className="row"><h2>Move history</h2>
@@ -362,7 +363,7 @@ function App(){
                 setDraft(null);go(0);
               }}>Start</button>
               <button title="Restore the original game and reset board insight narration" onClick={()=>{
-                clearSelfBoardLessonMemory();setInsightRun(n=>n+1);setSelfCue(null);
+                clearSelfBoardLessonMemory();setInsightRun(newInsightSession());setSelfCue(null);
                 pendingQuality.current=null;stop();setDraft(null);setPositions(original);setIndex(0);setError("");
               }}>Restore</button>
             </div>

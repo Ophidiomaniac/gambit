@@ -224,7 +224,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       {autoAdvance&&step.heading&&<span className="coach-step-heading">{step.heading}
         {step.line_step&&step.line_total? <small className="coach-line-count">{step.line_step} / {step.line_total}</small>:null}</span>}</h2>
     <div ref={root}><p key={key} className="lesson-content coach-writing-board board-lesson-chalk"
-      data-coach-speech data-coach-identity={autoAdvance?("review:"+session+":"+key):step.type==="breather"?key:undefined} data-coach-source={step.text} data-coach-skip={finished?"true":undefined}
+      data-coach-speech data-coach-identity={autoAdvance?("review:"+session+":"+key):memoryKey.startsWith("self:")?key:step.type==="breather"?key:undefined} data-coach-source={step.text} data-coach-skip={finished?"true":undefined}
       data-coach-segments={JSON.stringify(step.parts.length?step.parts.map(p=>p.text):[step.text])}>
       <span ref={chalk} className={"coach-writing-window"+(finished?" finished":"")}><span className="coach-writing-page">
         {step.parts.length?step.parts.map((p,i)=>{
