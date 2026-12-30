@@ -26,6 +26,8 @@ from app.notation_api import router as notation_router
 async def lifespan(app):
     yield
     close_short_engine()
+    from app.review_classifiers import close as close_review_classifiers
+    close_review_classifiers()
     from ml.notation.engine import close as close_notation_engine
     close_notation_engine()
     from ml.human.maia import close

@@ -12,15 +12,18 @@ class ReviewEngines:
         self.counts = counts
         self.idle = [[], []]
         self.created = [0, 0]
+        self.active = {}
         self.condition = threading.Condition()
         self.stack = ExitStack()
         self.name = "Stockfish"
 
     @contextmanager
-    def lease(self, verification, cancellation, board):
+    def lease(self, verification, cancellation, board, group=None, limits=None):
         pool = int(verification)
+        key = (group, pool)
         with self.condition:
-            while not self.idle[pool] and self.created[pool] >= self.counts[pool]:
+            while ((limits is not None and self.active.get(key, 0) >= limits[pool]) or
+                   (not self.idle[pool] and self.created[pool] >= self.counts[pool])):
                 if cancellation:
                     cancellation.check()
                 self.condition.wait(timeout=.2)
@@ -34,6 +37,7 @@ class ReviewEngines:
                 engine.configure(syzygy.engine_options(engine, {"Threads": 1, "Hash": 64}, board))
                 self.created[pool] += 1
                 self.name = engine.id.get("name", "Stockfish")[:128]
+            self.active[key] = self.active.get(key, 0) + 1
         registered = False
         try:
             if cancellation:
@@ -45,6 +49,7 @@ class ReviewEngines:
                 cancellation.unregister(engine)
             with self.condition:
                 self.idle[pool].append(engine)
+                self.active[key] -= 1
                 self.condition.notify_all()
 
 
@@ -60,6 +65,10 @@ def shared_engines(count, verify_count):
         if _pool is None:
             _pool = ReviewEngines((count, verify_count))
         pool = _pool
+        # A later board-mode job may need more capacity than the first job.
+        with pool.condition:
+            pool.counts = tuple(max(a, b) for a, b in zip(pool.counts, (count, verify_count)))
+            pool.condition.notify_all()
         _users += 1
     try:
         yield pool

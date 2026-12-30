@@ -118,6 +118,7 @@ def run_review(run_id, db_engine):
             board, moves = parse_game(game.pgn)
             settings = dict(run.settings)
             settings["mode"] = run.mode
+            settings.setdefault("coach_mode", "board")
             run.status = "running"
             run.total = len(moves)
             run.settings = {**run.settings, "phase": "engine"}

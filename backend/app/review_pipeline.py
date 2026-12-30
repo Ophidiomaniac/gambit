@@ -1,5 +1,6 @@
 """Bounded, ordered game analysis with independent Stockfish workers."""
 from concurrent.futures import ThreadPoolExecutor, as_completed, wait, FIRST_COMPLETED
+from contextlib import nullcontext
 from app.review_engines import shared_engines
 import threading
 from types import SimpleNamespace
@@ -9,6 +10,7 @@ import chess
 import chess.engine
 
 from app.classification import classify
+from app import review_classifiers
 from app.models import AnalyzedMove
 from ml.coaching import adaptive
 from ml.endgames import syzygy
@@ -39,15 +41,25 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
     policy = adaptive.POLICIES[settings["mode"]]
     remaining = policy["game_extra_seconds"]
     refinements = 0
-    count = worker_count("GAMBIT_STOCKFISH_WORKERS", 6, 8)
-    verify_count = worker_count("GAMBIT_STOCKFISH_VERIFY_WORKERS", 6, 8)
-    with shared_engines(count, verify_count) as engines:
+    board_mode = settings.get("coach_mode") == "board"
+    legacy = (worker_count("GAMBIT_STOCKFISH_WORKERS", 6, 8),
+              worker_count("GAMBIT_STOCKFISH_VERIFY_WORKERS", 6, 8))
+    board_limits = (worker_count("GAMBIT_BOARD_STOCKFISH_WORKERS", 10, 16),
+                    worker_count("GAMBIT_BOARD_STOCKFISH_VERIFY_WORKERS", 8, 16))
+    limits = board_limits if board_mode else legacy
+    count, verify_count = limits
+    physical = tuple(max(a, b) for a, b in zip(legacy, board_limits))
+    with shared_engines(*physical) as engines:
         def with_engine(function, *args, verification=False):
-            with engines.lease(verification, cancellation, positions[0]) as engine:
+            with engines.lease(verification, cancellation, positions[0],
+                                   group="board" if board_mode else "legacy", limits=limits) as engine:
                 check()
                 return function(engine, *args)
+        classifiers_context = (ThreadPoolExecutor(max_workers=review_classifiers.worker_count(),
+                                thread_name_prefix="board-classify") if board_mode else nullcontext(None))
         with ThreadPoolExecutor(max_workers=count, thread_name_prefix="stockfish-review") as pool, \
-             ThreadPoolExecutor(max_workers=verify_count, thread_name_prefix="stockfish-verify") as verifiers:
+             ThreadPoolExecutor(max_workers=verify_count, thread_name_prefix="stockfish-verify") as verifiers, \
+             classifiers_context as classifiers:
             # Baselines and verification complete independently. A slow position
             # must not prevent later, already available positions from progressing.
             baselines, verification, results, rows = {}, {}, {}, {}
@@ -84,7 +96,11 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
                     if result:
                         before, lines, after, next_lines = result
                         refined = True
-                label, loss, forced = classify(positions[i], move, before, after, lines)
+                if board_mode:
+                    label, loss, forced = review_classifiers.classify_parallel(
+                        positions[i], move, before, after, lines, cancellation)
+                else:
+                    label, loss, forced = classify(positions[i], move, before, after, lines)
                 row = AnalyzedMove(analysis_id=run_id, ply=i + 1, fen_before=desc.fen_before,
                     fen_after=positions[i + 1].fen(), san=desc.san, uci=desc.uci, colour=desc.colour,
                     move_number=desc.move_number, before_score=before, after_score=after,
@@ -110,7 +126,10 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
                     budget = min(policy["extra_seconds"], remaining) if settings["mode"] != "deep" else remaining
                     if settings["mode"] != "deep":
                         remaining -= budget
-                if budget is None:
+                if budget is None and board_mode:
+                    future = classifiers.submit(finish_move, i, before, lines, after, next_lines, None)
+                    verification[future] = i
+                elif budget is None:
                     accept(finish_move(i, before, lines, after, next_lines, None))
                 else:
                     future = verifiers.submit(finish_move, i, before, lines, after, next_lines, budget)
@@ -145,4 +164,6 @@ def analyse_game(board, moves, settings, run_id, evaluate, on_move, on_scan=lamb
                 raise ValueError("Incomplete game analysis")
             return [rows[p] for p in sorted(rows)], {"refined_positions": refinements,
                           "extra_budget_used": round(policy["game_extra_seconds"] - remaining, 2),
-                          "stockfish_workers": count, "stockfish_verify_workers": verify_count, "engine": engines.name}
+                          "stockfish_workers": count, "stockfish_verify_workers": verify_count,
+                          "classification_workers": review_classifiers.worker_count() if board_mode else 1,
+                          "engine": engines.name}
