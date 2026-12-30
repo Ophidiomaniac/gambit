@@ -105,7 +105,8 @@ def fallback_steps(move, reply, best):
     side = facts.get("side", getattr(move, "colour", "side")).capitalize()
     played_text = f"{side} moves the {facts.get('piece', 'piece')} from {facts.get('from', '?')} to {facts.get('to', '?')} with {move.san}."
     if reply:
-        played_text += f" A suggested future continuation starts {reply['san'][0]}."
+        next_side = "Black" if board.turn == chess.WHITE else "White"
+        played_text += f" {next_side} can respond with {reply['san'][0]}."
     if best and best["uci"][0] != move.uci:
         alternative = describe_move(board, chess.Move.from_uci(best["uci"][0]))
         best_text = f"Stockfish prefers {best['san'][0]} compared to {move.san}."
@@ -118,7 +119,8 @@ def fallback_steps(move, reply, best):
     elif best:
         best_text = f"The engine also chooses {move.san} as its top move."
         if len(best["san"]) > 1:
-            best_text += f" The suggested line continues {best['san'][1]}."
+            next_side = "Black" if board.turn == chess.WHITE else "White"
+            best_text += f" {next_side} can respond with {best['san'][1]}."
     else:
         best_text = "No verified alternative is available."
     if move.label.lower() in ("brilliant", "great", "tricky"):

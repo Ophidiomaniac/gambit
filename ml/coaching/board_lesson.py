@@ -2,7 +2,7 @@
 import chess
 from ml.coaching.board_tactics import ray_motifs
 from ml.coaching.board_insights import (
-    VALUE, color_name, piece_name, names, influence_allowed, competitive,
+    VALUE, color_name, piece_name, names, influence_allowed,
 )
 
 def cue(src, dst, kind, label=None):
@@ -249,7 +249,7 @@ def sacrifice_in_line(before, path, evaluation):
     return {"reply": moves[1][0], "mate": mate_san, "recovered": recovered}
 
 
-def move_step(before, move, frames, section, prefix, trade_seen, future=(), evaluation=None):
+def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None):
     side = before.turn
     src, dst = move.from_square, move.to_square
     piece = before.piece_at(src)
@@ -265,7 +265,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, future=(), eval
         victim = chess.PAWN if before.is_en_passant(move) else before.piece_type_at(dst)
         start += f" and capturing the {chess.piece_name(victim)}"
     start += "."
-    sacrifice = sacrifice_in_line(before, [move.uci(), *future], evaluation)
+    sacrifice = brilliant
     parts = [{"text": start, "squares": [chess.square_name(src), chess.square_name(dst)],
               "arrows": [cue(src, dst, "sacrifice" if sacrifice else "move")]}]
     def add(text, squares, arrows, markers=None):
@@ -275,10 +275,10 @@ def move_step(before, move, frames, section, prefix, trade_seen, future=(), eval
             part["markers"] = [{"square": chess.square_name(s), "kind": kind} for s, kind in markers]
         parts.append(part)
     if sacrifice:
-        outcome = (f"leads to {sacrifice['mate']} checkmate" if sacrifice["mate"]
+        outcome = (f"can finish with {sacrifice['mate']}" if sacrifice["mate"]
                    else "recovers the material later")
-        add(f"In the suggested line, {color_name(not side).capitalize()} can take the offered "
-            f"{chess.piece_name(piece.piece_type)} with {sacrifice['reply']}, but {name} {outcome}.",
+        add(f"{color_name(not side).capitalize()} can take the {chess.piece_name(piece.piece_type)} "
+            f"with {sacrifice['reply']}, but {name} {outcome}.",
             [src, dst], [cue(src, dst, "sacrifice")])
     if after.is_check():
         king = after.king(not side)
@@ -428,7 +428,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, future=(), eval
                                 "trade_gain" if j % 2 == 0 else "trade_reply")
                         arrows.append(cue(capture.from_square, capture.to_square, kind, j))
                     outcome = "an even exchange" if assessment["score"] == 0 else "a material gain"
-                    add("; ".join(descriptions) + f", leaving {name} {outcome} in the suggested line.",
+                    add("; ".join(descriptions) + f", leaving {name} {outcome}.",
                         squares, arrows)
         if origin == dst:
             lost = sorted(s for s in old - now if s in reachable and s != src and not after.piece_at(s))
@@ -522,7 +522,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, future=(), eval
                     arrows.append(cue(source, target, kind, label))
                 add(text, squares, arrows)
         elif checked and all(result is not None for _, result in checked):
-            add(f"The moved piece is attacked, but the suggested capture sequences do not show a material gain for {color_name(not side).capitalize()}.",
+            add(f"The moved piece is attacked, but {color_name(not side).capitalize()} cannot gain material by capturing it.",
                 [dst], [])
         elif replies:
             reply = replies[0]
@@ -532,7 +532,25 @@ def move_step(before, move, frames, section, prefix, trade_seen, future=(), eval
     return {"type": "move", "section": section, "frames": frames, "parts": parts,
             "text": " ".join(p["text"] for p in parts)}
 
-def reply_choices(lines, limit=2):
+def find_brilliant(root, path, evaluation):
+    """Find a sound piece offer by the original mover within eight plies."""
+    board = root.copy(stack=False)
+    for index, uci in enumerate(path[:8]):
+        try:
+            move = chess.Move.from_uci(uci)
+        except ValueError:
+            break
+        if move not in board.legal_moves:
+            break
+        if board.turn == root.turn:
+            evidence = sacrifice_in_line(board, path[index:8], evaluation)
+            if evidence:
+                return index, evidence
+        board.push(move)
+    return None
+
+
+def reply_choices(lines, limit=1):
     if not lines:
         return []
     top, chosen, seen = lines[0], [], set()
@@ -562,17 +580,27 @@ def build_lesson(move, human_lines=()):
         return []
     paths = []
     evaluations = {}
-    for i, reply in enumerate(reply_choices(move.after_lines or [], 2)):
+    for i, reply in enumerate(reply_choices(move.after_lines or [], 1)):
         paths.append(("played", f"played reply line {i+1}", [move.uci] + (reply.get("uci") or [])[:7]))
         evaluations[tuple(paths[-1][2])] = reply
     if not paths:
         paths.append(("played", "played move", [move.uci]))
     standout = move.label.lower() in {"great","brilliant","tricky"}
     if not standout:
-        for i, line in enumerate([l for l in competitive(move.lines or [], root.turn, 3)
-                                  if (l.get("uci") or [None])[0] != move.uci][:2]):
+        for i, line in enumerate([l for l in (move.lines or [])
+                                  if l.get("uci") and l["uci"][0] != move.uci][:1]):
             paths.append(("alternative", f"alternative line {i+1}", line["uci"][:8]))
             evaluations[tuple(paths[-1][2])] = line
+    # A Brilliant line is a separate replay from the original position.
+    # Only the played and alternate engine lines can nominate it.
+    brilliant = None
+    for _, _, path in paths:
+        evidence = find_brilliant(root, path, evaluations.get(tuple(path)))
+        if evidence:
+            brilliant = (path, evidence)
+            break
+    if brilliant:
+        paths.append(("brilliant", "brilliant line", brilliant[0]))
     covered = {path[0] for _, _, path in paths if path}
     for label, path in human_lines:
         if path and path[0] not in covered:
@@ -581,7 +609,7 @@ def build_lesson(move, human_lines=()):
     steps, seen, trade_seen, previous = [], {}, set(), []
     for section, title, path in paths:
         common = 0
-        while common < min(len(previous), len(path)) and previous[common] == path[common]:
+        while section != "brilliant" and common < min(len(previous), len(path)) and previous[common] == path[common]:
             common += 1
         full_board, full_line = root.copy(stack=False), []
         for u in path:
@@ -622,15 +650,17 @@ def build_lesson(move, human_lines=()):
             f = frame(next_board, candidate)
             frames = frames + [f]
             key = position_key(next_board, candidate)
-            if key in seen:
+            if key in seen and section != "brilliant":
                 steps.append({"type": "reference", "heading": heading, "frames": frames, "parts": [],
                               "text": f"This is the same position as step {seen[key]}."})
             else:
-                step = move_step(b, candidate, frames, section, root.turn, trade_seen,
-                                 path[len(frames):], evaluations.get(tuple(path)))
+                highlight = (brilliant[1][1] if section == "brilliant" and brilliant
+                             and len(frames)-1 == brilliant[1][0] else None)
+                step = move_step(b, candidate, frames, section, root.turn,
+                                 set() if section == "brilliant" else trade_seen, highlight)
                 step["heading"] = "Move analysis" if section == "played" and len(frames) == 1 else heading
                 steps.append(step)
-                seen[key] = len(steps)
+                seen.setdefault(key, len(steps))
             steps[-1]["line"] = full_line
             b = next_board
         previous = path[:len(frames)]
@@ -648,3 +678,44 @@ def exploration_lesson(before, uci, label):
     after = board.copy(stack=False)
     f = frame(after, move)
     return [move_step(board, move, [f], "played", board.turn, set())]
+
+
+def quick_lesson(before, uci):
+    # Describe an actual move without searching any continuations.
+    board = chess.Board(before)
+    move = chess.Move.from_uci(uci)
+    if move not in board.legal_moves:
+        return []
+    side = board.turn
+    src, dst = move.from_square, move.to_square
+    piece = board.piece_at(src)
+    san = board.san(move)
+    text = (f"{color_name(side).capitalize()} played {san}, moving the "
+            f"{chess.piece_name(piece.piece_type)} from {chess.square_name(src)} to {chess.square_name(dst)}")
+    if board.is_capture(move):
+        victim = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(dst)
+        text += f" and capturing the {chess.piece_name(victim)}"
+    parts = [{"text": text + ".", "squares": [chess.square_name(src), chess.square_name(dst)],
+              "arrows": [cue(src, dst, "move")]}]
+    after = board.copy(stack=False)
+    f = frame(after, move)
+    if after.is_check():
+        parts.append({"text": "This gives checkmate." if after.is_checkmate() else "This gives check.",
+                      "squares": [chess.square_name(after.king(not side))], "arrows": []})
+    for origin, own in sorted(after.piece_map().items()):
+        if own.color != side:
+            continue
+        old_origin = src if origin == dst else origin
+        old = set(board.attacks(old_origin)) if board.piece_at(old_origin) == own else set()
+        added = {sq for sq in after.attacks(origin) if influence_allowed(after, origin, sq)}
+        if origin != dst:
+            added -= old
+        targets = sorted(sq for sq in added if after.color_at(sq) == (not side)
+                         and after.piece_type_at(sq) != chess.KING)
+        if targets:
+            subject = "It" if origin == dst else f"The {chess.piece_name(own.piece_type)} on {chess.square_name(origin)}"
+            parts.append({"text": f"{subject} attacks {names([piece_name(after, sq) for sq in targets])}.",
+                          "squares": [chess.square_name(sq) for sq in [origin] + targets],
+                          "arrows": [cue(origin, sq, "attack") for sq in targets]})
+    return [{"type": "move", "section": "opponent", "heading": "Move analysis",
+             "frames": [f], "parts": parts, "text": " ".join(p["text"] for p in parts)}]

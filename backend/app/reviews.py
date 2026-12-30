@@ -531,8 +531,11 @@ def review_board_insights(run_id: int, ply: int, human: bool = False, board_only
         run = db.get(GameAnalysis, run_id)
         mode = (run.settings or {}).get("coach_mode", "board")
         from ml.coaching import board_lesson, human_steps
+        game = db.get(Game, run.game_id)
+        learner = owner_colour(db, game) if game else None
+        is_learner_move = learner is not None and move.colour == learner
         human_lines = []
-        if human and move.label.lower() in study.COACHED_LABELS:
+        if human and is_learner_move and move.label.lower() in study.COACHED_LABELS:
             from ml.human import maia
             if maia.status()["available"]:
                 elo = human_steps.current_rating(db)
@@ -544,10 +547,12 @@ def review_board_insights(run_id: int, ply: int, human: bool = False, board_only
                             human_lines.append((title, path))
                     except CoachError:
                         pass
-        use_llm = False if board_only else board_insights.use_language_model(mode, move)
+        use_llm = False if board_only or not is_learner_move else board_insights.use_language_model(mode, move)
         from ml.human import maia
-        return {"steps": [] if use_llm else board_lesson.build_lesson(move, human_lines),
-                "use_llm": use_llm, "human_available": maia.status()["available"]}
+        steps = (board_lesson.quick_lesson(move.fen_before, move.uci) if not is_learner_move
+                 else [] if use_llm else board_lesson.build_lesson(move, human_lines))
+        return {"steps": steps, "use_llm": use_llm,
+                "human_available": is_learner_move and maia.status()["available"]}
     except CoachError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 

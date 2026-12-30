@@ -75,7 +75,7 @@ def test_default_review_uses_no_llm_and_chat_is_on_demand(client, monkeypatch):
     assert isinstance(data.json()["steps"], list)
     assert all(m["label"].lower() in {"good","inaccuracy","mistake","miss","blunder","great","brilliant","tricky"}
                or not client.get(f"/api/reviews/{run_id}/insights/{m['ply']}").json()["steps"]
-               for m in result["moves"])
+               for m in result["moves"] if m["colour"] == "white")
     explored = client.post(f"/api/reviews/{run_id}/explore/insights",
                            json={"root_ply": 2, "moves": ["g1f3"]})
     assert explored.status_code == 200 and not explored.json()["use_llm"]
@@ -129,8 +129,10 @@ def test_board_lesson_groups_moves_and_rewinds_without_replaying_prefix():
     assert steps[0]["type"] == "move" and "played e4" in steps[0]["text"]
     assert "can reply with" in steps[1]["text"]
     breather = next(s for s in steps if s["type"] == "breather")
-    assert len(breather["frames"]) == 2
-    assert len(breather["undo"]) == 2
+    assert breather["heading"] == "Alternate line 1"
+    assert len(breather["frames"]) == 0
+    assert len(breather["undo"]) == 4
+    assert not any(s.get("heading") == "Played line 2" for s in steps)
     assert steps[-1]["type"] == "end"
     row.label = "Best"
     assert build_lesson(row) == []
@@ -193,10 +195,24 @@ def test_sacrifice_requires_winning_engine_line_and_concrete_followup():
     assert sacrifice_in_line(b, line, {"mate": 2})["mate"] == "Rd8#"
     assert sacrifice_in_line(b, line, {"cp": 0}) is None
     assert sacrifice_in_line(b, line[:2], {"mate": 2}) is None
-    m = chess.Move.from_uci(line[0])
-    f = frame(b.copy(), m)
-    step = move_step(b, m, [f], "played", b.turn, set(), line[1:], {"mate": 2})
-    assert step["parts"][0]["arrows"][0]["kind"] == "sacrifice"
+    row = SimpleNamespace(label="Mistake", fen_before=b.fen(), uci=line[0],
+                          after_lines=[{"mate": 2, "uci": line[1:]}], lines=[])
+    from ml.coaching.board_lesson import build_lesson, find_brilliant
+    steps = build_lesson(row)
+    normal = next(s for s in steps if s.get("heading") == "Move analysis")
+    assert normal["parts"][0]["arrows"][0]["kind"] == "move"
+    brilliant = next(s for s in steps if s.get("heading") == "Brilliant line" and s["type"] == "move")
+    assert brilliant["parts"][0]["arrows"][0]["kind"] == "sacrifice"
+    assert brilliant["frames"][0]["uci"] == line[0]
+    prior = play("e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6")
+    prefix = []
+    for san in ("Bxd7+", "Nxd7"):
+        m = prior.parse_san(san)
+        prefix.append(m.uci())
+        prior.push(m)
+    prior.pop()
+    prior.pop()
+    assert find_brilliant(prior, prefix + line, {"mate": 3})[0] == 2
 
 
 def test_capture_explanation_keeps_hypothetical_move_arrow():
@@ -220,3 +236,22 @@ def test_exchange_options_and_numbered_sequences_are_grouped():
     assert [a["kind"] for a in option["arrows"]] == ["move", "trade_gain"]
     exchange = next(p for p in parts if [a.get("label") for a in p["arrows"]] == ["1", "2", "3"])
     assert "material gain for White" in exchange["text"]
+
+
+def test_opponent_moves_are_single_step_without_search(client, monkeypatch):
+    from ml.coaching import board_lesson
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Opponent moves must not search continuations")
+    monkeypatch.setattr(board_lesson, "build_lesson", forbidden)
+    monkeypatch.setattr(board_lesson, "trade_line", forbidden)
+    monkeypatch.setattr(board_lesson, "sacrifice_in_line", forbidden)
+    pgn = '[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 *'
+    game = client.post("/api/library/games/import-pgn", json={"pgn": pgn, "colour": "white"}).json()
+    run = client.post(f"/api/reviews/games/{game['id']}", json={"mode": "quick"}).json()
+    response = client.get(f"/api/reviews/{run['id']}/insights/4?human=true&board_only=true")
+    assert response.status_code == 200
+    data = response.json()
+    assert not data["human_available"] and not data["use_llm"]
+    assert len(data["steps"]) == 1 and data["steps"][0]["section"] == "opponent"
+    assert "Black played Nc6" in data["steps"][0]["text"]
+    assert "line" not in data["steps"][0]

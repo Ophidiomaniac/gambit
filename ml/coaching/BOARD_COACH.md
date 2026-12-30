@@ -22,7 +22,14 @@ available for hybrid, LLM and on-demand chat.
 
 Board lessons are available for Good, Inaccuracy, Mistake, Miss, Blunder,
 Great, Brilliant and Tricky. Each step groups the effects of one move.
-Played replies and alternatives use up to eight plies per line. Shared prefixes
+For the learner's moves, one played reply and one alternate use up to eight
+plies per line. Opponent moves receive one lightweight board explanation.
+No reply search, sacrifice detection, or human-model requests are made for
+those explanations.
+A separate Brilliant line is replayed from the original position when the
+played or alternate continuation contains a qualifying piece sacrifice.
+Only that replay marks the sacrifice. Human-model lines are added when their
+first move differs from the lines already covered. Shared prefixes
 are rewound at one second per move. Repeated positions and capture sequences
 are identified using the board, side to move, castling and en-passant rights.
 Optional Maia lines are added when available and not already represented.
