@@ -40,7 +40,7 @@ function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish
   const inset=corner&&straight ? .23 : .10;
   const ex=tx-dx*inset,ey=ty-dy*inset;
   const head=corner?Math.min(.27,Math.hypot(ex-x,ey-y)*.48):.35;
-  const width=corner?Math.min(.15,head*.62):.21,shaft=corner ? .055 : .09;
+  const width=corner?Math.min(.15,head*.62):.21,shaft=.09;
   const bx=ex-dx*head,by=ey-dy*head;
   const pts=[[x+nx*shaft,y+ny*shaft],[bx+nx*shaft,by+ny*shaft],[bx+nx*width,by+ny*width],[ex,ey],[bx-nx*width,by-ny*width],[bx-nx*shaft,by-ny*shaft],[x-nx*shaft,y-ny*shaft]];
   return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={color??(narration?"#f09a3e":warning?"#e45252":arrowColors[theme][rank])} opacity={narration ? .62 : warning ? .48 : [.78,.57,.40][rank]}/>;
