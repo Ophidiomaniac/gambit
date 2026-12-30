@@ -1,5 +1,6 @@
 """Move-sized, replayable board lessons. All claims originate in legal board states."""
 import chess
+from ml.coaching.prevention_engine import opponent_top_moves
 from ml.coaching.board_tactics import ray_motifs
 from ml.coaching.board_insights import (
     VALUE, color_name, piece_name, names, influence_allowed,
@@ -43,6 +44,41 @@ def move_intro(name, san, line_ply):
     return (f"Then, if {name} replies with {san}",
             f"If {name} responds with {san}",
             f"If {name} then plays {san}")[line_ply % 3]
+
+
+def opened_slider_lines(before, after, move):
+    """Find stationary bishops and queens whose ray was opened by the move."""
+    vacated = move.from_square
+    if after.piece_at(vacated) is not None:
+        return []
+    opened = []
+    for origin, piece in after.piece_map().items():
+        if (piece.color != before.turn or piece.piece_type not in (chess.BISHOP, chess.ROOK, chess.QUEEN)
+                or before.piece_at(origin) != piece or vacated not in before.attacks(origin)):
+            continue
+        df = chess.square_file(vacated) - chess.square_file(origin)
+        dr = chess.square_rank(vacated) - chess.square_rank(origin)
+        if not (df or dr):
+            continue
+        df = (df > 0) - (df < 0)
+        dr = (dr > 0) - (dr < 0)
+        file, rank = chess.square_file(vacated) + df, chess.square_rank(vacated) + dr
+        if not (0 <= file < 8 and 0 <= rank < 8):
+            continue
+        end = chess.square(file, rank)
+        first_beyond = end
+        if end not in after.attacks(origin):
+            continue
+        while 0 <= file < 8 and 0 <= rank < 8:
+            end = chess.square(file, rank)
+            if after.piece_at(end):
+                break
+            file, rank = file + df, rank + dr
+        if end == first_beyond and after.color_at(end) == piece.color:
+            continue
+        opened.append((origin, end, piece.piece_type))
+    return sorted(opened)
+
 
 
 def frame(board, move):
@@ -335,6 +371,35 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                         [checker] + targets, [cue(checker, s, "attack") for s in targets],
                         [(checker, "fork")])
 
+    opened = opened_slider_lines(before, after, move)
+    if opened:
+        sliders = [f"the {chess.piece_name(kind)} on {chess.square_name(origin)}"
+                   for origin, _, kind in opened]
+        add(f"The move opens {'a line' if len(sliders) == 1 else 'lines'} for {names(sliders)}.",
+            [square for origin, end, _ in opened for square in (origin, end)],
+            [cue(origin, end, "control") for origin, end, _ in opened])
+    # Knights do not slide through blockers. A vacated friendly square can
+    # nevertheless become a useful destination, if the move ranks in the top three
+    # after the other side passes.
+    if after.piece_at(src) is None and before.color_at(src) == side and not after.is_check():
+        candidates = [chess.Move(square, src) for square in after.pieces(chess.KNIGHT, side)
+                      if src in after.attacks(square) and before.piece_at(square) == after.piece_at(square)]
+        if candidates:
+            passed = after.copy(stack=False)
+            passed.push(chess.Move.null())
+            ranked_next = opponent_top_moves(after)
+            useful = [m for m in candidates if m in passed.legal_moves and m.uci() in ranked_next]
+            if useful:
+                knights = [f"the knight on {chess.square_name(m.from_square)}" for m in useful]
+                add(f"The move opens {chess.square_name(src)} for {names(knights)}.",
+                    [src] + [m.from_square for m in useful],
+                    [cue(m.from_square, src, "control") for m in useful])
+    ranked = None
+    def top_replies():
+        nonlocal ranked
+        if ranked is None:
+            ranked = opponent_top_moves(before)
+        return ranked
     legal_replies = list(after.legal_moves)
     threatened = {m.to_square for m in legal_replies if after.is_capture(m)}
     reachable = {m.to_square for m in legal_replies}
@@ -401,12 +466,11 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
         new_control = added - old
         controlled = sorted(s for s in new_control if s != src and s in reachable and not after.piece_at(s))
         if controlled:
-            controlled = controlled[:4]
             # Only mention a prevention when a legal White/Black move can be
             # met by a legal, non-losing capture in the resulting position.
             prevention = {}
             for reply in legal_replies:
-                if reply.to_square not in controlled:
+                if reply.to_square not in controlled or reply.uci() not in top_replies():
                     continue
                 b = after.copy(stack=False)
                 b.push(reply)
@@ -478,6 +542,9 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                     add(text + ".", squares, arrows)
         if origin == dst:
             lost = sorted(s for s in old - now if s in reachable and s != src and not after.piece_at(s))
+            if lost:
+                relevant = {chess.Move.from_uci(uci).to_square for uci in top_replies()}
+                lost = [square for square in lost if square in relevant]
             if lost:
                 add(f"From its new square, the piece no longer controls {names([chess.square_name(s) for s in lost[:4]])}.",
                     lost[:4], [cue(src, s, "lost_control") for s in lost[:4] if s != src])
@@ -586,7 +653,14 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
         first = parts[1]
         verbs = ("attacks ", "protects ", "forks ", "prevents ")
         verb = next((v for v in verbs if first["text"].startswith("It " + v)), None)
-        if verb:
+        if first["text"].startswith(("The move opens a line for ", "The move opens lines for ")):
+            detail = first["text"].replace("The move opens ", "", 1)
+            opening = (f"{name} played {san}, opening " + detail if actual else
+                       f"{move_intro(name, san, line_ply)}, opening " + detail)
+            parts[0] = {"text": opening, "squares": list(dict.fromkeys(parts[0]["squares"] + first["squares"])),
+                        "arrows": parts[0]["arrows"] + first["arrows"]}
+            parts.pop(1)
+        elif verb:
             detail = first["text"][3:]
             if actual:
                 gerund = {"attacks ": "attacking ", "protects ": "protecting ", "forks ": "forking ", "prevents ": "preventing "}[verb]

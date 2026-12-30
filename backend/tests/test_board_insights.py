@@ -170,11 +170,8 @@ def test_single_step_explains_only_legal_preventions_and_exchanges():
     lesson = exploration_lesson(board.fen(), board.parse_san("Nf3").uci(), "Best")
     assert len(lesson) == 1
     parts = lesson[0]["parts"]
-    assert any(a["kind"] == "move" and a.get("label") == "a"
-               for p in parts for a in p["arrows"])
     assert "White played Nf3, attacking the black pawn on e5" in lesson[0]["text"]
-    assert "prevents Qh4 or Qg5" in lesson[0]["text"]
-    assert "Nxh4 or Nxg5" in lesson[0]["text"]
+    assert "Qh4" not in lesson[0]["text"] and "Qg5" not in lesson[0]["text"]
     assert "(a)" not in lesson[0]["text"] and "(b)" not in lesson[0]["text"]
     assert {a["kind"] for a in parts[0]["arrows"]} >= {"move", "attack"}
     assert all("opponent" not in p["text"].lower() for p in parts)
@@ -236,8 +233,10 @@ def test_capture_explanation_keeps_hypothetical_move_arrow():
         raise AssertionError("Expected a capture of the offered bishop")
 
 
-def test_exchange_options_and_numbered_sequences_are_grouped():
+def test_exchange_options_and_numbered_sequences_are_grouped(monkeypatch):
+    from ml.coaching import board_lesson
     from ml.coaching.board_lesson import exploration_lesson
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"b5b4"}))
     b = chess.Board("4k3/8/8/1p6/r7/8/2B5/R3K3 w - - 0 1")
     parts = exploration_lesson(b.fen(), b.parse_san("Rxa4").uci(), "Good")[0]["parts"]
     option = next(p for p in parts if [a["kind"] for a in p["arrows"]][-2:] == ["move", "trade_gain"])
@@ -300,3 +299,50 @@ def test_future_even_exchange_is_not_called_prevention():
     assert "if White responds with d4" in equal["text"]
     assert "prevents" not in equal["text"]
     assert any(a["kind"] == "trade_even" for a in equal["arrows"])
+
+def test_prevention_requires_a_top_three_skipped_turn_move(monkeypatch):
+    from ml.coaching import board_lesson
+    b = play("e4 e5 Nc3")
+    move = b.parse_san("Bc5")
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset())
+    text = board_lesson.exploration_lesson(b.fen(), move.uci(), "Good")[0]["text"]
+    assert "prevent" not in text and "Bxd4" not in text
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"d2d4"}))
+    text = board_lesson.exploration_lesson(b.fen(), move.uci(), "Good")[0]["text"]
+    assert "preventing d4" in text and "Bxd4" in text
+
+
+def test_unblocked_slider_lines_and_ranked_knight_destinations(monkeypatch):
+    from ml.coaching import board_lesson
+    b = chess.Board("4k3/p7/8/8/8/8/B7/R3K3 w - - 0 1")
+    move = b.parse_san("Bb3")
+    after = b.copy()
+    after.push(move)
+    lines = board_lesson.opened_slider_lines(b, after, move)
+    assert (chess.A1, chess.A7, chess.ROOK) in lines
+    b = chess.Board("4k3/8/8/8/8/2B5/8/1N2K3 w - - 0 1")
+    move = b.parse_san("Bd4")
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset())
+    text = board_lesson.exploration_lesson(b.fen(), move.uci(), "Good")[0]["text"]
+    assert "opens c3 for the knight" not in text
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"b1c3"}))
+    text = board_lesson.exploration_lesson(b.fen(), move.uci(), "Good")[0]["text"]
+    assert "opens c3 for the knight on b1" in text
+
+
+def test_skipped_turn_ranking_preserves_position_and_expires_en_passant(monkeypatch):
+    from ml.coaching import prevention_engine
+    b = play("e4")
+    captured = []
+    def rank(fen):
+        captured.append(chess.Board(fen))
+        return frozenset({"e7e5"})
+    monkeypatch.setattr(prevention_engine, "_top_three", rank)
+    assert prevention_engine.opponent_top_moves(b) == frozenset({"e7e5"})
+    assert captured[0].turn == chess.WHITE
+    assert captured[0].piece_map() == b.piece_map()
+    assert captured[0].ep_square is None
+    checked = play("e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7+")
+    assert checked.is_check()
+    assert not prevention_engine.opponent_top_moves(checked)
+    assert len(captured) == 1
