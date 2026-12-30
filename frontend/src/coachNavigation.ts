@@ -1,7 +1,6 @@
-// Cancel audio immediately before notifying the narration and writing queues.
+// Interrupt only on user navigation, never on a rendered board position.
 export type CoachInterruptReason="navigation"|"position";
 export function interruptCoach(reason:CoachInterruptReason){
-  if("speechSynthesis" in window)window.speechSynthesis.cancel();
   const targets=reason==="navigation"?Array.from(document.querySelectorAll("[data-coach-speech]")).filter(el=>{
     const r=el.getBoundingClientRect();
     return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight&&!el.closest("[hidden]");

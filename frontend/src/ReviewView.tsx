@@ -226,6 +226,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     returnIndex.current=at;writeTab("review-position:"+gameId,at);setSelected(null);
   }
   function navigate(n:number){
+    interruptCoach("position");
     cancelAuto();insightRequest.current++;setInsightCue(null);
     if(branch){setBranch({...branch,index:Math.max(0,Math.min(branch.positions.length-1,n))});setSelected(null)}
     else mainGo(n);
@@ -251,6 +252,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     window.addEventListener("keydown",key,true);return ()=>window.removeEventListener("keydown",key,true);
   });
   async function explore(uci:string){
+    interruptCoach("position");
     cancelAuto();insightRequest.current++;setInsightCue(null);
     if(!fen||busy||!runId||!moves.length)return;
     const token=++requestId.current;setBusy(true);setError("");

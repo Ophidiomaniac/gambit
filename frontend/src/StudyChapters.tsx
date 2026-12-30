@@ -52,10 +52,7 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, chapterI
   useEffect(() => { setSlideIndex(0); }, [index, path]);
   useEffect(() => { onPosition(position); }, [position, onPosition]);
   const slideKey=path+":"+index+":"+slideIndex;
-  const boardFinished=useCallback(()=>{
-    let off=false;try{off=localStorage.getItem("gambit-coach-voice")==="off"}catch{/* optional */}
-    if(off||!("speechSynthesis" in window))setReadyKey(slideKey);
-  },[slideKey]);
+  const boardFinished=useCallback(()=>{setReadyKey(slideKey)},[slideKey]);
   const movePly = slide?.move_ply;
   // Theory and move explanations share the same chalkboard presentation.
   const theoryBoard=useMemo<BoardLessonData|null>(()=>slide&&position?{

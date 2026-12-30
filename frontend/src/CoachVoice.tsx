@@ -98,10 +98,11 @@ function installNarrator(){
   let seen:string[]=[];
   try{seen=JSON.parse(read(historyKey)??"[]");if(!Array.isArray(seen))seen=[]}catch{seen=[]}
   let timer:ReturnType<typeof setTimeout>|undefined;
-  let active:{el:Element;text:string;offset:number;changed:number;speaking:boolean;token:number}|null=null;
+  let active:{el:Element;text:string;offset:number;changed:number;speaking:boolean;token:number;utterance?:SpeechSynthesisUtterance}|null=null;
   let generation=0;
   let lastSpoken:{el:Element;text:string}|null=null;
   const interrupted=new WeakMap<Element,string>();
+  const unavailable=new WeakMap<Element,string>();
   let queued=new Map<Element,string>();
   function rememberText(text:string,el?:Element){
     if(!text)return;
@@ -122,7 +123,7 @@ function installNarrator(){
       candidate?{el:candidate,text:visibleText(candidate)}:null;
     if(!target?.el.isConnected)return;
     stop();
-    interrupted.delete(target.el);
+    interrupted.delete(target.el);unavailable.delete(target.el);
     seen=seen.filter(k=>k!==fingerprint(target.text,target.el));
     write(historyKey,JSON.stringify(seen));
     active={el:target.el,text:target.text,offset:0,changed:Date.now(),speaking:false,token:++generation};
@@ -136,11 +137,11 @@ function installNarrator(){
     narrationComplete(el,text,false,true);
   }
   function stop(){
-    // Cancel the browser's audio first, then invalidate callbacks and timers.
-    synth.cancel();
+    // Invalidate callbacks before cancel(), which may synchronously fire events.
     generation++;
     clearTimeout(timer);timer=undefined;
     const old=active;active=null;
+    synth.cancel();
     if(old)markInterrupted(old.el,old.text);
     document.body.classList.remove("coach-speaking");
   }
@@ -181,7 +182,7 @@ function installNarrator(){
           rememberText(text);continue;
         }
         if(prior)interrupted.delete(el);
-        if(!text||/^Coach is (preparing|reviewing)/i.test(text))continue;
+        if(!text||unavailable.get(el)===text||/^Coach is (preparing|reviewing)/i.test(text))continue;
         if(seen.includes(fingerprint(text,el))){narrationComplete(el,text);continue;}
         active={el,text,offset:0,changed:Date.now(),speaking:false,token:++generation};break;
       }
@@ -235,13 +236,27 @@ function installNarrator(){
       }
       const cueTimers:ReturnType<typeof setTimeout>[]=[];
       function clearCueTimers(){for(const timer of cueTimers)clearTimeout(timer);cueTimers.length=0}
-      utterance.onboundary=e=>{clearCueTimers();progress(e.charIndex)};
+      utterance.onboundary=e=>{if(state.token!==generation)return;clearCueTimers();progress(e.charIndex)};
       const voice=chooseVoice();if(voice){utterance.voice=voice;utterance.lang=voice.lang}
       else utterance.lang="en-IN";
       const prosody=coachProsody(raw,readMood(),readExpression(),speechContext(state.el,state.offset));
       utterance.rate=prosody.rate;utterance.pitch=prosody.pitch;utterance.volume=prosody.volume;
       state.speaking=true;
+      state.utterance=utterance; // Keep the browser utterance alive until it ends.
+      let started=0;
+      function speechFailed(){
+        clearCueTimers();
+        if(state.token!==generation)return;
+        unavailable.set(state.el,state.text);
+        state.el.removeAttribute("data-narrating");
+        document.body.classList.remove("coach-speaking");
+        active=null;
+        window.dispatchEvent(new CustomEvent("gambit-coach-speech-unavailable",{detail:{element:state.el}}));
+        window.dispatchEvent(new CustomEvent("gambit-coach-narration-state",{detail:{element:state.el,speaking:false}}));
+        schedule();
+      }
       utterance.onstart=()=>{if(state.token===generation){
+        started=performance.now();
         window.dispatchEvent(new CustomEvent("gambit-coach-speech-start",{detail:{element:state.el,index:state.offset,end:state.offset+raw.length}}));
         progress(0);
         // Some browser voices omit word-boundary events. Estimate only the
@@ -268,6 +283,9 @@ function installNarrator(){
       utterance.onend=()=>{
         clearCueTimers();
         if(state.token!==generation)return;
+        // Some engines end immediately when speech was never actually played.
+        if(!started||(spoken.length>20&&performance.now()-started<150)){speechFailed();return;}
+        state.utterance=undefined;
         window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:state.el,index:end,finished:true}}));
         state.offset=end;state.speaking=false;state.el.removeAttribute("data-narrating");
         document.body.classList.remove("coach-speaking");
@@ -277,16 +295,9 @@ function installNarrator(){
         const pause=boardLesson?100:afterHeading?300:/\b(?:plays?|played|moves?|moved|captures?|repl(?:y|ies))\b/i.test(raw)?300:0;
         clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;scan()},pause);
       };
-      utterance.onerror=()=>{
-        clearCueTimers();
-        if(state.token!==generation)return;
-        // Skip this passage if speech is unavailable.
-        window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:state.el,index:state.offset,finished:true}}));
-        narrationComplete(state.el,state.text);
-        seen.push(fingerprint(state.text,state.el));state.el.removeAttribute("data-narrating");
-        active=null;document.body.classList.remove("coach-speaking");schedule();
-      };
-      synth.speak(utterance);return;
+      utterance.onerror=speechFailed;
+      try{synth.speak(utterance);}catch{speechFailed();}
+      return;
     }
     if(settled&&!state.el.hasAttribute("data-coach-live")&&state.offset>=state.text.length){
       const key=fingerprint(state.text,state.el);
@@ -353,7 +364,7 @@ export function CoachVoiceControl(){
   function toggle(){
     const next=!enabled;write(preference,next?"on":"off");setEnabled(next);
     if(supported()){
-      window.speechSynthesis.cancel();
+      window.dispatchEvent(new CustomEvent("gambit-coach-interrupt",{detail:{reason:"position",targets:[]}}));
       if(next)window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
     }
     window.dispatchEvent(new Event("gambit-voice-change"));

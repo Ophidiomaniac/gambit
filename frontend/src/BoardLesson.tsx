@@ -81,7 +81,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
 }){
   const [index,setIndex]=useState(0),[part,setPart]=useState(0),[showing,setShowing]=useState(false);
   const [hover,setHover]=useState<number|null>(null),[finished,setFinished]=useState(false);
-  const [visible,setVisible]=useState(0);
+  const [visible,setVisible]=useState(0),[speechUnavailable,setSpeechUnavailable]=useState<string|null>(null);
   const [replay,setReplay]=useState<{key:string;part:number;fen:string;arrow?:InsightCue["arrows"][number]}|null>(null);
   const [narratedKey,setNarratedKey]=useState<string|null>(null),[frameReadyKey,setFrameReadyKey]=useState<string|null>(null);
   // A review move owns its narration session. Changing the recorded move
@@ -126,7 +126,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
         "speechSynthesis" in window&&"SpeechSynthesisUtterance" in window;
       // A board passage can be queued behind another passage. Do not let the
       // visual fallback finish and suppress its speech while it is waiting.
-      if(waitForSpeech)return;
+      if(waitForSpeech&&speechUnavailable!==key)return;
       // Speech drives the reveal when available. This also covers muted or
       // unsupported speech engines without leaving the board blank.
       timer=setTimeout(()=>{
@@ -147,7 +147,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       },1200);
     }
     return ()=>{clearTimeout(timer);clearInterval(interval)};
-  },[key]);
+  },[key,speechUnavailable]);
   useEffect(()=>{if(finished)onFinished?.()},[finished,onFinished]);
   const frameAllowed=step?.type!=="breather"||narratedKey===key;
   useEffect(()=>{
@@ -209,6 +209,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       stopAnimation();
       speaking.current=false;completed.current=true;setVisible(step.text.length);setFinished(true);
       if(!d.interrupted)setNarratedKey(key);
+      else {visits.current.first=false;autoStopped.current=true;}
       if(!autoAdvance)remember(key);
     }
     function interrupt(e:Event){
@@ -218,12 +219,20 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       speaking.current=false;completed.current=true;
       setVisible(step.text.length);setFinished(true);setHover(null);if(!autoAdvance)remember(key);
     }
+    function unavailable(e:Event){
+      const d=(e as CustomEvent<{element:Element}>).detail;
+      if(d&&root.current?.contains(d.element)){
+        stopAnimation();speaking.current=false;setSpeechUnavailable(key);
+      }
+    }
+    window.addEventListener("gambit-coach-speech-unavailable",unavailable);
     window.addEventListener("gambit-coach-interrupt",interrupt);
     window.addEventListener("gambit-coach-speech-start",start);
     window.addEventListener("gambit-coach-speech-progress",progress);
     window.addEventListener("gambit-coach-narration-complete",complete);
     return ()=>{
       stopAnimation();
+      window.removeEventListener("gambit-coach-speech-unavailable",unavailable);
       window.removeEventListener("gambit-coach-interrupt",interrupt);
       window.removeEventListener("gambit-coach-speech-start",start);
       window.removeEventListener("gambit-coach-speech-progress",progress);

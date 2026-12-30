@@ -1,6 +1,7 @@
 import { reviewRequest, type ReviewDetail } from "./reviewApi";
 import { ReviewNotifications } from "./ReviewNotifications";
 import { PromotionDialog } from "./PromotionDialog";
+import {interruptCoach} from "./coachNavigation";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { post, type Position, type BoardInfo, type Game, type Analysis } from "./api";
@@ -153,6 +154,7 @@ function App(){
   },[fen,info,playing,draft!==null,view]);
   function stop(){playback.current++;setPlaying(false)}
   function go(i:number){
+    interruptCoach("position");
     const target=Math.max(0,Math.min(positions.length-1,i));
     const next=positions[target];
     pendingQuality.current=target===index+1&&next?.uci&&!next.quality&&analysisFen.current===fen&&analysis?.lines.length
@@ -171,6 +173,7 @@ function App(){
     return ()=>window.removeEventListener("keydown",handler,true);
   },[index,positions,dialog,draft,view]);
   async function load(kind:"pgn"|"fen",value:string){
+    interruptCoach("position");
     stop();setError("");
     try{
       const g=await post<Game>("load",{[kind]:value});
@@ -186,6 +189,7 @@ function App(){
     setSelected(null);
   }
   async function play(moves:string[],animate=false){
+    interruptCoach("position");
     stop();setError("");
     const token=playback.current;
     try{
