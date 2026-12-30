@@ -936,7 +936,10 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
     for part in parts[1:]:
         if part["text"].startswith("If "):
             part["text"] = "Then, if " + part["text"][3:].replace(" plays ", " responds with ", 1)
-    return {"type": "move", "section": section, "frames": frames, "parts": parts,
+    silent = actual and len(parts) == 1 and parts[0]["text"] == f"{name} played {san}."
+    if silent:
+        parts[0]["text"] = "This move is alright."
+    return {"type": "move", "section": section, "frames": frames, "parts": parts, "silent": silent,
             "text": " ".join(p["text"] for p in parts)}
 
 def find_brilliant(root, path, evaluation):

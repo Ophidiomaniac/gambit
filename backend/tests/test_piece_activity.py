@@ -28,7 +28,9 @@ def test_development_only_for_a_piece_known_to_be_unmoved():
 def test_quiet_equal_activity_and_existing_insights_are_unchanged():
     board = chess.Board()
     text = exploration_lesson(board.fen(), board.parse_san("h3").uci(), None, initial_unmoved(board))[0]["text"]
-    assert text == "White played h3."
+    assert text == "This move is alright."
+    step = exploration_lesson(board.fen(), board.parse_san("h3").uci(), None, initial_unmoved(board))[0]
+    assert step["silent"] is True
     text = exploration_lesson(board.fen(), board.parse_san("e4").uci(), None, initial_unmoved(board))[0]["text"]
     assert "opening lines" in text
     assert "developing" not in text

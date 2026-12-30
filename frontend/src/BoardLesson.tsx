@@ -6,7 +6,7 @@ import {exchangeFrames} from "./exchangeReplay";
 
 export type LessonFrame={fen:string;san:string|null;uci:string|null};
 type Part={text:string;squares:string[];arrows:InsightCue["arrows"];markers?:InsightCue["markers"]};
-export type LessonStep={type:"move"|"breather"|"reference"|"end";text:string;heading?:string;line_step?:number;line_total?:number;
+export type LessonStep={silent?:boolean;type:"move"|"breather"|"reference"|"end";text:string;heading?:string;line_step?:number;line_total?:number;
   frames:LessonFrame[];line?:LessonFrame[];undo?:LessonFrame[][];parts:Part[]};
 export type BoardLessonData={steps:LessonStep[];use_llm:boolean;human_available?:boolean};
 
@@ -110,7 +110,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   },[key]);
   useEffect(()=>{
     if(!step)return;
-    const done=autoAdvance?visited.current.has(key):seen(key);
+    const done=!!step.silent||(autoAdvance?visited.current.has(key):seen(key));
     // Opening a step consumes its automatic narration for this move session.
     if(autoAdvance)visited.current.add(key);else remember(key);
     speaking.current=false;completed.current=done;setShowing(false);setHover(null);setPart(0);
@@ -303,7 +303,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
         {step.line_step&&step.line_total? <small className="coach-line-count">{step.line_step} / {step.line_total}</small>:null}</span>}</h2>
       {onRegenerate&&<button onClick={onRegenerate}>Generate insight</button>}</div>
     <div ref={root}><p key={key} className="lesson-content coach-writing-board board-lesson-chalk"
-      data-coach-speech data-coach-identity={autoAdvance?("review:"+session+":"+key):memoryKey.startsWith("self:")?key:step.type==="breather"?key:undefined} data-coach-source={step.text} data-coach-skip={finished?"true":undefined}
+      data-coach-speech data-coach-identity={autoAdvance?("review:"+session+":"+key):memoryKey.startsWith("self:")?key:step.type==="breather"?key:undefined} data-coach-source={step.text} data-coach-skip={finished||step.silent?"true":undefined}
       data-coach-segments={JSON.stringify(step.parts.length?step.parts.map(p=>p.text):[step.text])}>
       <span ref={chalk} className={"coach-writing-window"+(finished?" finished":"")}><span className="coach-writing-page">
         {step.parts.length?step.parts.map((p,i)=>{
@@ -315,7 +315,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
             tabIndex={finished&&!showing?0:undefined}>{text}</span>{" "}</React.Fragment>:null;
         }):step.text.slice(0,visible)}
       </span></span><span className="coach-pointer-overlay" aria-hidden="true"/>
-      {finished&&narratedKey===key&&<DoneBadge/>}
+      {finished&&narratedKey===key&&!step.silent&&<DoneBadge/>}
     </p></div>
     <div className="coach-navigation">
       {(autoAdvance||locked)&&onReturn&&<button data-review-shortcut="return" disabled={autoAdvance&&atActual}
