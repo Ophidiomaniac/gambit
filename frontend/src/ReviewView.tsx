@@ -39,6 +39,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const [boardReview,setBoardReview]=useState<BoardLessonData|null>(null),[insightCue,setInsightCue]=useState<InsightCue|null>(null);
   const [exploredBoard,setExploredBoard]=useState<BoardLessonData|null>(null);
   const insightRequest=useRef(0);
+  const [previewReset,setPreviewReset]=useState(0);
   const [flipped,setFlipped]=useState(false),[arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
   const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[promote,setPromote]=useState<string[]>([]);
   const [annotation,setAnnotation]=useState<Annotation|null>(null),[annotationError,setAnnotationError]=useState(""),[humanError,setHumanError]=useState(""),[humanLoading,setHumanLoading]=useState(false);
@@ -231,7 +232,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
          e.ctrlKey||e.metaKey||e.altKey||e.repeat||document.querySelector('[aria-modal="true"]'))return;
       const shortcut=({n:"next",p:"previous",l:"line",r:"return"} as Record<string,string>)[e.key.toLowerCase()];
       if(shortcut){
-        const button=document.querySelector<HTMLButtonElement>(`.review-view [data-review-shortcut="${shortcut}"]:not(:disabled)`);
+        const button=document.querySelector<HTMLButtonElement>(`.review-view .coach-panel [data-review-shortcut="${shortcut}"]:not(:disabled)`)
+          ??document.querySelector<HTMLButtonElement>(`.review-view [data-review-shortcut="${shortcut}"]:not(:disabled)`);
         if(button&&button.getClientRects().length){e.preventDefault();e.stopPropagation();button.click();}
         return;
       }
@@ -279,7 +281,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       if(whichStep!==undefined)setStep(whichStep);
     }catch(e){setError((e as Error).message)}finally{if(token===requestId.current)setBusy(false)}
   }
-  function returnGame(){cancelAuto();insightRequest.current++;setInsightCue(null);setBranch(null);setIndex(returnIndex.current);setSelected(null)}
+  function returnGame(){cancelAuto();setPreviewReset(n=>n+1);insightRequest.current++;setInsightCue(null);setBranch(null);setIndex(returnIndex.current);setSelected(null)}
   async function saveLine(){
     if(!branch||!runId)return;
     const analysisId=runId,root=branch.root;
@@ -387,12 +389,12 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const coachPanel=eligible&&selectedMove&&activeCoachMode!=="llm"&&!boardReview&&!(branch&&!branch.guided)
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">Loading board observations…</p></section>
     : eligible&&selectedMove&&localBoard&&! (branch&&!branch.guided)
-    ? <BoardLesson key={String(runId)+":"+coachPly} data={boardReview!}
+    ? <BoardLesson key={String(runId)+":"+coachPly} data={boardReview!} previewReset={previewReset}
         onFrame={showLessonFrame} onCue={setInsightCue}/>
     : branch&&!branch.guided&&branch.index===0
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · Exploration</h2><p className="hint">Play a move to explore its purpose.</p></section>
     : branch&&!branch.guided&&exploredBoard
-    ? (exploredBoard.steps.length?<BoardLesson data={exploredBoard}
+    ? (exploredBoard.steps.length?<BoardLesson data={exploredBoard} locked onReturn={returnGame}
         onFrame={()=>{}} onCue={setInsightCue}/>:<section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
           <p className="hint">This move does not need a coaching insight.</p></section>)
     : branch&&!branch.guided
@@ -429,8 +431,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             if(branch?.guided){returnGame();return;}
             const line=run?.branches.find(b=>b.id===activeStep?.line_id);if(line)void openLine(line,step);
           }}>{branch?.guided?"Return to game":"Show line on board"}</button>
-          <button data-review-shortcut="previous" disabled={step===0} onClick={()=>void goStep(step-1)}>Previous</button><span aria-hidden="true">|</span>
-          <button data-review-shortcut="next" className="primary" disabled={humanLoading||(step>=steps.length-1&&steps.some(s=>s.human_rating!==undefined))}
+          <button data-review-shortcut="previous" disabled={!!branch||step===0} onClick={()=>void goStep(step-1)}>Previous</button><span aria-hidden="true">|</span>
+          <button data-review-shortcut="next" className="primary" disabled={!!branch||humanLoading||(step>=steps.length-1&&steps.some(s=>s.human_rating!==undefined))}
             onClick={()=>void goStep(step+1)}>{humanLoading?"Loading…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore further":"Next"}</button></div>
           {humanError&&<p className="hint">{humanError.includes("Maia")?"Predictions are unavailable right now.":humanError} {activeStep?.human_pending&&<button onClick={()=>setHumanRetry(n=>n+1)}>Retry</button>}</p>}
         </section>

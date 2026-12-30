@@ -153,7 +153,7 @@ function installNarrator(){
       utterance.onboundary=e=>progress(e.charIndex);
       const voice=chooseVoice();if(voice){utterance.voice=voice;utterance.lang=voice.lang}
       else utterance.lang="en-IN";
-      utterance.rate=0.95;
+      utterance.rate=0.88;
       state.speaking=true;
       utterance.onstart=()=>{if(state.token===generation){
         progress(0);
@@ -169,7 +169,9 @@ function installNarrator(){
         document.body.classList.remove("coach-speaking");
         const heading=state.el.querySelector("h1,h2,h3,h4,h5,h6")?.textContent?.trim();
         const afterHeading=!!heading&&raw.trim().replace(/[.!?]$/,"")===heading.replace(/[.!?]$/,"");
-        clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;scan()},afterHeading?300:/\b(?:plays?|played|moves?|moved|captures?|repl(?:y|ies))\b/i.test(raw)?500:0);
+        const boardLesson=!!state.el.closest(".board-lesson");
+        const pause=boardLesson?1400:afterHeading?300:/\b(?:plays?|played|moves?|moved|captures?|repl(?:y|ies))\b/i.test(raw)?500:0;
+        clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;scan()},pause);
       };
       utterance.onerror=()=>{
         if(state.token!==generation)return;

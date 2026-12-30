@@ -8,14 +8,42 @@ export type LessonStep={type:"move"|"breather"|"reference"|"end";text:string;
   frames:LessonFrame[];line?:LessonFrame[];undo?:LessonFrame[][];parts:Part[]};
 export type BoardLessonData={steps:LessonStep[];use_llm:boolean;human_available?:boolean};
 
-export function BoardLesson({data,onFrame,onCue}:{data:BoardLessonData;
+export function BoardLesson({data,onFrame,onCue,locked=false,onReturn,previewReset=0}:{data:BoardLessonData;locked?:boolean;onReturn?:()=>void;previewReset?:number;
   onFrame:(frames:LessonFrame[])=>void;onCue:(cue:InsightCue|null)=>void}){
   const [index,setIndex]=useState(0),[part,setPart]=useState(0),[showing,setShowing]=useState(false);
   const frameCallback=useRef(onFrame),cueCallback=useRef(onCue);
   frameCallback.current=onFrame;cueCallback.current=onCue;
   const board=useRef<HTMLDivElement>(null);
+  const [visible,setVisible]=useState(0);
   const step=data.steps[index];
-  const stepKey=step?.type+":"+step?.text+":"+step?.frames.at(-1)?.fen;
+  const stepKey=index+":"+step?.type+":"+step?.text+":"+step?.frames.at(-1)?.fen;
+  useEffect(()=>{
+    if(!step)return;
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){setVisible(step.text.length);return;}
+    setVisible(0);
+    let id=0,start=0;
+    const parts=step.parts.length?step.parts.map(p=>p.text):[step.text];
+    let voice=false;
+    try{voice="speechSynthesis" in window&&localStorage.getItem("gambit-coach-voice")!=="off";}catch{/* optional */}
+    function draw(now:number){
+      if(!start)start=now;
+      let elapsed=now-start,count=0,active=0;
+      for(let i=0;i<parts.length;i++){
+        const duration=parts[i].length*84;
+        if(elapsed<duration){count+=Math.floor(elapsed/84);active=i;break;}
+        count+=parts[i].length;active=i;elapsed-=duration;
+        if(i<parts.length-1){
+          if(elapsed<1400)break;
+          elapsed-=1400;count++;
+        }
+      }
+      setVisible(v=>Math.max(v,Math.min(step.text.length,count)));
+      if(!voice)setPart(active);
+      if(count<step.text.length)id=requestAnimationFrame(draw);
+    }
+    id=requestAnimationFrame(draw);
+    return ()=>cancelAnimationFrame(id);
+  },[stepKey]);
   useEffect(()=>{
     if(!step)return;
     setPart(0);setShowing(false);
@@ -29,10 +57,13 @@ export function BoardLesson({data,onFrame,onCue}:{data:BoardLessonData;
     advance(0);
     return ()=>{cancelled=true;clearTimeout(timer);cueCallback.current(null)};
   },[stepKey]);
+  useEffect(()=>{setShowing(false)},[previewReset]);
   useEffect(()=>{
     function progress(e:Event){
       const d=(e as CustomEvent<{element:Element;index:number;finished:boolean}>).detail;
-      if(!d||!board.current?.contains(d.element)||d.finished)return;
+      if(!d||!board.current?.contains(d.element))return;
+      setVisible(v=>Math.max(v,Math.min(step.text.length,d.index)));
+      if(d.finished)return;
       let offset=0,chosen=0;
       (step?.parts??[]).forEach((p,i)=>{if(d.index>=offset)chosen=i;offset+=p.text.length+1});
       setPart(chosen);
@@ -44,26 +75,29 @@ export function BoardLesson({data,onFrame,onCue}:{data:BoardLessonData;
     const p=step?.parts[part],f=step?.frames.at(-1);
     cueCallback.current(!showing&&p&&f?{fen:f.fen,squares:p.squares,arrows:p.arrows}:null);
   },[step,part,showing]);
-  function go(n:number){setPart(0);setIndex(Math.max(0,Math.min(n,data.steps.length-1)))}
+  function go(n:number){if(showing||locked)return;setPart(0);setIndex(Math.max(0,Math.min(n,data.steps.length-1)))}
   if(!step)return null;
   return <section className="card coach-panel board-lesson">
     <h2><TeacherIcon/> Coach</h2>
     <div ref={board}><p key={index+":"+step.text} className="lesson-content coach-writing-board board-lesson-chalk"
       data-coach-speech data-coach-source={step.text}>
       <span className="coach-writing-window finished"><span className="coach-writing-page">
-        {step.parts.length?step.parts.map((p,i)=><React.Fragment key={i}>
-          <span onMouseEnter={()=>setPart(i)} onClick={()=>setPart(i)}>{p.text}</span>{" "}
-        </React.Fragment>):step.text}
+        {step.parts.length?step.parts.map((p,i)=>{
+          const offset=step.parts.slice(0,i).reduce((n,x)=>n+x.text.length+1,0);
+          const text=p.text.slice(0,Math.max(0,visible-offset));
+          return text?<React.Fragment key={i}><span onMouseEnter={()=>setPart(i)} onClick={()=>setPart(i)}>{text}</span>{" "}</React.Fragment>:null;
+        }):step.text.slice(0,visible)}
       </span></span>
       <span className="coach-pointer-overlay" aria-hidden="true"/>
     </p></div>
     <div className="coach-navigation">
-      {showing?<button data-review-shortcut="return" onClick={()=>{setShowing(false);onFrame(step.frames)}}>Return to board</button>:
-        step.line&&step.line.length>step.frames.length&&<button data-review-shortcut="line"
+      {locked&&onReturn?<button data-review-shortcut="return" onClick={onReturn}>Return to board</button>:
+        showing?<button data-review-shortcut="return" onClick={()=>{setShowing(false);onFrame(step.frames)}}>Return to board</button>:
+        !locked&&step.line&&step.line.length>step.frames.length&&<button data-review-shortcut="line"
           onClick={()=>{setShowing(true);onFrame(step.line!);onCue(null)}}>Show line on board</button>}
-      <button data-review-shortcut="previous" disabled={!index} onClick={()=>go(index-1)}>Previous</button>
+      <button data-review-shortcut="previous" disabled={locked||showing||!index} onClick={()=>go(index-1)}>Previous</button>
       <small>{index+1} / {data.steps.length}</small>
-      <button data-review-shortcut="next" className="primary" disabled={index>=data.steps.length-1} onClick={()=>go(index+1)}>Next</button>
+      <button data-review-shortcut="next" className="primary" disabled={locked||showing||index>=data.steps.length-1} onClick={()=>go(index+1)}>Next</button>
     </div>
   </section>
 }

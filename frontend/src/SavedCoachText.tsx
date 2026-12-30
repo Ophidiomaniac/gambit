@@ -51,7 +51,7 @@ export function SavedCoachText({id,text,className,complete=true}: {
     function draw(now:number){
       const timer=clock.current;
       if(!timer.last)timer.last=now;
-      timer.credit+=Math.max(0,Math.min(50,now-timer.last))/78;
+      timer.credit+=Math.max(0,Math.min(50,now-timer.last))/84;
       timer.last=now;
       const count=Math.min(source.length,shown.current.length+Math.floor(timer.credit));
       timer.credit-=Math.floor(timer.credit);
