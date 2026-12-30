@@ -40,6 +40,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const [insightCue,setInsightCue]=useState<InsightCue|null>(null);
   const [exploredBoard,setExploredBoard]=useState<BoardLessonData|null>(null);
   const insightRequest=useRef(0);
+  const autoPrepared=useRef(new Set<number>());
   const [previewReset,setPreviewReset]=useState(0);
   const [flipped,setFlipped]=useState(false),[arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
   const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[promote,setPromote]=useState<string[]>([]);
@@ -82,7 +83,12 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   },[]);
   // Review observations are delivered with the saved review. Selecting a move
   // never runs board analysis or calls a language model.
-  const boardReview=run?.board_observations?.[String(coachPly)]??null;
+  const boardReview=run?.board_insights_outdated?null:run?.board_observations?.[String(coachPly)]??null;
+  useEffect(()=>{
+    if(!runId||!run?.board_insights_outdated||run.status!=="complete"||autoPrepared.current.has(runId))return;
+    autoPrepared.current.add(runId);
+    void prepareBoardInsights();
+  },[runId,run?.board_insights_outdated,run?.status]);
   useEffect(()=>{
     if(!runId||!coachPly||!activeStep?.human_pending)return;
     let live=true;

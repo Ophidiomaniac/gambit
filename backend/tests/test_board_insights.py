@@ -3,6 +3,23 @@ from types import SimpleNamespace
 from ml.coaching import board_insights as insights, review_chat
 
 
+def mock_engine_line(monkeypatch, board, moves):
+    """Specify Stockfish's choices for the positions under test."""
+    from ml.coaching import board_lesson
+    cursor = board.copy()
+    choices = {}
+    for uci in moves.split():
+        move = chess.Move.from_uci(uci)
+        assert move in cursor.legal_moves
+        choices[cursor.fen()] = move
+        cursor.push(move)
+    def best(position):
+        if position.fen() in choices:
+            return choices[position.fen()]
+        return next((m for m in position.legal_moves if not position.is_capture(m)), None)
+    monkeypatch.setattr(board_lesson, "best_move", best)
+
+
 def play(sans):
     b = chess.Board()
     for san in sans.split():
@@ -219,9 +236,12 @@ def test_sacrifice_requires_winning_engine_line_and_concrete_followup():
     assert find_brilliant(prior, prefix + line, {"mate": 3})[0] == 2
 
 
-def test_capture_explanation_keeps_hypothetical_move_arrow():
+def test_capture_explanation_keeps_hypothetical_move_arrow(monkeypatch):
     from ml.coaching.board_lesson import exploration_lesson
     b = chess.Board("4k3/3b4/8/8/4P3/8/8/4K3 b - - 0 1")
+    after = b.copy()
+    after.push_san("Bf5")
+    mock_engine_line(monkeypatch, after, "e4f5")
     step = exploration_lesson(b.fen(), b.parse_san("Bf5").uci(), "Good")[0]
     for part in step["parts"]:
         if any(a["from"] == "e4" and a["to"] == "f5" for a in part["arrows"]):
@@ -238,6 +258,11 @@ def test_exchange_options_and_numbered_sequences_are_grouped(monkeypatch):
     from ml.coaching.board_lesson import exploration_lesson
     monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"b5b4"}))
     b = chess.Board("4k3/8/8/1p6/r7/8/2B5/R3K3 w - - 0 1")
+    after = b.copy()
+    after.push_san("Rxa4")
+    after.push_uci("b5b4")
+    # The prevention is a hypothetical White response after ...b4.
+    mock_engine_line(monkeypatch, after, "a4b4")
     parts = exploration_lesson(b.fen(), b.parse_san("Rxa4").uci(), "Good")[0]["parts"]
     option = next(p for p in parts if [a["kind"] for a in p["arrows"]][-2:] == ["move", "trade_gain"])
     assert all(not a.get("label") for a in option["arrows"])
@@ -247,8 +272,11 @@ def test_exchange_options_and_numbered_sequences_are_grouped(monkeypatch):
     # present Black's losing reply as an exchange opportunity.
     assert not any([a.get("label") for a in p["arrows"]] == ["1", "2", "3"] for p in parts)
     b = chess.Board("4k3/8/8/1p6/p7/8/2B5/R3K3 w - - 0 1")
+    after = b.copy()
+    after.push_san("Rxa4")
+    mock_engine_line(monkeypatch, after, "b5a4 c2a4")
     parts = exploration_lesson(b.fen(), b.parse_san("Rxa4").uci(), "Good")[0]["parts"]
-    exchange = next(p for p in parts if [a.get("label") for a in p["arrows"]] == ["1", "2", "3"])
+    exchange = next(p for p in parts if [a["label"] for a in p["arrows"] if "label" in a] == ["1", "2", "3"])
     assert "positive exchange for Black" in exchange["text"]
 
 
@@ -300,12 +328,15 @@ def test_opponent_moves_are_single_step_without_search(client, monkeypatch):
     dependency.close()
 
 
-def test_opponent_current_move_has_full_evidence_without_extra_lines():
+def test_opponent_current_move_has_full_evidence_without_extra_lines(monkeypatch):
     from ml.coaching.board_lesson import quick_lesson
     b = chess.Board("4k3/8/8/1p6/p7/8/2B5/R3K3 w - - 0 1")
+    after = b.copy()
+    after.push_san("Rxa4")
+    mock_engine_line(monkeypatch, after, "b5a4 c2a4")
     steps = quick_lesson(b.fen(), b.parse_san("Rxa4").uci())
     assert len(steps) == 1 and "line" not in steps[0]
-    assert any([a.get("label") for a in p["arrows"]] == ["1", "2", "3"]
+    assert any([a["label"] for a in p["arrows"] if "label" in a] == ["1", "2", "3"]
                for p in steps[0]["parts"])
     assert not any(a["kind"] == "sacrifice" for p in steps[0]["parts"] for a in p["arrows"])
 
@@ -442,12 +473,19 @@ def test_hypothetical_capture_does_not_repeat_the_movers_turn(monkeypatch):
                 "b8c6", "f1b5", "c6d4", "f3d4", "e5d4"):
         m = chess.Move.from_uci(uci)
         frames.append(board_lesson.frame(b, m))
+    hypothetical = b.copy()
+    hypothetical.push_uci("e4e5")
+    hypothetical.turn = chess.WHITE
+    hypothetical.ep_square = None
+    mock_engine_line(monkeypatch, hypothetical, "e5f6 d8f6")
     step = board_lesson.move_step(b, chess.Move.from_uci("e4e5"),
                                  frames, "alternative", chess.WHITE, set(), line_ply=11)
     assert "If White responds with exf6" not in step["text"]
     assert "If White plays exf6" in step["text"]
     assert "gets another turn" not in step["text"]
-    assert "Black can take with dxc3" in step["text"]
+    # The engine can prefer a different capture to the first legal one.
+    assert "Black can take with Qxf6" in step["text"]
+    assert "Black can take with dxc3" not in step["text"]
 
 
 def test_hanging_piece_includes_discovered_exposure(monkeypatch):

@@ -5,7 +5,7 @@ import zlib
 from ml.coaching.board_phrases import NARRATION, narrate, capture_followups, vary_adjacent_recaptures
 from ml.coaching.piece_activity import advance_unmoved
 from ml.coaching.positional_themes import positional_themes
-from ml.coaching.prevention_engine import opponent_top_moves, top_moves
+from ml.coaching.prevention_engine import opponent_top_moves, top_moves, best_move
 from ml.coaching.board_tactics import ray_motifs
 from ml.coaching.board_insights import (
     VALUE, color_name, piece_name, names, influence_allowed, defense_survives,
@@ -193,6 +193,68 @@ def trade_line(board, move, node_limit=600, depth_limit=7):
     except OverflowError:
         return None
     return {"score": gain - response, "moves": [move.uci()] + tail}
+
+
+def preferred_move(board, line=()):
+    """Use the saved Stockfish PV when available, otherwise ask Stockfish."""
+    if line:
+        try:
+            move = chess.Move.from_uci(line[0])
+            if move in board.legal_moves:
+                return move
+        except (ValueError, TypeError):
+            pass
+    return best_move(board)
+
+
+def narrated_trade(board, first, line=(), max_plies=8):
+    """Follow only engine-selected captures. A quiet best reply ends the trade.
+
+    The first capture may be a hypothetical move in a passed-turn position.
+    No material-search tie breaker is used to invent the following replies.
+    """
+    if first not in board.legal_moves or not board.is_capture(first):
+        return None
+    if preferred_move(board, line) != first:
+        return None
+    b = board.copy(stack=False)
+    side = b.turn
+    score = 0
+    moves = []
+    remaining = list(line)
+    move = first
+    for _ in range(max_plies):
+        if move not in b.legal_moves or not b.is_capture(move):
+            break
+        score += (1 if b.turn == side else -1) * capture_value(b, move)
+        moves.append(move.uci())
+        b.push(move)
+        if remaining and remaining[0] == move.uci():
+            remaining.pop(0)
+        else:
+            remaining = []
+        if b.is_game_over():
+            break
+        move = preferred_move(b, remaining)
+        if move is None:
+            # An unknown continuation cannot establish the exchange result.
+            return None
+        if not b.is_capture(move):
+            break
+    else:
+        return None
+    return {"score": score, "moves": moves}
+
+
+def hypothetical_narrated_trade(board, source, target, side):
+    b = board.copy(stack=False)
+    b.turn = side
+    b.ep_square = None
+    if not b.is_valid():
+        return None
+    options = [m for m in b.legal_moves if m.from_square == source and m.to_square == target and b.is_capture(m)]
+    return narrated_trade(b, options[0]) if options else None
+
 
 def hypothetical_capture(board, source, target, side):
     b = board.copy(stack=False)
@@ -463,18 +525,15 @@ def hanging_capture(board, square):
     if (not piece or piece.color == board.turn or piece.piece_type == chess.KING
             or not board.is_attacked_by(board.turn, square)):
         return None
-    candidates = []
-    for move in board.legal_moves:
-        if move.to_square != square or not board.is_capture(move):
-            continue
-        after = board.copy(stack=False)
-        after.push(move)
-        if any(reply.to_square == square and after.is_capture(reply) for reply in after.legal_moves):
-            continue
-        result = trade_line(board, move)
-        if result and result["score"] > 0:
-            candidates.append((result["score"], move))
-    return max(candidates, key=lambda item: item[0])[1] if candidates else None
+    move = best_move(board)
+    if not move or move.to_square != square or not board.is_capture(move):
+        return None
+    after = board.copy(stack=False)
+    after.push(move)
+    if any(reply.to_square == square and after.is_capture(reply) for reply in after.legal_moves):
+        return None
+    result = narrated_trade(board, move, [move.uci()])
+    return move if result and result["score"] > 0 else None
 
 
 def insight_tone(text, arrows):
@@ -489,7 +548,7 @@ def insight_tone(text, arrows):
     return "neutral"
 
 
-def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None, line_ply=0, unmoved=None):
+def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None, line_ply=0, unmoved=None, engine_line=()):
     side = before.turn
     src, dst = move.from_square, move.to_square
     piece = before.piece_at(src)
@@ -673,6 +732,10 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             if unsafe or is_fork and target in major_targets:
                 continue
             if len(trade["moves"]) > 1:
+                guided = hypothetical_narrated_trade(after, origin, target, side)
+                if not guided or guided["score"] < 0 or len(guided["moves"]) < 2:
+                    continue
+                trade = guided
                 kind = "trade_even" if trade["score"] == 0 else "trade_gain"
                 b = after.copy(stack=False)
                 b.turn = side
@@ -722,7 +785,8 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                          and m.to_square == reply.to_square and b.is_capture(m)]
                 if not takes or previously_refuted(before, reply, side):
                     continue
-                assessment = trade_line(b, takes[0])
+                answer = preferred_move(b)
+                assessment = narrated_trade(b, answer, [answer.uci()]) if answer in takes else None
                 if assessment and assessment["score"] >= 0:
                     prevention[reply.to_square] = (reply, after.san(reply), assessment)
             if prevention:
@@ -864,8 +928,9 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
         marker = "skewer" if motif["kind"] == "skewer_candidate" else "pin"
         add(text, [aa, ff, bb], [cue(aa, ff, "attack")], [(ff, marker)])
     if dst in threatened and piece.piece_type != chess.KING:
-        replies = [m for m in legal_replies if m.to_square == dst and after.is_capture(m)]
-        checked = [(reply, trade_line(after, reply)) for reply in replies]
+        best_reply = preferred_move(after, engine_line)
+        replies = [m for m in legal_replies if m == best_reply and m.to_square == dst and after.is_capture(m)]
+        checked = [(reply, narrated_trade(after, reply, engine_line)) for reply in replies]
         initial_gain = capture_value(before, move) if before.is_capture(move) else 0
         winning = [(reply, result) for reply, result in checked
                    if result and result["score"] >= initial_gain]
@@ -887,8 +952,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                 opponent = color_name(not side).capitalize()
                 text = (f"{opponent} can capture the {chess.piece_name(piece.piece_type)} "
                         f"on {chess.square_name(dst)} with {sequence[0][1]}")
-                defenders = [sq for sq in after.attackers(side, dst)
-                             if defense_survives(after, sq, dst, side, capture_score)]
+                defenders = [sequence[1][2]] if len(sequence) > 1 and sequence[1][3] == dst else []
                 if len(sequence) > 1:
                     text += ". " + capture_followups([(mover, notation) for mover, notation, *_ in sequence[1:]],
                                                      exchange_result(net, not side))
@@ -1371,7 +1435,10 @@ def build_lesson(move, human_lines=()):
                              and len(frames)-1 == brilliant[1][0] else None)
                 step = move_step(b, candidate, frames, section, root.turn,
                                  set() if section == "brilliant" else trade_seen, highlight,
-                                 line_ply=len(frames)-1, unmoved=unmoved)
+                                 line_ply=len(frames)-1, unmoved=unmoved,
+                                 engine_line=((move.after_lines or [{}])[0].get("uci", [])
+                                              if section == "played" and len(frames) == 1
+                                              else full_path[len(frames):] if section != "human" else ()))
                 if section == "played" and len(frames) == 1:
                     step = issue_context(step, b, candidate, move.label,
                                          (move.after_lines or [{}])[0].get("uci", []),
@@ -1403,7 +1470,7 @@ def exploration_lesson(before, uci, label, unmoved=None, reply=(), alternative=N
         return []
     after = board.copy(stack=False)
     f = frame(after, move)
-    step = move_step(board, move, [f], "played", board.turn, set(), unmoved=unmoved)
+    step = move_step(board, move, [f], "played", board.turn, set(), unmoved=unmoved, engine_line=reply)
     return [issue_context(step, board, move, label, reply, alternative, mate)]
 
 
@@ -1416,7 +1483,7 @@ def quick_lesson(before, uci, unmoved=None, label=None, reply=(), alternative=No
         return []
     after = board.copy(stack=False)
     f = frame(after, move)
-    step = move_step(board, move, [f], "played", board.turn, set(), unmoved=unmoved)
+    step = move_step(board, move, [f], "played", board.turn, set(), unmoved=unmoved, engine_line=reply)
     step = issue_context(step, board, move, label, reply, alternative, mate)
     step["section"] = "opponent"
     step["heading"] = "Move analysis"
