@@ -159,3 +159,15 @@ def test_check_is_spoken_once_and_keeps_king_cue():
     assert not step["silent"]
     assert any(a["to"] == "a1" and a["kind"] == "attack"
                for part in step["parts"] for a in part["arrows"])
+
+
+def test_promotions_are_explained_including_underpromotion_and_capture():
+    board = chess.Board("7k/P7/8/8/8/8/8/7K w - - 0 1")
+    for san, kind in (("a8=Q+", "queen"), ("a8=N", "knight")):
+        step = exploration_lesson(board.fen(), board.parse_san(san).uci(), None)[0]
+        assert f"promoting the pawn to a {kind}" in step["text"]
+        assert not step["silent"]
+    board = chess.Board("1r5k/P7/8/8/8/8/8/7K w - - 0 1")
+    step = exploration_lesson(board.fen(), board.parse_san("axb8=Q+").uci(), None)[0]
+    assert "capturing the rook and promoting the pawn to a queen" in step["text"]
+    assert not step["silent"]

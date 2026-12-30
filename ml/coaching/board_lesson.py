@@ -494,6 +494,9 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
         victim = chess.PAWN if before.is_en_passant(move) else before.piece_type_at(dst)
         start += (f", capturing the {chess.piece_name(victim)}" if actual else
                   f", it captures the {chess.piece_name(victim)}")
+    if move.promotion:
+        separator = " and " if victim else ", "
+        start += f"{separator}promoting the pawn to a {chess.piece_name(move.promotion)}"
     escaped = escaped_attack(before, after, move)
     squares = [chess.square_name(src), chess.square_name(dst)]
     move_arrows = [cue(src, dst, "sacrifice" if brilliant else "move")]
@@ -893,7 +896,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
 
     # Present the first consequence together with the move and both cues.
     # This keeps the orange move arrow and its first tactical arrow in sync.
-    if len(parts) > 1 and not escaped:
+    if len(parts) > 1 and not escaped and not move.promotion:
         first = parts[1]
         verbs = ("attacks ", "protects ", "forks ", "prevents ")
         verb = next((v for v in verbs if first["text"].startswith("It " + v)), None)
@@ -939,7 +942,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
     for part in parts[1:]:
         if part["text"].startswith("If "):
             part["text"] = "Then, if " + part["text"][3:].replace(" plays ", " responds with ", 1)
-    silent = actual and not after.is_check() and len(parts) == 1 and parts[0]["text"] == f"{name} played {san}."
+    silent = actual and not move.promotion and not after.is_check() and len(parts) == 1 and parts[0]["text"] == f"{name} played {san}."
     if silent:
         parts[0]["text"] = "This move is alright."
     return {"type": "move", "section": section, "frames": frames, "parts": parts, "silent": silent,
