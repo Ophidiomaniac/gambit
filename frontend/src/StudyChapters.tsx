@@ -1,4 +1,3 @@
-import { lessonTitle } from "./lessonText";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {BoardLesson, type BoardLessonData} from "./BoardLesson";
 import type {InsightCue} from "./Board";
@@ -133,7 +132,7 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, chapterI
   if (!study || !chapter || !slide) return <div className="study-reader"><p>{error || "Loading study slides…"}</p></div>;
   const last = slideIndex === chapter.slides.length - 1;
   return <div className="study-reader" ref={reader}>
-    <div className="study-slide-progress"><span>{lessonTitle(chapter.title)}</span>
+    <div className="study-slide-progress"><span>{movePly !== undefined && onCue && !insightError ? "Board-generated insight" : "Preloaded theory"}</span>
       <small>{slideIndex + 1} / {chapter.slides.length}</small></div>
     <div className="study-slide" key={index + ":" + slideIndex}>
       {movePly !== undefined && onCue ? (insight
