@@ -1,3 +1,4 @@
+import { CourseCompletionBadge } from "./CourseCompletionBadge";
 import { CourseBackLinks } from "./LearningNav";
 import { PromotionDialog } from "./PromotionDialog";
 import { useTabState } from "./tabState";
@@ -74,8 +75,8 @@ export function EndgamesView(){
         ids:courses.filter(c=>!groups.some(g=>g.ids.includes(c.id))).map(c=>c.id)}]
         .filter(g=>g.ids.length>0).map(g=><section className="catalog-group" key={g.title}>
           <h3>{g.title}</h3><p className="hint">{g.description}</p>
-          <div className="opening-grid">{courses.filter(c=>g.ids.includes(c.id)).map(c=><article className="lesson-item" key={c.id}>
-            <h4>{c.title}</h4><p className="hint">{c.idea}</p><DifficultyBadge difficulty={c.difficulty}/>
+          <div className="opening-grid">{courses.filter(c=>g.ids.includes(c.id)).map(c=><article className={"lesson-item"+(c.completed.length===(c.stage_total??9)?" course-finished":"")} key={c.id}>
+            <CourseCompletionBadge complete={c.completed.length===(c.stage_total??9)}/><h4>{c.title}</h4><p className="hint">{c.idea}</p><DifficultyBadge difficulty={c.difficulty}/>
             <div className="course-card-bottom"><span>{c.completed.length}/{c.stage_total??9} stages</span>
               <button className="primary" disabled={busy} onClick={()=>void action(c,"open",c.completed.length===(c.stage_total??9)?0:undefined)}>{c.completed.length===(c.stage_total??9)?"Revisit":c.started?"Resume":"Start"}</button></div>
           </article>)}</div>

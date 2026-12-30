@@ -1,3 +1,4 @@
+import { CourseCompletionBadge } from "./CourseCompletionBadge";
 import { CourseBackLinks } from "./LearningNav";
 import { lessonTitle } from "./lessonText";
 import { PromotionDialog } from "./PromotionDialog";
@@ -104,7 +105,8 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
         ...catalog.filter(l=>category!=="gambits"||(l.track??"play")===gambitTrack).map(l=>({...l, opening:false, parent:""})),
         ...(category==="gambits"&&gambitTrack==="play"?openingGambits.map(l=>({...l, opening:true})):[])
       ].sort((a,b)=>Number(masterclasses.has(b.id))-Number(masterclasses.has(a.id))||a.difficulty.level-b.difficulty.level||a.difficulty.order-b.difficulty.order).map(l =>
-        <article className={"lesson-item"+(masterclasses.has(l.id)?" pinned-lesson":"")} key={l.id}>
+        <article className={"lesson-item"+(masterclasses.has(l.id)?" pinned-lesson":"")+(l.completed.length===(l.opening?10:(l.stage_total??9))?" course-finished":"")} key={l.id}>
+          <CourseCompletionBadge complete={l.completed.length===(l.opening?10:(l.stage_total??9))}/>
           <div className="lesson-title-row"><h3>{l.title}</h3>{masterclasses.has(l.id)&&<span className="pin-indicator" title="Pinned masterclass">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l5 5-3 1-4 5v3l-2 2-3-5-5-3 2-2h3l5-4 1-2zM9 15l-5 6"/></svg>
             <span>Pinned</span></span>}</div><p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>

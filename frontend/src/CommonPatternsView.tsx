@@ -1,3 +1,4 @@
+import { CourseCompletionBadge } from "./CourseCompletionBadge";
 import { CourseBackLinks } from "./LearningNav";
 import React, { useEffect, useMemo, useState } from "react";
 import { Board, squares, type InsightCue } from "./Board";
@@ -57,7 +58,8 @@ export function CommonPatternsView(){
       </div>
       {error&&<p className="error" role="alert">{error}</p>}
       <p className="pattern-count" aria-live="polite">{filtered.length} {filtered.length===1?"position":"positions"} · easiest first</p>
-      <div className="pattern-grid">{filtered.map(p=><article className={`pattern-card${p.pinned?" pinned-pattern":""}`} key={p.id}>
+      <div className="pattern-grid">{filtered.map(p=><article className={"pattern-card"+(p.pinned?" pinned-pattern":"")+(p.completed.length===p.stage_total?" course-finished":"")} key={p.id}>
+        <CourseCompletionBadge complete={p.completed.length===p.stage_total}/>
         <div className="pattern-card-main"><MiniBoard fen={p.fen}/><div className="pattern-card-title">
           <div className="pattern-card-labels"><span className="pill">{p.phase}</span>{p.pinned&&<span className="pin-indicator" title="Pinned lesson" aria-label="Pinned lesson"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 5 5-4 1-4 4-1 5-2-2 1-5 4-4zM4 20l6-6"/></svg>Pinned</span>}</div><h3>{p.title}</h3><p>{p.context}</p>
         </div></div>

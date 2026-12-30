@@ -1,3 +1,4 @@
+import { CourseCompletionBadge } from "./CourseCompletionBadge";
 import { CourseBackLinks } from "./LearningNav";
 import { lessonTitle } from "./lessonText";
 import { SavedCoachText } from "./SavedCoachText";
@@ -116,8 +117,8 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
     {!lesson||!state?<div className="course-catalog">
       {(["white","black"] as const).map(colour=><section className="card" key={colour}>
         <h2>Play as {colour}</h2><p className="hint">{colour==="white"?"Openings for the first move.":"Defences for the second move."}</p>
-        <div className="opening-grid">{catalog.filter(l=>l.colour===colour&&!l.parent).map(l=><article className="lesson-item" key={l.id}>
-          <h3>{l.title}</h3><p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
+        <div className="opening-grid">{catalog.filter(l=>l.colour===colour&&!l.parent).map(l=><article className={"lesson-item"+(l.completed.length===l.stage_total?" course-finished":"")} key={l.id}>
+          <CourseCompletionBadge complete={l.completed.length===l.stage_total}/><h3>{l.title}</h3><p className="hint">{l.idea}</p><DifficultyBadge difficulty={l.difficulty}/>
           <div className="course-card-bottom"><span>{l.completed.length}/{l.stage_total} stages</span>
             <button className="primary" disabled={busy} onClick={()=>void action(l,"open",l.completed.length===l.stage_total?0:undefined)}>
               {l.completed.length===l.stage_total?"Revisit":l.started?"Resume":"Start"}</button></div>

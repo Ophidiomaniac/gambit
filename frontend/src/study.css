@@ -451,3 +451,16 @@
 .learning-top-nav{margin-bottom:16px}
 .learning-back-slot:empty{display:none}
 .learning-subpage .course-title{justify-content:flex-start}
+
+/* Completed courses stand out in every catalogue. */
+.opening-grid .lesson-item.course-finished,.pattern-card.course-finished{
+  border-color:#4b9475;background:linear-gradient(145deg,#243b32,#20302f 75%);
+  box-shadow:inset 0 2px 0 #65c99a55;
+}
+.course-completion-badge{
+  display:inline-flex;align-items:center;gap:5px;align-self:flex-start;
+  color:#a3efc4;background:#214638;border:1px solid #41785c;border-radius:999px;
+  padding:3px 9px;font-size:var(--type-small);font-weight:700;line-height:1.35;
+}
+.course-completion-badge svg{width:15px;height:15px;fill:none;stroke:currentColor;
+  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
