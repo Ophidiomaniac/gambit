@@ -404,15 +404,12 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
     after.push(move)
     name = color_name(side).capitalize()
     actual = section == "played" and len(frames) == 1
-    if actual:
-        start = (f"{name} played {san}, moving the {chess.piece_name(piece.piece_type)} "
-                 f"from {chess.square_name(src)} to {chess.square_name(dst)}")
-    else:
-        start = (f"{move_intro(name, san, line_ply)}, the {chess.piece_name(piece.piece_type)} moves "
-                 f"from {chess.square_name(src)} to {chess.square_name(dst)}")
+    start = f"{name} played {san}" if actual else move_intro(name, san, line_ply)
+    victim = None
     if before.is_capture(move):
         victim = chess.PAWN if before.is_en_passant(move) else before.piece_type_at(dst)
-        start += f" and captures the {chess.piece_name(victim)}" if not actual else f" and capturing the {chess.piece_name(victim)}"
+        start += (f", capturing the {chess.piece_name(victim)}" if actual else
+                  f", it captures the {chess.piece_name(victim)}")
     start += "."
     sacrifice = brilliant
     parts = [{"text": start, "squares": [chess.square_name(src), chess.square_name(dst)],
@@ -797,9 +794,11 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             detail = first["text"][3:]
             if actual:
                 gerund = {"attacks ": "attacking ", "protects ": "protecting ", "forks ": "forking ", "prevents ": "preventing "}[verb]
-                opening = f"{name} played {san}, " + gerund + detail[len(verb):]
+                capture = f", capturing the {chess.piece_name(victim)} and " if victim else ", "
+                opening = f"{name} played {san}" + capture + gerund + detail[len(verb):]
             else:
-                opening = f"{move_intro(name, san, line_ply)}, the {chess.piece_name(piece.piece_type)} " + detail
+                capture = f"it captures the {chess.piece_name(victim)} and " if victim else "it "
+                opening = f"{move_intro(name, san, line_ply)}, " + capture + detail
             parts[0] = {"text": opening, "squares": list(dict.fromkeys(parts[0]["squares"] + first["squares"])),
                         "arrows": parts[0]["arrows"] + first["arrows"]}
             parts[0]["tone"] = first.get("tone", "positive")
