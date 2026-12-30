@@ -11,7 +11,7 @@ _pool = None
 
 
 def worker_count():
-    return max(1, min(8, int(os.environ.get("GAMBIT_BOARD_CLASSIFY_WORKERS", "4"))))
+    return max(1, min(8, int(os.environ.get("GAMBIT_BOARD_CLASSIFY_WORKERS", "6"))))
 
 
 def classify_parallel(board, move, before, after, lines, cancellation=None):
