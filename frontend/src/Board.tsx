@@ -18,7 +18,7 @@ function point(sq:string,flipped:boolean){
   const x=files.indexOf(sq[0]),y=8-Number(sq[1]);
   return flipped?[7-x+.5,7-y+.5]:[x+.5,y+.5];
 }
-export type InsightCue = {squares:string[];arrows:{from:string;to:string;kind:"move"|"sacrifice"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"|"prevent"|"lost_control"|"threat"}[];
+export type InsightCue = {squares:string[];arrows:{from:string;to:string;label?:string;kind:"move"|"sacrifice"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"|"prevent"|"lost_control"|"threat"}[];
   markers?:{square:string;kind:"pin"|"fork"|"skewer"}[];fen:string};
 const insightColors={move:"#f09a3e",sacrifice:"#16b8b8",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5",prevent:"#f09a3e",lost_control:"#89949e",threat:"#ff705b"};
 export type ArrowTheme = "stockfish" | "high" | "mine";
@@ -44,6 +44,15 @@ function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish
     <polygon points={[[bx+nx*width,by+ny*width],[ex,ey],[bx-nx*width,by-ny*width]].map(p=>p.join(",")).join(" ")} fill={fill}/>
   </g>;
   return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={fill} opacity={narration ? .62 : warning ? .48 : [.78,.57,.40][rank]}/>;
+}
+function ExchangeLabel({from,to,label,flipped}:{from:string;to:string;label:string;flipped:boolean}){
+  const [x,y]=point(from,flipped),[tx,ty]=point(to,flipped);
+  const len=Math.hypot(tx-x,ty-y)||1;
+  const cx=x+(tx-x)*.52-(ty-y)/len*.19,cy=y+(ty-y)*.52+(tx-x)/len*.19;
+  return <g transform={`translate(${cx} ${cy})`}>
+    <circle r=".16" fill="#243638" stroke="#e3f3ec" strokeWidth=".025"/>
+    <text textAnchor="middle" dominantBaseline="central" fontSize=".20" fontWeight="700" fill="#fff">{label}</text>
+  </g>;
 }
 function ArrowCross({from,to,flipped}:{from:string;to:string;flipped:boolean}){
   const [x,y]=point(from,flipped),[tx,ty]=point(to,flipped);
@@ -136,6 +145,7 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
         <Arrow move={a.from+a.to} flipped={flipped} rank={0} color={insightColors[a.kind]} corner dashed={a.kind==="threat"}/>
         {(a.kind==="prevent"||a.kind==="lost_control")&&<ArrowCross from={a.from} to={a.to} flipped={flipped}/>}
       </React.Fragment>)}
+      {visibleInsight?.arrows.map((a,i)=>a.label&&<ExchangeLabel key={i} from={a.from} to={a.to} label={a.label} flipped={flipped}/>)}
       {visibleInsight?.markers?.map((m,i)=><TacticMarker key={i} {...m} flipped={flipped}/>)}
       {cue?.arrow&&<Arrow move={cue.arrow} flipped={flipped} rank={0} narration/>}
       {warningArrow&&<Arrow move={warningArrow} flipped={flipped} rank={0} warning/>}

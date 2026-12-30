@@ -5,8 +5,11 @@ from ml.coaching.board_insights import (
     VALUE, color_name, piece_name, names, influence_allowed, competitive,
 )
 
-def cue(src, dst, kind):
-    return {"from": chess.square_name(src), "to": chess.square_name(dst), "kind": kind}
+def cue(src, dst, kind, label=None):
+    result = {"from": chess.square_name(src), "to": chess.square_name(dst), "kind": kind}
+    if label is not None:
+        result["label"] = str(label)
+    return result
 
 def frame(board, move):
     san = board.san(move)
@@ -352,12 +355,11 @@ def move_step(before, move, frames, section, prefix, trade_seen, future=(), eval
                     continue
                 trade_seen.add(key)
                 outcome = "an even material balance" if trade["score"] == 0 else f"a gain of about {trade['score']/100:g} material points"
-                for j, (turn, san_move, source, target_square, k) in enumerate(captures):
-                    action = "can play" if j == 0 else "can then reply with"
-                    text = f"{turn} {action} {san_move} in the capture sequence"
-                    if j == len(captures)-1:
-                        text += f", leaving {outcome} for {name}"
-                    add(text + ".", [source, target_square], [cue(source, target_square, k)])
+                descriptions = [f"{turn} can {'play' if j == 0 else 'reply with'} {san_move}"
+                                for j, (turn, san_move, _, _, _) in enumerate(captures)]
+                text = "; ".join(descriptions) + f", leaving {outcome} for {name}."
+                add(text, [sq for _, _, a, z, _ in captures for sq in (a, z)],
+                    [cue(a, z, k, j+1) for j, (_, _, a, z, k) in enumerate(captures)])
             elif len(viable) < 2:
                 add(f"{subject} attacks {piece_name(after,target)}.",
                     [origin, target], [cue(origin, target, "attack")])
@@ -381,47 +383,53 @@ def move_step(before, move, frames, section, prefix, trade_seen, future=(), eval
                 if assessment and assessment["score"] >= 0:
                     prevention[reply.to_square] = (reply, after.san(reply), assessment)
             if prevention:
-                groups = {}
-                for target, (reply, san_reply, assessment) in prevention.items():
-                    groups.setdefault(after.piece_type_at(reply.from_square), []).append((target, reply, san_reply, assessment))
-                for _, group in sorted(groups.items()):
-                    squares = [t for t, _, _, _ in group]
-                    moves = [san_r for _, _, san_r, _ in group]
-                    text = f"{subject} controls {names([chess.square_name(t) for t in squares])}, discouraging {color_name(not side).capitalize()} from playing {names(moves)}."
-                    add(text, [origin] + squares + [r.from_square for _, r, _, _ in group],
-                        [cue(origin, t, "control") for t in squares] +
-                        [cue(r.from_square, t, "prevent") for t, r, _, _ in group])
-                    # A single capture after the hypothetical move is a
-                    # prevention, not a separate trade. Show only real recaptures.
-                    for _, reply, san_reply, assessment in group:
-                        if len(assessment["moves"]) < 2:
-                            continue
-                        b = after.copy(stack=False)
-                        b.push(reply)
-                        sequence = []
-                        for uci in assessment["moves"]:
-                            capture = chess.Move.from_uci(uci)
-                            if capture not in b.legal_moves:
-                                break
-                            sequence.append((color_name(b.turn).capitalize(), b.san(capture),
-                                             capture.from_square, capture.to_square))
-                            b.push(capture)
-                        final = state_key(b)
-                        if len(sequence) < 2 or final in trade_seen:
-                            continue
-                        trade_seen.add(final)
-                        outcome = "an even exchange" if assessment["score"] == 0 else "a material gain"
-                        for i, (turn, san_capture, source, target) in enumerate(sequence):
-                            text = f"After {san_reply}, {turn} can play {san_capture}" if i == 0 else f"{turn} can continue with {san_capture}"
-                            if i == len(sequence)-1:
-                                text += f", giving {name} {outcome} in the suggested line"
-                            kind = "trade_even" if assessment["score"] == 0 else ("trade_gain" if i % 2 == 0 else "trade_reply")
-                            squares = [source, target]
-                            arrows = [cue(source, target, kind)]
-                            if i == 0:
-                                squares += [reply.from_square, reply.to_square]
-                                arrows.insert(0, cue(reply.from_square, reply.to_square, "move"))
-                            add(text + ".", squares, arrows)
+                singles = []
+                multiples = []
+                for target, (reply, san_reply, assessment) in sorted(prevention.items()):
+                    b = after.copy(stack=False)
+                    b.push(reply)
+                    captures = []
+                    for uci in assessment["moves"]:
+                        capture = chess.Move.from_uci(uci)
+                        if capture not in b.legal_moves:
+                            break
+                        captures.append((color_name(b.turn).capitalize(), b.san(capture), capture))
+                        b.push(capture)
+                    final = state_key(b)
+                    if not captures or final in trade_seen:
+                        continue
+                    trade_seen.add(final)
+                    entry = (reply, san_reply, assessment, captures)
+                    (singles if len(captures) == 1 else multiples).append(entry)
+                # Each letter denotes an alternative to the same move, not a
+                # sequence. Show the offered move and its capture together.
+                if singles:
+                    descriptions, squares, arrows = [], [origin], []
+                    for j, (reply, san_reply, assessment, captures) in enumerate(singles):
+                        label = chr(ord("a") + j)
+                        turn, san_capture, capture = captures[0]
+                        descriptions.append(f"({label}) {color_name(not side).capitalize()} can play {san_reply}, "
+                                            f"but {turn} can take with {san_capture}")
+                        squares.extend([reply.from_square, reply.to_square, capture.from_square, capture.to_square])
+                        arrows.extend([cue(reply.from_square, reply.to_square, "move", label),
+                                       cue(capture.from_square, capture.to_square,
+                                           "trade_even" if assessment["score"] == 0 else "trade_gain", label)])
+                    add("; ".join(descriptions) + ".", squares, arrows)
+                # A multi-capture exchange is one insight, with every move
+                # numbered on the same board, including the initiating move.
+                for reply, san_reply, assessment, captures in multiples:
+                    descriptions = [f"{color_name(not side).capitalize()} can play {san_reply}"]
+                    squares = [reply.from_square, reply.to_square]
+                    arrows = [cue(reply.from_square, reply.to_square, "move", 1)]
+                    for j, (turn, san_capture, capture) in enumerate(captures, 2):
+                        descriptions.append(f"{turn} can reply with {san_capture}")
+                        squares.extend([capture.from_square, capture.to_square])
+                        kind = ("trade_even" if assessment["score"] == 0 else
+                                "trade_gain" if j % 2 == 0 else "trade_reply")
+                        arrows.append(cue(capture.from_square, capture.to_square, kind, j))
+                    outcome = "an even exchange" if assessment["score"] == 0 else "a material gain"
+                    add("; ".join(descriptions) + f", leaving {name} {outcome} in the suggested line.",
+                        squares, arrows)
         if origin == dst:
             lost = sorted(s for s in old - now if s in reachable and s != src and not after.piece_at(s))
             if lost:
@@ -495,18 +503,24 @@ def move_step(before, move, frames, section, prefix, trade_seen, future=(), eval
             final = state_key(b)
             if final not in trade_seen:
                 trade_seen.add(final)
-                for i, (mover, notation, kind, source, target) in enumerate(sequence):
-                    text = (f"After {san}, {mover} can play {notation} with the {kind} from {chess.square_name(source)}"
-                            if i == 0 else f"{mover} can play {notation} with the {kind} from {chess.square_name(source)}")
-                    if i == len(sequence)-1:
-                        text += f", leaving the suggested capture sequence in favour of {color_name(not side).capitalize()}"
-                    arrow = ("trade_gain" if len(sequence) > 1 else "attack") if i == 0 else ("trade_reply" if i % 2 else "trade_gain")
-                    squares = [source, target]
-                    arrows = [cue(source, target, arrow)]
-                    if i == 0:
-                        squares += [src, dst]
-                        arrows.insert(0, cue(src, dst, "sacrifice" if sacrifice else "move"))
-                    add(text + ".", squares, arrows)
+                descriptions = [f"{mover} can {'play' if i == 0 else 'reply with'} {notation}"
+                                for i, (mover, notation, _, _, _) in enumerate(sequence)]
+                starts_exchange = before.is_capture(move) and len(sequence) >= 1
+                net = result["score"] - (capture_value(before, move) if starts_exchange else 0)
+                beneficiary = color_name(not side if net > 0 else side).capitalize()
+                outcome = "an even exchange" if net == 0 else f"a material gain for {beneficiary}"
+                text = f"After {san}, " + "; ".join(descriptions) + f", leaving {outcome}."
+                arrows = [cue(src, dst, "sacrifice" if sacrifice else "move", 1 if starts_exchange else None)]
+                squares = [src, dst]
+                for i, (_, _, _, source, target) in enumerate(sequence):
+                    mover_side = (not side) if i % 2 == 0 else side
+                    kind = ("attack" if len(sequence) == 1 and not starts_exchange else
+                            "trade_even" if net == 0 else
+                            "trade_gain" if mover_side == (not side if net > 0 else side) else "trade_reply")
+                    squares.extend([source, target])
+                    label = i+2 if starts_exchange else i+1 if len(sequence) > 1 else None
+                    arrows.append(cue(source, target, kind, label))
+                add(text, squares, arrows)
         elif checked and all(result is not None for _, result in checked):
             add(f"The moved piece is attacked, but the suggested capture sequences do not show a material gain for {color_name(not side).capitalize()}.",
                 [dst], [])

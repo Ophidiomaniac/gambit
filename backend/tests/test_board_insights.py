@@ -165,7 +165,8 @@ def test_single_step_explains_only_legal_preventions_and_exchanges():
     lesson = exploration_lesson(board.fen(), board.parse_san("Nf3").uci(), "Best")
     assert len(lesson) == 1
     parts = lesson[0]["parts"]
-    assert any(a["kind"] == "prevent" for p in parts for a in p["arrows"])
+    assert any(a["kind"] == "move" and a.get("label") == "a"
+               for p in parts for a in p["arrows"])
     assert "Black" in lesson[0]["text"] and "White" in lesson[0]["text"]
     assert all("opponent" not in p["text"].lower() for p in parts)
 
@@ -175,7 +176,7 @@ def test_prevention_omits_old_control_and_single_capture_lines():
     b = play("e4 e5 Nc3")
     lesson = exploration_lesson(b.fen(), b.parse_san("Bc5").uci(), "Good")[0]
     text = lesson["text"]
-    assert "discouraging White from playing d4" in text
+    assert "White can play d4, but Black can take with Bxd4" in text
     assert "playing b4" not in text
     assert "After d4" not in text
     assert "checked sequence" not in text
@@ -209,3 +210,13 @@ def test_capture_explanation_keeps_hypothetical_move_arrow():
             break
     else:
         raise AssertionError("Expected a capture of the offered bishop")
+
+
+def test_exchange_options_and_numbered_sequences_are_grouped():
+    from ml.coaching.board_lesson import exploration_lesson
+    b = chess.Board("4k3/8/8/1p6/r7/8/2B5/R3K3 w - - 0 1")
+    parts = exploration_lesson(b.fen(), b.parse_san("Rxa4").uci(), "Good")[0]["parts"]
+    option = next(p for p in parts if any(a.get("label") == "a" for a in p["arrows"]))
+    assert [a["kind"] for a in option["arrows"]] == ["move", "trade_gain"]
+    exchange = next(p for p in parts if [a.get("label") for a in p["arrows"]] == ["1", "2", "3"])
+    assert "material gain for White" in exchange["text"]
