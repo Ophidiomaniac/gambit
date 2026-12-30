@@ -101,12 +101,14 @@ def test_self_board_insights_validate_position(client):
     response = client.post("/api/chess/board-insights", json={
         "fen": after.fen(), "previous": before.fen(), "played": move.uci()})
     assert response.status_code == 200
-    assert response.json()["played"][0]["kind"] == "move"
-    assert all(item["fen"] == after.fen() for item in response.json()["played"])
+    steps = response.json()["steps"]
+    assert len(steps) == 1 and steps[0]["type"] == "move"
+    assert steps[0]["frames"][-1]["fen"] == after.fen()
+    assert steps[0]["parts"][0]["arrows"][0]["kind"] == "move"
     invalid = client.post("/api/chess/board-insights", json={
         "fen": before.fen(), "previous": before.fen(), "played": move.uci()})
     assert invalid.status_code == 422
-    assert client.post("/api/chess/board-insights", json={"fen": before.fen()}).json()["played"] == []
+    assert client.post("/api/chess/board-insights", json={"fen": before.fen()}).json()["steps"] == []
 
 
 def test_pinned_influence_uses_bitboard():
@@ -148,4 +150,21 @@ def test_trade_dedup_uses_final_position_and_rights():
     b.remove_piece_at(chess.H4)
     b.set_piece_at(chess.H4, chess.Piece(chess.BISHOP, chess.WHITE))
     assert state_key(a) != state_key(b)
-    assert exploration_lesson(start.fen(), "a1a4", "Best") == []
+    assert len(exploration_lesson(start.fen(), "a1a4", "Best")) == 1
+    initial = chess.Board()
+    for label in ("Best", "Excellent", "Book", "Good", None):
+        lesson = exploration_lesson(initial.fen(), "e2e4", label)
+        assert len(lesson) == 1 and lesson[0]["type"] == "move"
+
+
+def test_single_step_explains_only_legal_preventions_and_exchanges():
+    from ml.coaching.board_lesson import exploration_lesson
+    board = chess.Board()
+    for san in ("e4", "e5"):
+        board.push_san(san)
+    lesson = exploration_lesson(board.fen(), board.parse_san("Nf3").uci(), "Best")
+    assert len(lesson) == 1
+    parts = lesson[0]["parts"]
+    assert any(a["kind"] == "prevent" for p in parts for a in p["arrows"])
+    assert "Black" in lesson[0]["text"] and "White" in lesson[0]["text"]
+    assert all("opponent" not in p["text"].lower() for p in parts)

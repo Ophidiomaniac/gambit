@@ -344,7 +344,7 @@ function App(){
           </section>
           {view==="analysis"&&draft===null&&<SelfBoardInsights fen={fen}
             previous={index>0?positions[index-1]?.fen:undefined} played={positions[index]?.uci??undefined}
-            candidates={lines.filter(l=>l.uci[0]&&l.san[0]).map(l=>({uci:l.uci[0],san:l.san[0]}))} onCue={setSelfCue} onPlay={uci=>void play([uci])}/>}
+            onCue={setSelfCue}/>}
           <section className="card history-card"><div className="row"><h2>Move history</h2>
             <div className="actions history-actions">
               <button title="Go to the start of the current move history" disabled={index===0&&draft===null} onClick={()=>{

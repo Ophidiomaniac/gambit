@@ -26,3 +26,6 @@
 .review-chat-window textarea{min-width:0;flex:1;resize:vertical;min-height:42px;max-height:100px}
 @media(max-width:600px){.review-chat{left:10px;bottom:10px}.review-chat-window{width:calc(100vw - 20px);max-height:65vh}.review-chat-launch{padding:8px 12px}}
 @media(prefers-reduced-motion:reduce){.square.narration-square::before{transition:none}}
+
+.board-lesson-chalk .insight-text{color:#b7c2be;cursor:help;transition:color .15s}
+.board-lesson-chalk .insight-text:hover,.board-lesson-chalk .insight-text:focus,.board-lesson-chalk .insight-hover{color:#fff}

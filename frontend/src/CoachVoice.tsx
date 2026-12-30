@@ -111,6 +111,7 @@ function installNarrator(){
     }
     if(!active){
       for(const el of Array.from(document.querySelectorAll("[data-coach-speech]"))){
+        if(el.hasAttribute("data-coach-skip"))continue;
         const text=visibleText(el);
         if(!text||/^Coach is (preparing|reviewing)/i.test(text))continue;
         if(seen.includes(fingerprint(text))){narrationComplete(el,text);continue;}
@@ -184,7 +185,7 @@ function installNarrator(){
         const heading=state.el.querySelector("h1,h2,h3,h4,h5,h6")?.textContent?.trim();
         const afterHeading=!!heading&&raw.trim().replace(/[.!?]$/,"")===heading.replace(/[.!?]$/,"");
         const boardLesson=!!state.el.closest(".board-lesson");
-        const pause=boardLesson?1400:afterHeading?300:/\b(?:plays?|played|moves?|moved|captures?|repl(?:y|ies))\b/i.test(raw)?500:0;
+        const pause=boardLesson?1000:afterHeading?300:/\b(?:plays?|played|moves?|moved|captures?|repl(?:y|ies))\b/i.test(raw)?500:0;
         clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;scan()},pause);
       };
       utterance.onerror=()=>{

@@ -240,9 +240,9 @@ class BoardInsightsRequest(PositionRequest):
 
 @router.post("/board-insights")
 def board_insights(request: BoardInsightsRequest):
-    from ml.coaching.board_insights import move_insights
+    from ml.coaching.board_lesson import exploration_lesson
     board = board_from_fen(request.fen)
-    played = []
+    steps = []
     if request.previous and request.played:
         before = board_from_fen(request.previous)
         try:
@@ -255,5 +255,5 @@ def board_insights(request: BoardInsightsRequest):
         after.push(move)
         if after.fen() != board.fen():
             raise HTTPException(422, detail="Played move does not match position")
-        played = move_insights(before, move, [move.uci()])
-    return {"played": played}
+        steps = exploration_lesson(before.fen(), move.uci(), None)
+    return {"steps": steps, "use_llm": False}

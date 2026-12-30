@@ -2,8 +2,7 @@ import React from "react";
 
 export type CoachMode="board"|"hybrid"|"llm";
 export function readCoachMode():CoachMode{
-  try{const value=localStorage.getItem("gambit-review-coach-mode");return value==="hybrid"||value==="llm"?value:"board"}
-  catch{return "board"}
+  return "board";
 }
 export function CoachModeSelect({value,onChange}:{value:CoachMode;onChange:(v:CoachMode)=>void}){
   return <div className="coach-mode-select"><label>Coach mode

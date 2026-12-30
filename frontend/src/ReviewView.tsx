@@ -1,5 +1,5 @@
 import { BoardLesson, type BoardLessonData, type LessonFrame } from "./BoardLesson";
-import { CoachModeSelect, readCoachMode, type CoachMode } from "./CoachMode";
+import { readCoachMode, type CoachMode } from "./CoachMode";
 import { ReviewChat } from "./ReviewChat";
 import type { InsightCue } from "./Board";
 import { PromotionDialog } from "./PromotionDialog";
@@ -35,7 +35,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const [index,setIndex]=useState(0),[branch,setBranch]=useState<Branch|null>(null),[coachPly,setCoachPly]=useState(0);
   const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null);
   const [error,setError]=useState(""),[mode,setMode]=useState("deep"),[refresh,setRefresh]=useState(0);
-  const [coachMode,setCoachMode]=useState<CoachMode>(readCoachMode);
+  const coachMode=readCoachMode();
   const [boardReview,setBoardReview]=useState<BoardLessonData|null>(null),[insightCue,setInsightCue]=useState<InsightCue|null>(null);
   const [exploredBoard,setExploredBoard]=useState<BoardLessonData|null>(null);
   const insightRequest=useRef(0);
@@ -68,7 +68,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const steps=lesson?.steps??[];
   const activeStep=steps[step];
   const [humanText,setHumanText]=useState(""),[humanRetry,setHumanRetry]=useState(0);
-  const activeCoachMode=(run?.settings.coach_mode??"board") as CoachMode;
+  const activeCoachMode=readCoachMode();
   useEffect(()=>{
     function state(event:Event){
       const d=(event as CustomEvent<{element:Element;speaking:boolean}>).detail;
@@ -82,11 +82,11 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     setBoardReview(null);setInsightCue(null);insightRequest.current++;
     if(!runId||!coachPly||!moves.length||activeCoachMode==="llm"||
       !["Good","Inaccuracy","Mistake","Miss","Blunder","Great","Brilliant","Tricky"].includes(moves[coachPly-1]?.label))return;
-    reviewRequest<BoardLessonData>(runId+"/insights/"+coachPly)
+    reviewRequest<BoardLessonData>(runId+"/insights/"+coachPly+"?board_only=true")
       .then(d=>{
         if(!live)return;
         setBoardReview(d);
-        if(!d.use_llm&&d.human_available&&d.steps.length)void reviewRequest<BoardLessonData>(runId+"/insights/"+coachPly+"?human=true")
+        if(!d.use_llm&&d.human_available&&d.steps.length)void reviewRequest<BoardLessonData>(runId+"/insights/"+coachPly+"?human=true&board_only=true")
           .then(h=>{if(live&&h.steps.length>d.steps.length)setBoardReview(h)}).catch(()=>{});
       }).catch(e=>{if(live)setError(e.message)});
     return ()=>{live=false;insightRequest.current++};
@@ -171,7 +171,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   useEffect(()=>{
     let live=true;activeAnnotation.current="";setAnnotation(null);setAnnotationError("");
     setExplorationLoading(false);setExplorationError("");setExploredBoard(null);
-    if(branch&&branch.index>0&&runId&&!branch.guided){
+    if(branch&&branch.index>0&&runId){
       const uci=branch.positions.slice(1,branch.index+1).map(p=>p.uci!).filter(Boolean);
       const key=annotationKey(branch.root,uci);
       activeAnnotation.current=key;
@@ -195,6 +195,18 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     }
     return ()=>{live=false};
   },[branch,runId]);
+  useEffect(()=>{
+    if(!branch||branch.guided||!branch.index||!runId)return;
+    let live=true;
+    const uci=branch.positions.slice(1,branch.index+1).map(p=>p.uci!).filter(Boolean);
+    const timer=setTimeout(()=>{
+      void reviewRequest<BoardLessonData>(runId+"/explore/insights",{
+        root_ply:branch.root,moves:uci,board_only:true
+      }).then(d=>{if(live)setExploredBoard(d)})
+        .catch(e=>{if(live)setExplorationError(e.message)});
+    },180);
+    return ()=>{live=false;clearTimeout(timer)};
+  },[branch,runId]);
   async function explainExploration(){
     if(!branch||!runId||branch.index<1)return;
     const uci=branch.positions.slice(1,branch.index+1).map(p=>p.uci!).filter(Boolean);
@@ -202,7 +214,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     setExplorationLoading(true);setExplorationError("");
     try{
       if(activeCoachMode!=="llm"){
-        const board=await reviewRequest<BoardLessonData>(runId+"/explore/insights",{root_ply:branch.root,moves:uci});
+        const board=await reviewRequest<BoardLessonData>(runId+"/explore/insights",{root_ply:branch.root,moves:uci,board_only:true});
         if(activeAnnotation.current!==key)return;
         if(!board.use_llm){setExploredBoard(board);return}
       }
@@ -240,8 +252,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
         e.preventDefault();e.stopPropagation();
         const delta=e.key==="ArrowLeft"?-1:1;
-        if(branch?.guided)mainGo(coachPly+delta);
-        else navigate((branch?branch.index:index)+delta);
+        navigate((branch?branch.index:index)+delta);
       }
     };
     window.addEventListener("keydown",key,true);return ()=>window.removeEventListener("keydown",key,true);
@@ -374,13 +385,13 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     : index?moves[index-1]?.after_score:moves[0]?.before_score;
   const working=run&&["pending","running","cancelling"].includes(run.status);
   const coachPending=!!coachPly&&!!run?.coach_pending_plies?.includes(coachPly);
-  function showLessonFrame(frames:LessonFrame[]){
+  function showLessonFrame(frames:LessonFrame[],forceBranch=false){
     if(!selectedMove)return;
     const root=selectedMove.ply-1;
     returnIndex.current=selectedMove.ply;
     const actual=frames.every((f,i)=>moves[root+i]?.uci===f.uci);
     setSelected(null);
-    if(actual){setBranch(null);setIndex(root+frames.length);return;}
+    if(actual&&!forceBranch){setBranch(null);setIndex(root+frames.length);return;}
     const replay=[positions[root],...frames.map((f,i)=>({...f,ply:i+1}))];
     setBranch({root,positions:replay,index:frames.length,title:"Coach lesson",guided:true});
   }
@@ -390,11 +401,11 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">Loading board observations…</p></section>
     : eligible&&selectedMove&&localBoard&&! (branch&&!branch.guided)
     ? <BoardLesson key={String(runId)+":"+coachPly} data={boardReview!} previewReset={previewReset}
-        onFrame={showLessonFrame} onCue={setInsightCue}/>
+        memoryKey={"review:"+runId+":"+coachPly} onFrame={f=>showLessonFrame(f)} onPreview={f=>showLessonFrame(f,true)} onCue={setInsightCue}/>
     : branch&&!branch.guided&&branch.index===0
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · Exploration</h2><p className="hint">Play a move to explore its purpose.</p></section>
     : branch&&!branch.guided&&exploredBoard
-    ? (exploredBoard.steps.length?<BoardLesson data={exploredBoard} locked onReturn={returnGame}
+    ? (exploredBoard.steps.length?<BoardLesson key={fen} data={exploredBoard} memoryKey={"explore:"+runId+":"+fen} title="Coach · Exploration" locked onReturn={returnGame}
         onFrame={()=>{}} onCue={setInsightCue}/>:<section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
           <p className="hint">This move does not need a coaching insight.</p></section>)
     : branch&&!branch.guided
@@ -460,7 +471,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <div className={"vertical-eval "+(flipped?"flipped":"")}><div className="white-share" style={{height:(score?.white_probability??.5)*100+"%"}}/></div></div>
           <Board fen={fen} info={info} flipped={flipped} selected={selected} last={current?.uci??null} badge={badge}
             onSelect={select} onMove={move} free={false} insightCue={insightCue}
-            arrows={arrows&&!coachSpeaking&&!insightCue&&!exploredBoard&&!(localBoard&&(!branch||branch.guided))?boardLines.map(l=>l.uci[0]).filter(Boolean):[]}/>
+            arrows={arrows&&!coachSpeaking&&!insightCue?boardLines.map(l=>l.uci[0]).filter(Boolean):[]}/>
         </div>}
         {!!promote.length&&<PromotionDialog moves={promote} fen={fen??""} onChoose={m=>void explore(m)} onCancel={()=>setPromote([])}/>}
         <div className="row bottom"><div className="actions nav">
@@ -526,7 +537,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <p className="hint">All presets search to at least depth 18. Standard starts at 20 and Deep at 23, with deeper checks for critical positions. Reanalyze to update older reviews.</p>
           {run && run.settings.adaptive !== null && typeof run.settings.adaptive === "object" &&
             <p className="hint">Adaptive rechecks completed · {String((run.settings.adaptive as {refined_positions?:number}).refined_positions ?? 0)} positions</p>}
-          <CoachModeSelect value={coachMode} onChange={setCoachMode}/>
+          <p className="hint">Coach uses board insights for this review.</p>
           <div className="controls"><label>Preset<select value={mode} onChange={e=>setMode(e.target.value)}>
             <option value="quick">Quick</option><option value="standard">Standard</option><option value="deep">Deep</option></select></label>
             <button className="primary" disabled={!!working} onClick={()=>void startReview()}>{working?"Analysing…":moves.length?"Reanalyse":"Analyse game"}</button></div>

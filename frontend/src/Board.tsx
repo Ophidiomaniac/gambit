@@ -17,8 +17,8 @@ function point(sq:string,flipped:boolean){
   const x=files.indexOf(sq[0]),y=8-Number(sq[1]);
   return flipped?[7-x+.5,7-y+.5]:[x+.5,y+.5];
 }
-export type InsightCue = {squares:string[];arrows:{from:string;to:string;kind:"move"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"}[];fen:string};
-const insightColors={move:"#f09a3e",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5"};
+export type InsightCue = {squares:string[];arrows:{from:string;to:string;kind:"move"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"|"prevent"|"lost_control"}[];fen:string};
+const insightColors={move:"#f09a3e",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5",prevent:"#f09a3e",lost_control:"#ffffff"};
 export type ArrowTheme = "stockfish" | "high" | "mine";
 const arrowColors:Record<ArrowTheme,string[]> = {
   stockfish:["#167a50","#27965f","#4fae75"],
@@ -30,12 +30,21 @@ function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish
   const len=Math.hypot(tx-x,ty-y); if(!len)return null;
   const dx=(tx-x)/len,dy=(ty-y)/len,nx=-dy,ny=dx;
   const inset=corner ? .30 : .10;
+  if(corner){x+=dx*.19;y+=dy*.19;}
   const ex=tx-dx*inset,ey=ty-dy*inset;
   const head=corner?Math.min(.27,Math.hypot(ex-x,ey-y)*.48):.35;
   const width=corner?Math.min(.15,head*.62):.21,shaft=.09;
   const bx=ex-dx*head,by=ey-dy*head;
   const pts=[[x+nx*shaft,y+ny*shaft],[bx+nx*shaft,by+ny*shaft],[bx+nx*width,by+ny*width],[ex,ey],[bx-nx*width,by-ny*width],[bx-nx*shaft,by-ny*shaft],[x-nx*shaft,y-ny*shaft]];
   return <polygon points={pts.map(p=>p.join(",")).join(" ")} fill={color??(narration?"#f09a3e":warning?"#e45252":arrowColors[theme][rank])} opacity={narration ? .62 : warning ? .48 : [.78,.57,.40][rank]}/>;
+}
+function ArrowCross({from,to,flipped}:{from:string;to:string;flipped:boolean}){
+  const [x,y]=point(from,flipped),[tx,ty]=point(to,flipped);
+  const cx=x+(tx-x)*.64,cy=y+(ty-y)*.64,r=.13;
+  return <g stroke="#ed5058" strokeWidth=".075" strokeLinecap="round">
+    <line x1={cx-r} y1={cy-r} x2={cx+r} y2={cy+r}/>
+    <line x1={cx-r} y1={cy+r} x2={cx+r} y2={cy-r}/>
+  </g>;
 }
 export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,free,badge,warningArrow,wrongSquare,hintSquare,focusSquare,moveDuration=190,arrowTheme="stockfish",badgeAtEdge=false,insightCue}:{
   fen:string;info:BoardInfo|null;flipped:boolean;selected:string|null;last:string|null;
@@ -101,7 +110,10 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
       </button>
     }))}
     {(!!arrows.length||!!warningArrow||!!cue?.arrow||!!visibleInsight?.arrows.length)&&<svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
-      {visibleInsight?.arrows.map((a,i)=><Arrow key={i} move={a.from+a.to} flipped={flipped} rank={0} color={insightColors[a.kind]} corner/>)}
+      {visibleInsight?.arrows.map((a,i)=><React.Fragment key={i}>
+        <Arrow move={a.from+a.to} flipped={flipped} rank={0} color={insightColors[a.kind]} corner/>
+        {(a.kind==="prevent"||a.kind==="lost_control")&&<ArrowCross from={a.from} to={a.to} flipped={flipped}/>}
+      </React.Fragment>)}
       {cue?.arrow&&<Arrow move={cue.arrow} flipped={flipped} rank={0} narration/>}
       {warningArrow&&<Arrow move={warningArrow} flipped={flipped} rank={0} warning/>}
       {arrows.slice(0,3).map((m,i)=><Arrow key={i} move={m} rank={i} flipped={flipped} theme={arrowTheme}/>)}

@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1
 RUN apt-get update && apt-get install -y --no-install-recommends stockfish && rm -rf /var/lib/apt/lists/*
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-ARG GAMBIT_MAIA=0
+ARG GAMBIT_MAIA=1
 RUN if [ "$GAMBIT_MAIA" = "1" ]; then \
       apt-get update && apt-get install -y --no-install-recommends git && \
       pip install --no-cache-dir torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu && \

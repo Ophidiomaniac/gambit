@@ -519,7 +519,7 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/{run_id}/insights/{ply}")
-def review_board_insights(run_id: int, ply: int, human: bool = False, db: Session = Depends(get_db)):
+def review_board_insights(run_id: int, ply: int, human: bool = False, board_only: bool = False, db: Session = Depends(get_db)):
     from ml.coaching.service import CoachError
     from ml.coaching import review_chat
     try:
@@ -543,7 +543,7 @@ def review_board_insights(run_id: int, ply: int, human: bool = False, db: Sessio
                             human_lines.append((title, path))
                     except CoachError:
                         pass
-        use_llm = board_insights.use_language_model(mode, move)
+        use_llm = False if board_only else board_insights.use_language_model(mode, move)
         from ml.human import maia
         return {"steps": [] if use_llm else board_lesson.build_lesson(move, human_lines),
                 "use_llm": use_llm, "human_available": maia.status()["available"]}
