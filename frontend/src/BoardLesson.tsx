@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from "react";
+import React,{useEffect,useMemo,useRef,useState} from "react";
 import {TeacherIcon} from "./TeacherIcon";
 import {useChalkScroll} from "./useChalkScroll";
 import type {InsightCue} from "./Board";
@@ -32,7 +32,14 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   const root=useRef<HTMLDivElement>(null),chalk=useRef<HTMLSpanElement>(null),speaking=useRef(false),completed=useRef(false);
   useChalkScroll(chalk,visible,finished);
   const callbacks=useRef({onFrame,onCue});callbacks.current={onFrame,onCue};
-  const step=data.steps[index];
+  // Exchange labels belong to the board arrows, never the chalk text or speech.
+  const step=useMemo(()=>{
+    const current=data.steps[index];
+    if(!current)return current;
+    const withoutLabels=(text:string)=>text.replace(/\([a-z]\)\s*/g,"");
+    return {...current,text:withoutLabels(current.text),
+      parts:current.parts.map(p=>({...p,text:withoutLabels(p.text)}))};
+  },[data,index]);
   const key="gambit-board-read:"+hash(memoryKey+"|"+index+"|"+(step?.text??"")+"|"+(step?.frames.at(-1)?.fen??""));
   useEffect(()=>{
     if(!step)return;

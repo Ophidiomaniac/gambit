@@ -450,8 +450,8 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
         </section>
       : selectedMove&&!eligible ? <section className="card coach-panel">
           <h2><TeacherIcon/> Coach</h2>
-          <p className="coach-writing-board" data-coach-speech data-coach-source="" data-coach-skip="true">
-            <span className="coach-writing-window finished"><span className="coach-writing-page"/></span>
+          <p className="coach-writing-board" data-coach-speech data-coach-source="This move is all good.">
+            <span className="coach-writing-window finished"><span className="coach-writing-page">This move is all good.</span></span>
             <span className="coach-pointer-overlay" aria-hidden="true"/>
           </p>
         </section>
