@@ -5,7 +5,7 @@ import type {InsightCue} from "./Board";
 
 export type LessonFrame={fen:string;san:string|null;uci:string|null};
 type Part={text:string;squares:string[];arrows:InsightCue["arrows"];markers?:InsightCue["markers"]};
-export type LessonStep={type:"move"|"breather"|"reference"|"end";text:string;heading?:string;
+export type LessonStep={type:"move"|"breather"|"reference"|"end";text:string;heading?:string;line_step?:number;line_total?:number;
   frames:LessonFrame[];line?:LessonFrame[];undo?:LessonFrame[][];parts:Part[]};
 export type BoardLessonData={steps:LessonStep[];use_llm:boolean;human_available?:boolean};
 
@@ -28,7 +28,8 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   const [hover,setHover]=useState<number|null>(null),[finished,setFinished]=useState(false);
   const [visible,setVisible]=useState(0);
   const [countdown,setCountdown]=useState<number|null>(null);
-  const cancelledCountdown=useRef<string|null>(null);
+  const autoStopped=useRef(false);
+  const visits=useRef<{key:string;first:boolean}>({key:"",first:false});
   const root=useRef<HTMLDivElement>(null),chalk=useRef<HTMLSpanElement>(null),speaking=useRef(false),completed=useRef(false);
   useChalkScroll(chalk,visible,finished);
   const callbacks=useRef({onFrame,onCue});callbacks.current={onFrame,onCue};
@@ -41,6 +42,13 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       parts:current.parts.map(p=>({...p,text:withoutLabels(p.text)}))};
   },[data,index]);
   const key="gambit-board-read:"+hash(memoryKey+"|"+index+"|"+(step?.text??"")+"|"+(step?.frames.at(-1)?.fen??""));
+  // Mark a step on entry, even if the user leaves before narration finishes.
+  if(visits.current.key!==key){
+    visits.current={key,first:!seen("gambit-coach-countdown:"+key)};
+  }
+  useEffect(()=>{
+    remember("gambit-coach-countdown:"+key);
+  },[key]);
   useEffect(()=>{
     if(!step)return;
     const done=seen(key);
@@ -153,13 +161,13 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   useEffect(()=>{
     setCountdown(null);
     if(!autoAdvance||!finished||showing||locked||index>=data.steps.length-1||
-       cancelledCountdown.current===key)return;
+       autoStopped.current||!visits.current.first)return;
     const board=root.current;
-    if(board?.matches(":hover")){cancelledCountdown.current=key;return;}
+    if(board?.matches(":hover")){autoStopped.current=true;return;}
     const deadline=Date.now()+3000;
     setCountdown(3);
     function cancel(){
-      cancelledCountdown.current=key;setCountdown(null);
+      autoStopped.current=true;setCountdown(null);
       clearInterval(tick);clearTimeout(advance);
     }
     function hoverBoard(){cancel();}
@@ -184,7 +192,8 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   if(!step)return null;
   return <section className="card coach-panel board-lesson">
     <h2><TeacherIcon/> {title}
-      {autoAdvance&&step.heading&&<span className="coach-step-heading">{step.heading}</span>}</h2>
+      {autoAdvance&&step.heading&&<span className="coach-step-heading">{step.heading}
+        {step.line_step&&step.line_total? <small className="coach-line-count">{step.line_step} / {step.line_total}</small>:null}</span>}</h2>
     <div ref={root}><p key={key} className="lesson-content coach-writing-board board-lesson-chalk"
       data-coach-speech data-coach-source={step.text} data-coach-skip={finished?"true":undefined}
       data-coach-segments={JSON.stringify(step.parts.length?step.parts.map(p=>p.text):[step.text])}>
@@ -211,7 +220,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
         <small>{index+1} / {data.steps.length}</small>
         <button data-review-shortcut="next" className={"primary coach-next"+(countdown!==null?" counting":"")}
           disabled={showing||index>=data.steps.length-1} onClick={()=>go(index+1)}>
-          {countdown!==null&&<span className="coach-countdown-fill" aria-hidden="true"/>}Next
+          {countdown!==null&&<span className="coach-countdown-fill" aria-hidden="true"/>}<span className="coach-next-label">Next</span>
         </button>
       </div>}
     </div>

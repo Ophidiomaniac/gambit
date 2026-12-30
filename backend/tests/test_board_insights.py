@@ -127,13 +127,16 @@ def test_board_lesson_groups_moves_and_rewinds_without_replaying_prefix():
         lines=[{"cp": 30, "uci": ["d2d4", "d7d5"]}])
     steps = build_lesson(row)
     assert steps[0]["type"] == "move" and "played e4" in steps[0]["text"]
-    assert "If Black plays e5" in steps[1]["text"]
+    assert "Black responds with e5" in steps[1]["text"]
     breather = next(s for s in steps if s["type"] == "breather")
     assert breather["heading"] == "Alternate line 1"
     assert len(breather["frames"]) == 0
     assert len(breather["undo"]) == 4
     assert not any(s.get("heading") == "Played line 2" for s in steps)
     assert steps[-1]["type"] == "end"
+    played_steps = [s for s in steps if s.get("heading") == "Move analysis"]
+    assert [s["line_step"] for s in played_steps] == list(range(1, len(played_steps) + 1))
+    assert all(s["line_total"] == len(played_steps) for s in played_steps)
     row.label = "Best"
     assert build_lesson(row) == []
     capture = chess.Board("4k3/8/2p5/3p4/4P3/8/8/4K3 w - - 0 1")
@@ -224,9 +227,10 @@ def test_capture_explanation_keeps_hypothetical_move_arrow():
     b = chess.Board("4k3/3b4/8/8/4P3/8/8/4K3 b - - 0 1")
     step = exploration_lesson(b.fen(), b.parse_san("Bf5").uci(), "Good")[0]
     for part in step["parts"]:
-        if part["text"].startswith("After Bf5"):
+        if any(a["from"] == "e4" and a["to"] == "f5" for a in part["arrows"]):
             assert part["arrows"][0]["kind"] == "move"
             assert part["arrows"][0]["from"] == "d7"
+            assert "wins material" in part["text"]
             break
     else:
         raise AssertionError("Expected a capture of the offered bishop")
@@ -241,7 +245,7 @@ def test_exchange_options_and_numbered_sequences_are_grouped():
     assert "preventing " in option["text"] and "(a)" not in option["text"]
     assert [a["kind"] for a in option["arrows"]][-2:] == ["move", "trade_gain"]
     exchange = next(p for p in parts if [a.get("label") for a in p["arrows"]] == ["1", "2", "3"])
-    assert "material gain for White" in exchange["text"]
+    assert "positive exchange for White" in exchange["text"]
 
 
 def test_opponent_moves_are_single_step_without_search(client, monkeypatch):
@@ -293,6 +297,6 @@ def test_future_even_exchange_is_not_called_prevention():
     b = play("e4")
     step = exploration_lesson(b.fen(), b.parse_san("e5").uci(), "Good")[0]
     equal = next(p for p in step["parts"] if "leaving an even exchange" in p["text"])
-    assert "If White plays d4" in equal["text"]
+    assert "if White responds with d4" in equal["text"]
     assert "prevents" not in equal["text"]
     assert any(a["kind"] == "trade_even" for a in equal["arrows"])

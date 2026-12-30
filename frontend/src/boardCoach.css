@@ -32,11 +32,15 @@
 
 .coach-step-heading{display:inline-block;margin-left:.55rem;padding:.2rem .55rem;border:1px solid #46625d;border-radius:999px;color:#a5d8c6;font-size:.78rem;font-weight:600;vertical-align:middle}
 .coach-next{position:relative;overflow:hidden;isolation:isolate}
-.coach-next .coach-countdown-fill{position:absolute;inset:0;background:rgba(255,255,255,.30);transform-origin:left;animation:coach-countdown 3s linear forwards;z-index:-1}
+.coach-next .coach-countdown-fill{position:absolute;inset:0;background:rgba(10,35,29,.42);transform-origin:left;animation:coach-countdown 3s linear forwards;z-index:0;pointer-events:none}
 .coach-countdown{font-size:.75em;font-weight:700;margin-left:.2rem}
 @keyframes coach-countdown{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){.coach-next .coach-countdown-fill{animation:none}}
 
 .coach-step-navigation{display:flex;align-items:center;gap:7px;margin-left:auto}
-.coach-next .coach-countdown-fill{background:rgba(255,255,255,.28);pointer-events:none}
 @media(prefers-reduced-motion:reduce){.coach-next .coach-countdown-fill{opacity:.35}}
+
+
+.coach-line-count{margin-left:7px;font-size:.85em;color:#c6e6da;font-weight:500}
+
+.coach-next .coach-next-label{position:relative;z-index:1;color:inherit}

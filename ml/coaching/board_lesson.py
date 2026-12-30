@@ -11,6 +11,40 @@ def cue(src, dst, kind, label=None):
         result["label"] = str(label)
     return result
 
+def exchange_result(score, side):
+    """Material outcome from the named side's perspective."""
+    if score == 0:
+        return "an even exchange"
+    return f"a {'positive' if score > 0 else 'negative'} exchange for {color_name(side).capitalize()}"
+
+
+def exchange_sentences(moves, score, side):
+    """Connect a legal capture sequence without repeating each side's name."""
+    if not moves:
+        return ""
+    first_side, first_san = moves[0]
+    if len(moves) == 1:
+        return f"If {first_side} plays {first_san}, the result is {exchange_result(score, side)}."
+    second_side, second_san = moves[1]
+    text = f"If {first_side} plays {first_san}, {second_side} can take with {second_san}"
+    for i in range(2, len(moves), 2):
+        mover, san = moves[i]
+        if i + 1 < len(moves):
+            responder, reply = moves[i + 1]
+            text += f". Then, if {mover} recaptures with {san}, {responder} can respond with {reply}"
+        else:
+            text += f". {mover} can then recapture with {san}"
+    return text + f", leaving {exchange_result(score, side)}."
+
+
+def move_intro(name, san, line_ply):
+    if line_ply == 0:
+        return f"If {name} plays {san}"
+    return (f"Then, if {name} replies with {san}",
+            f"If {name} responds with {san}",
+            f"If {name} then plays {san}")[line_ply % 3]
+
+
 def frame(board, move):
     san = board.san(move)
     board.push(move)
@@ -249,7 +283,7 @@ def sacrifice_in_line(before, path, evaluation):
     return {"reply": moves[1][0], "mate": mate_san, "recovered": recovered}
 
 
-def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None):
+def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None, line_ply=0):
     side = before.turn
     src, dst = move.from_square, move.to_square
     piece = before.piece_at(src)
@@ -262,7 +296,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None)
         start = (f"{name} played {san}, moving the {chess.piece_name(piece.piece_type)} "
                  f"from {chess.square_name(src)} to {chess.square_name(dst)}")
     else:
-        start = (f"If {name} plays {san}, the {chess.piece_name(piece.piece_type)} moves "
+        start = (f"{move_intro(name, san, line_ply)}, the {chess.piece_name(piece.piece_type)} moves "
                  f"from {chess.square_name(src)} to {chess.square_name(dst)}")
     if before.is_capture(move):
         victim = chess.PAWN if before.is_en_passant(move) else before.piece_type_at(dst)
@@ -357,11 +391,8 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None)
                 if key in trade_seen:
                     continue
                 trade_seen.add(key)
-                outcome = "an even material balance" if trade["score"] == 0 else f"a gain of about {trade['score']/100:g} material points"
-                descriptions = [f"{turn} can reply with {san_move}"
-                                for turn, san_move, _, _, _ in captures]
-                first_turn, first_san, _, _, _ = captures[0]
-                text = f"If {first_turn} plays {first_san}, " + "; ".join(descriptions[1:]) + f", leaving {outcome} for {name}."
+                text = exchange_sentences([(turn, san_move) for turn, san_move, _, _, _ in captures],
+                                          trade["score"], side)
                 add(text, [sq for _, _, a, z, _ in captures for sq in (a, z)],
                     [cue(a, z, k, j+1) for j, (_, _, a, z, k) in enumerate(captures)])
             elif len(viable) < 2:
@@ -424,13 +455,16 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None)
                     if even:
                         text = f"If {mover} plays {alternatives(reply_names)}, {responder} can take with "
                     else:
-                        text = f"{subject} prevents {alternatives(reply_names)} because it can take with "
+                        connector = ("because", "as", "since")[(sum(map(ord, san)) + origin) % 3]
+                        text = f"{subject} prevents {alternatives(reply_names)} {connector} it can take with "
                     text += alternatives([entry[3][0][1] for entry in options])
                     for k in range(1, len(sources)):
                         turn = options[0][3][k][0]
                         text += f". {turn} can recapture with " + alternatives([entry[3][k][1] for entry in options])
                     if even:
                         text += ", leaving an even exchange"
+                    elif len(sources) > 1:
+                        text += f", leaving {exchange_result(options[0][2]['score'], side)}"
                     squares, arrows = [origin], []
                     for j, (reply, _, assessment, captures) in enumerate(options):
                         label = chr(ord("a") + j) if len(options) > 1 and len(sources) == 1 else None
@@ -495,7 +529,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None)
     if dst in threatened and piece.piece_type != chess.KING:
         replies = [m for m in legal_replies if m.to_square == dst and after.is_capture(m)]
         checked = [(reply, trade_line(after, reply)) for reply in replies]
-        winning = [(reply, result) for reply, result in checked if result and result["score"] > 0]
+        winning = [(reply, result) for reply, result in checked if result and result["score"] >= 0]
         if winning:
             # Prefer the strongest checked exchange, then the lower-value
             # attacker. A legal king capture is a reply, never a recommendation
@@ -515,15 +549,18 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None)
             final = state_key(b)
             if final not in trade_seen:
                 trade_seen.add(final)
-                descriptions = [f"{mover} can reply with {notation}"
-                                for mover, notation, _, _, _ in sequence]
                 starts_exchange = before.is_capture(move) and len(sequence) >= 1
                 net = result["score"] - (capture_value(before, move) if starts_exchange else 0)
                 beneficiary = color_name(not side if net > 0 else side).capitalize()
-                outcome = "an even exchange" if net == 0 else f"a material gain for {beneficiary}"
-                first_mover, first_san, _, _, _ = sequence[0]
-                continuation = (", then " + ", then ".join(descriptions[1:])) if len(sequence) > 1 else ""
-                text = f"After {san}, if {first_mover} plays {first_san}{continuation}, the result is {outcome}."
+                if starts_exchange:
+                    # Keep the conditional after the initial move grammatical.
+                    text = exchange_sentences(
+                        [(mover, notation) for mover, notation, _, _, _ in sequence], -net, side)
+                elif len(sequence) == 1:
+                    text = f"If {sequence[0][0]} plays {sequence[0][1]}, {sequence[0][0]} wins material."
+                else:
+                    text = exchange_sentences([(mover, notation) for mover, notation, _, _, _ in sequence],
+                                              -net, side)
                 arrows = [cue(src, dst, "sacrifice" if sacrifice else "move", 1 if starts_exchange else None)]
                 squares = [src, dst]
                 for i, (_, _, _, source, target) in enumerate(sequence):
@@ -555,12 +592,15 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None)
                 gerund = {"attacks ": "attacking ", "protects ": "protecting ", "forks ": "forking ", "prevents ": "preventing "}[verb]
                 opening = f"{name} played {san}, " + gerund + detail[len(verb):]
             else:
-                opening = f"If {name} plays {san}, the {chess.piece_name(piece.piece_type)} " + detail
+                opening = f"{move_intro(name, san, line_ply)}, the {chess.piece_name(piece.piece_type)} " + detail
             parts[0] = {"text": opening, "squares": list(dict.fromkeys(parts[0]["squares"] + first["squares"])),
                         "arrows": parts[0]["arrows"] + first["arrows"]}
             if first.get("markers"):
                 parts[0]["markers"] = first["markers"]
             parts.pop(1)
+    for part in parts[1:]:
+        if part["text"].startswith("If "):
+            part["text"] = "Then, if " + part["text"][3:].replace(" plays ", " responds with ", 1)
     return {"type": "move", "section": section, "frames": frames, "parts": parts,
             "text": " ".join(p["text"] for p in parts)}
 
@@ -640,6 +680,7 @@ def build_lesson(move, human_lines=()):
             covered.add(path[0])
     steps, seen, trade_seen, previous = [], {}, set(), []
     for section, title, path in paths:
+        line_start = len(steps)
         common = 0
         while section != "brilliant" and common < min(len(previous), len(path)) and previous[common] == path[common]:
             common += 1
@@ -689,12 +730,17 @@ def build_lesson(move, human_lines=()):
                 highlight = (brilliant[1][1] if section == "brilliant" and brilliant
                              and len(frames)-1 == brilliant[1][0] else None)
                 step = move_step(b, candidate, frames, section, root.turn,
-                                 set() if section == "brilliant" else trade_seen, highlight)
+                                 set() if section == "brilliant" else trade_seen, highlight,
+                                 line_ply=len(frames)-1-common)
                 step["heading"] = "Move analysis" if section == "played" and len(frames) == 1 else heading
                 steps.append(step)
                 seen.setdefault(key, len(steps))
             steps[-1]["line"] = full_line
             b = next_board
+        line_steps = [step for step in steps[line_start:] if step["type"] in ("move", "reference")]
+        line_heading = "Move analysis" if section == "played" else heading
+        for number, step in enumerate(line_steps, 1):
+            step.update(heading=line_heading, line_step=number, line_total=len(line_steps))
         previous = path[:len(frames)]
     steps.append({"type": "end", "heading": "Review complete", "frames": list(frames) if paths else [], "parts": [], "text":
                   "You are good to go. If you have more questions, ask in coach chat."})
