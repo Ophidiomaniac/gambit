@@ -1,3 +1,4 @@
+import {coachProsody, type CoachMood, type SpeechContext} from "./coachProsody";
 import React, { useEffect, useState } from "react";
 import {installCoachNavigation} from "./coachNavigation";
 
@@ -29,7 +30,6 @@ const voiceKey="gambit-coach-voice-uri";
 const teacherKey="gambit-coach-teacher";
 const moodKey="gambit-coach-mood";
 const expressionKey="gambit-coach-expression";
-type CoachMood="natural"|"calm"|"animated";
 function readMood():CoachMood{
   const mood=read(moodKey);
   return mood==="calm"||mood==="animated"?mood:"natural";
@@ -38,14 +38,21 @@ function readExpression(){
   const value=read(expressionKey);
   return value===null?45:Math.max(0,Math.min(100,Number(value)||0));
 }
-export function coachProsody(text:string,mood:CoachMood,expression:number){
-  const strength=Math.max(0,Math.min(100,expression))/100;
-  const serious=/\b(blunder|mistake|inaccuracy|hanging|loses|lost|threat)\b/i.test(text);
-  const positive=/\b(checkmate|brilliant|fork|wins|excellent|promotion)\b|!/i.test(text);
-  const base=mood==="calm"?{rate:0.82,pitch:0.94}:mood==="animated"?{rate:0.94,pitch:1.08}:{rate:0.88,pitch:1};
-  const direction=serious?-1:positive?1:0;
-  return {rate:Math.max(0.7,Math.min(1.1,base.rate-direction*0.035*strength)),
-    pitch:Math.max(0.8,Math.min(1.3,base.pitch+direction*0.16*strength)),volume:1};
+function speechContext(el:Element,offset:number):SpeechContext{
+  const context:SpeechContext={moveClass:el.getAttribute("data-coach-class")??undefined};
+  try{
+    const segments=JSON.parse(el.getAttribute("data-coach-segments")??"[]") as string[];
+    const contexts=JSON.parse(el.getAttribute("data-coach-prosody")??"[]") as SpeechContext[];
+    let end=0;
+    for(let i=0;i<segments.length;i++){
+      end+=segments[i].length+1;
+      if(offset<end){
+        const part=contexts[i]??{};
+        return {...part,moveClass:i===0?context.moveClass:undefined,position:i};
+      }
+    }
+  }catch{/* Plain coach text can omit segment metadata. */}
+  return context;
 }
 
 const files:Record<string,string>={a:"A",b:"B",c:"C",d:"D",e:"E",f:"F",g:"G",h:"H"};
@@ -229,7 +236,7 @@ function installNarrator(){
       utterance.onboundary=e=>progress(e.charIndex);
       const voice=chooseVoice();if(voice){utterance.voice=voice;utterance.lang=voice.lang}
       else utterance.lang="en-IN";
-      const prosody=coachProsody(raw,readMood(),readExpression());
+      const prosody=coachProsody(raw,readMood(),readExpression(),speechContext(state.el,state.offset));
       utterance.rate=prosody.rate;utterance.pitch=prosody.pitch;utterance.volume=prosody.volume;
       state.speaking=true;
       utterance.onstart=()=>{if(state.token===generation){

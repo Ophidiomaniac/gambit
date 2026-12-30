@@ -405,7 +405,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             <button onClick={()=>void prepareBoardInsights()}>Prepare board insights</button></>}
       </section>
     : eligible&&selectedMove&&localBoard&&! (branch&&!branch.guided)
-    ? <BoardLesson key={String(runId)+":"+coachPly} data={boardReview!} autoAdvance previewReset={previewReset} atActual={!branch&&index===coachPly}
+    ? <BoardLesson key={String(runId)+":"+coachPly} data={boardReview!} moveClass={selectedMove.label} autoAdvance previewReset={previewReset} atActual={!branch&&index===coachPly}
         memoryKey={"review:"+runId+":"+coachPly} onReturn={()=>{returnIndex.current=coachPly;returnGame()}}
         onFrame={f=>showLessonFrame(f)} onCue={setInsightCue}/>
     : branch&&!branch.guided&&branch.index===0
