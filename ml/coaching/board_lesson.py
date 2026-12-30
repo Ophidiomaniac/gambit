@@ -376,8 +376,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
         sliders = [f"the {chess.piece_name(kind)} on {chess.square_name(origin)}"
                    for origin, _, kind in opened]
         add(f"The move opens {'a line' if len(sliders) == 1 else 'lines'} for {names(sliders)}.",
-            [square for origin, end, _ in opened for square in (origin, end)],
-            [cue(origin, end, "control") for origin, end, _ in opened])
+            [], [cue(origin, end, "control") for origin, end, _ in opened])
     # Knights do not slide through blockers. A vacated friendly square can
     # nevertheless become a useful destination, if the move ranks in the top three
     # after the other side passes.

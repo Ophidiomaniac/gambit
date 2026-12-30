@@ -346,3 +346,14 @@ def test_skipped_turn_ranking_preserves_position_and_expires_en_passant(monkeypa
     assert checked.is_check()
     assert not prevention_engine.opponent_top_moves(checked)
     assert len(captured) == 1
+
+
+def test_opened_lines_add_arrows_without_extra_square_highlights(monkeypatch):
+    from ml.coaching import board_lesson
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset())
+    b = chess.Board()
+    step = board_lesson.exploration_lesson(b.fen(), "e2e4", "Good")[0]
+    first = step["parts"][0]
+    assert "opening lines" in first["text"]
+    assert set(first["squares"]) == {"e2", "e4"}
+    assert any(a["kind"] == "control" for a in first["arrows"])

@@ -69,7 +69,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
           if(wait>0){wait--;return;}
           count=Math.min(step.text.length,count+1);setVisible(count);
           if(idx<parts.length-1&&count>=parts.slice(0,idx+1).reduce((a,p)=>a+p.length+1,0)){
-            idx++;setPart(idx);wait=18;
+            idx++;setPart(idx);wait=9;
           }
           if(count>=step.text.length){
             clearInterval(interval);completed.current=true;setFinished(true);remember(key);
