@@ -59,5 +59,16 @@ def test_vacated_center_is_not_a_new_control_target(monkeypatch):
 def test_defense_sentence_has_one_article():
     board = chess.Board("r6k/pp6/8/1P6/8/8/8/7K b - - 0 1")
     step = exploration_lesson(board.fen(), "a7a6", None)[0]
-    assert "The black pawn on a6 is under attack" in step["text"]
+    assert "black pawn on a6" in step["text"] and ("under attack" in step["text"].lower() or "is attacked" in step["text"].lower())
     assert "The the " not in step["text"]
+
+def test_duplicate_articles_are_repaired_in_saved_and_new_coach_text():
+    from ml.coaching.board_lesson import normalize_coach_data
+    for colour in ("white", "black"):
+        for piece in ("pawn", "knight", "bishop", "rook", "queen", "king"):
+            data = {"steps": [{"text": f"The the {colour} {piece} is under attack.",
+                               "parts": [{"text": f"Defend the the {colour} {piece}."}]}]}
+            clean = normalize_coach_data(data)
+            assert clean["steps"][0]["text"] == f"The {colour} {piece} is under attack."
+            assert clean["steps"][0]["parts"][0]["text"] == f"Defend the {colour} {piece}."
+            assert normalize_coach_data(clean) == clean

@@ -27,6 +27,27 @@ function visibleText(el:Element){
 
 const voiceKey="gambit-coach-voice-uri";
 const teacherKey="gambit-coach-teacher";
+const moodKey="gambit-coach-mood";
+const expressionKey="gambit-coach-expression";
+type CoachMood="natural"|"calm"|"animated";
+function readMood():CoachMood{
+  const mood=read(moodKey);
+  return mood==="calm"||mood==="animated"?mood:"natural";
+}
+function readExpression(){
+  const value=read(expressionKey);
+  return value===null?45:Math.max(0,Math.min(100,Number(value)||0));
+}
+export function coachProsody(text:string,mood:CoachMood,expression:number){
+  const strength=Math.max(0,Math.min(100,expression))/100;
+  const serious=/\b(blunder|mistake|inaccuracy|hanging|loses|lost|threat)\b/i.test(text);
+  const positive=/\b(checkmate|brilliant|fork|wins|excellent|promotion)\b|!/i.test(text);
+  const base=mood==="calm"?{rate:0.82,pitch:0.94}:mood==="animated"?{rate:0.94,pitch:1.08}:{rate:0.88,pitch:1};
+  const direction=serious?-1:positive?1:0;
+  return {rate:Math.max(0.7,Math.min(1.1,base.rate-direction*0.035*strength)),
+    pitch:Math.max(0.8,Math.min(1.3,base.pitch+direction*0.16*strength)),volume:1};
+}
+
 const files:Record<string,string>={a:"A",b:"B",c:"C",d:"D",e:"E",f:"F",g:"G",h:"H"};
 const ranks=["","one","two","three","four","five","six","seven","eight"];
 const pieces:Record<string,string>={K:"king",Q:"queen",R:"rook",B:"bishop",N:"knight"};
@@ -208,7 +229,8 @@ function installNarrator(){
       utterance.onboundary=e=>progress(e.charIndex);
       const voice=chooseVoice();if(voice){utterance.voice=voice;utterance.lang=voice.lang}
       else utterance.lang="en-IN";
-      utterance.rate=0.88;
+      const prosody=coachProsody(raw,readMood(),readExpression());
+      utterance.rate=prosody.rate;utterance.pitch=prosody.pitch;utterance.volume=prosody.volume;
       state.speaking=true;
       utterance.onstart=()=>{if(state.token===generation){
         window.dispatchEvent(new CustomEvent("gambit-coach-speech-start",{detail:{element:state.el,index:state.offset,end:state.offset+raw.length}}));
@@ -289,6 +311,8 @@ export function CoachVoiceControl(){
   const [enabled,setEnabled]=useState(()=>read(preference)!=="off");
   const [voices,setVoices]=useState<SpeechSynthesisVoice[]>(()=>englishVoices());
   const [voiceUri,setVoiceUri]=useState(()=>read(voiceKey)??"");
+  const [mood,setMood]=useState<CoachMood>(readMood);
+  const [expression,setExpression]=useState(readExpression);
   const [teacher,setTeacher]=useState(()=>read(teacherKey)==="male"?"male":"female");
   useEffect(()=>{document.body.dataset.coachTeacher=teacher;return ()=>{delete document.body.dataset.coachTeacher}},[teacher]);
   useEffect(()=>{
@@ -312,12 +336,18 @@ export function CoachVoiceControl(){
       disabled={!supported()} title={supported()?"Read new coach explanations aloud":"Speech is unavailable in this browser"}
       onClick={toggle}>Voice {enabled?"on":"off"}</button>
     {supported()&&<details className="coach-voice-options"><summary aria-label="Choose coach voice" title="Choose coach voice">⋯</summary>
-      <label>Coach voice<select value={voiceUri} onChange={e=>{
+      <div className="coach-voice-menu"><label>Coach voice<select value={voiceUri} onChange={e=>{
         const value=e.target.value;write(voiceKey,value);setVoiceUri(value);
       }}><option value="">Automatic</option>{voices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select></label>
       <label>Teacher appearance<select value={teacher} onChange={e=>{
         const value=e.target.value==="male"?"male":"female";write(teacherKey,value);setTeacher(value);
       }}><option value="female">Female teacher</option><option value="male">Male teacher</option></select></label>
+      <label>Speaking mood<select value={mood} onChange={e=>{
+        const value=e.target.value as CoachMood;write(moodKey,value);setMood(value);
+      }}><option value="natural">Natural</option><option value="calm">Calm</option><option value="animated">Enthusiastic</option></select></label>
+      <label>Expression · {expression}%<input type="range" min="0" max="100" value={expression} onChange={e=>{
+        const value=Number(e.target.value);write(expressionKey,String(value));setExpression(value);
+      }}/></label></div>
     </details>}
   </div>;
 }

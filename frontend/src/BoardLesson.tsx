@@ -6,6 +6,8 @@ import {exchangeFrames} from "./exchangeReplay";
 import {resolveMateStep,type MatePlan} from "./matePlans";
 
 export type LessonFrame={fen:string;san:string|null;uci:string|null};
+const UNDO_DURATION_MS=2000;
+const undoDelay=(count:number)=>UNDO_DURATION_MS/Math.max(1,count);
 type Part={text:string;squares:string[];arrows:InsightCue["arrows"];markers?:InsightCue["markers"];mate_plan?:MatePlan};
 export type LessonStep={silent?:boolean;type:"move"|"breather"|"reference"|"end";text:string;heading?:string;line_step?:number;line_total?:number;
   frames:LessonFrame[];line?:LessonFrame[];undo?:LessonFrame[][];parts:Part[]};
@@ -146,7 +148,9 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     const undo=step.undo??[];
     function advance(i:number){
       if(cancelled)return;
-      if(i<undo.length){callbacks.current.onFrame?.(undo[i]);timer=setTimeout(()=>advance(i+1),1000);}
+      if(i<undo.length){timer=setTimeout(()=>{
+        callbacks.current.onFrame?.(undo[i]);advance(i+1);
+      },undoDelay(undo.length));}
       else {
         callbacks.current.onFrame?.(step.frames);
         if(step.type==="breather")setFrameReadyKey(key);
@@ -234,10 +238,13 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     };
     const rewind=(i:number)=>{
       if(cancelled)return;
-      if(i<0){setReplay(null);return}
-      const f=frames[i];
-      setReplay({key,part,fen:f.fen});
-      timer=setTimeout(()=>rewind(i-1),350);
+      timer=setTimeout(()=>{
+        if(cancelled)return;
+        if(i<0){setReplay(null);return}
+        const f=frames[i];
+        setReplay({key,part,fen:f.fen});
+        rewind(i-1);
+      },undoDelay(frames.length));
     };
     show(0);
     return ()=>{cancelled=true;clearTimeout(timer);setReplay(null)};
@@ -262,14 +269,17 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     }
     function rewind(i:number){
       if(cancelled)return;
-      if(i>=0){
-        setReplay({key,part,fen:frames[i].fen});
-        timer=setTimeout(()=>rewind(i-1),750);
-      }else{
-        setReplay(null);
-        speech!.removeAttribute("data-coach-replaying");
-        window.dispatchEvent(new Event("gambit-voice-change"));
-      }
+      timer=setTimeout(()=>{
+        if(cancelled)return;
+        if(i>=0){
+          setReplay({key,part,fen:frames[i].fen});
+          rewind(i-1);
+        }else{
+          setReplay(null);
+          speech!.removeAttribute("data-coach-replaying");
+          window.dispatchEvent(new Event("gambit-voice-change"));
+        }
+      },undoDelay(frames.length));
     }
     forward(0);
     return ()=>{

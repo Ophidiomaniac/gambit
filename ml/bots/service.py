@@ -3,6 +3,7 @@ import hashlib
 import io
 import os
 import secrets
+import random
 import threading
 import uuid
 
@@ -19,8 +20,57 @@ from ml.human import maia
 _start_lock = threading.Lock()
 
 
+_rng = random.SystemRandom()
+
+
+def blunder_probability(elo):
+    """Linear target rate from 15% at 600 to zero at 2500."""
+    return 0.15 * max(0.0, min(1.0, (2500 - elo) / 1900))
+
+
+def blunder_candidate(board, rng=_rng):
+    """Find a verified, moderately bad legal move when a blunder is requested."""
+    legal = list(board.legal_moves)
+    if len(legal) < 2:
+        return None
+    try:
+        with chess.engine.SimpleEngine.popen_uci(
+                os.environ.get("STOCKFISH_PATH", "/usr/games/stockfish"), timeout=10) as sf:
+            sf.configure({"Threads": 1, "Hash": 32})
+            best = sf.analyse(board, chess.engine.Limit(time=0.20))
+            best_move = best["pv"][0]
+            best_score = best["score"].pov(board.turn).score(mate_score=10000)
+            if best_score is None or best_score <= -9000:
+                return None
+            candidates = [move for move in legal if move != best_move]
+            candidates = rng.sample(candidates, min(24, len(candidates)))
+            infos = sf.analyse(board, chess.engine.Limit(time=0.80), root_moves=candidates,
+                               multipv=len(candidates))
+            weighted = []
+            for info in infos:
+                pv = info.get("pv", [])
+                if not pv or pv[0] not in board.legal_moves:
+                    continue
+                score = info["score"].pov(board.turn).score(mate_score=10000)
+                if score is None or score <= -9000:
+                    continue
+                loss = 250 if best_score >= 9000 and score < 9000 else best_score - score
+                if 200 <= loss <= 700:
+                    # Prefer plausible blunders near the lower end of the range.
+                    weighted.append((pv[0], 1 / (1 + (loss - 200) / 150)))
+            if weighted:
+                return rng.choices([m for m, _ in weighted], weights=[w for _, w in weighted], k=1)[0]
+    except (OSError, TimeoutError, KeyError, IndexError, ValueError, chess.engine.EngineError):
+        pass
+    return None
+
+
 def opponent_move(board, engine, elo):
     if engine == "maia":
+        if _rng.random() < blunder_probability(elo):
+            move = blunder_candidate(board)
+            if move is not None:
+                return move
         # Lower-rated bots sample a little more broadly. This is a heuristic,
         # not a calibrated Elo guarantee.
         temperature = 1.0 + 0.25 * max(0, min(1, (1800 - elo) / 1200))

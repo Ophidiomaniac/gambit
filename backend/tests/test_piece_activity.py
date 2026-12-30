@@ -92,7 +92,7 @@ def test_losing_capture_is_not_an_attack_and_all_safe_defenders_are_named():
     board = chess.Board("r6k/pp6/8/1P6/8/8/8/7K b - - 0 1")
     step = exploration_lesson(board.fen(), "a7a6", None)[0]
     text = step["text"]
-    assert "black pawn on a6 is under attack" in text
+    assert "black pawn on a6" in text and ("under attack" in text.lower() or "is attacked" in text.lower())
     assert "black rook on a8" in text and "black pawn on b7" in text
 
 
@@ -135,7 +135,7 @@ def test_knight_bishop_recapture_is_an_even_exchange():
 def test_hanging_piece_shows_lost_defender_and_attacker_separately():
     board = chess.Board("7k/8/2r1b3/8/3N4/8/8/7K b - - 0 1")
     step = exploration_lesson(board.fen(), board.parse_san("Rc5").uci(), None)[0]
-    part = next(p for p in step["parts"] if "bishop on e6 is hanging" in p["text"])
+    part = next(p for p in step["parts"] if "bishop on e6" in p["text"] and p.get("tone") == "negative")
     arrows = part["arrows"]
     assert any(a["from"] == "c6" and a["to"] == "e6" and a["kind"] == "hanging" for a in arrows)
     assert any(a["from"] == "d4" and a["to"] == "e6" and a["kind"] == "attack" for a in arrows)

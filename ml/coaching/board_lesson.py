@@ -1,5 +1,8 @@
 """Move-sized, replayable board lessons. All claims originate in legal board states."""
 import chess
+import re
+import zlib
+from ml.coaching.board_phrases import NARRATION, narrate, capture_followups, vary_adjacent_recaptures
 from ml.coaching.piece_activity import advance_unmoved
 from ml.coaching.positional_themes import positional_themes
 from ml.coaching.prevention_engine import opponent_top_moves, top_moves
@@ -7,6 +10,20 @@ from ml.coaching.board_tactics import ray_motifs
 from ml.coaching.board_insights import (
     VALUE, color_name, piece_name, names, influence_allowed, defense_survives,
 )
+
+_DUPLICATE_ARTICLE = re.compile(r"\b(the)(?:\s+the)+\b", re.IGNORECASE)
+
+
+def normalize_coach_data(value):
+    """Repair duplicated articles in both newly generated and saved coach text."""
+    if isinstance(value, list):
+        return [normalize_coach_data(item) for item in value]
+    if isinstance(value, dict):
+        return {key: (_DUPLICATE_ARTICLE.sub(r"\1", item)
+                      if key == "text" and isinstance(item, str) else normalize_coach_data(item))
+                for key, item in value.items()}
+    return value
+
 
 def cue(src, dst, kind, label=None):
     result = {"from": chess.square_name(src), "to": chess.square_name(dst), "kind": kind}
@@ -26,26 +43,18 @@ def exchange_sentences(moves, score, side):
     if not moves:
         return ""
     first_side, first_san = moves[0]
+    intro = narrate("hypothetical", side=first_side, san=first_san)
     if len(moves) == 1:
-        return f"If {first_side} plays {first_san}, the result is {exchange_result(score, side)}."
+        return intro + ", the result is " + exchange_result(score, side) + "."
     second_side, second_san = moves[1]
-    text = f"If {first_side} plays {first_san}, {second_side} can take with {second_san}"
-    for i in range(2, len(moves), 2):
-        mover, san = moves[i]
-        if i + 1 < len(moves):
-            responder, reply = moves[i + 1]
-            text += f". Then, if {mover} recaptures with {san}, {responder} can respond with {reply}"
-        else:
-            text += f". {mover} can then recapture with {san}"
-    return text + f", leaving {exchange_result(score, side)}."
+    text = intro + ", " + narrate("capture_reply", side=second_side, san=second_san)
+    if len(moves) == 2:
+        return text + ", leaving " + exchange_result(score, side) + "."
+    return text + ". " + capture_followups(moves[2:], exchange_result(score, side))
 
 
 def move_intro(name, san, line_ply):
-    if line_ply == 0:
-        return f"If {name} plays {san}"
-    return (f"Then, if {name} replies with {san}",
-            f"If {name} responds with {san}",
-            f"If {name} then plays {san}")[line_ply % 3]
+    return narrate("hypothetical", line_ply, side=name, san=san)
 
 
 def opened_slider_lines(before, after, move):
@@ -527,9 +536,20 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
     start += "."
     sacrifice = brilliant
     parts = [{"text": start, "squares": squares, "arrows": move_arrows}]
-    def add(text, squares, arrows, markers=None):
+    variants = {}
+    canonical_phrases = {}
+    phrase_seed = zlib.crc32(before.fen().encode("utf-8"))
+    def word(kind, **values):
+        index = variants.get(kind, phrase_seed % len(NARRATION[kind]))
+        variants[kind] = index + 1
+        text = narrate(kind, index, **values)
+        text = text[:1].upper() + text[1:]
+        canonical = narrate(kind, 0, **values)
+        canonical_phrases[text.rstrip(".")] = canonical.rstrip(".")
+        return text
+    def add(text, squares, arrows, markers=None, tone=None):
         part = {"text": text, "squares": list(dict.fromkeys(chess.square_name(s) for s in squares)),
-                "arrows": arrows, "tone": insight_tone(text, arrows)}
+                "arrows": arrows, "tone": tone or insight_tone(text, arrows)}
         if markers:
             part["markers"] = [{"square": chess.square_name(s), "kind": kind} for s, kind in markers]
         parts.append(part)
@@ -574,7 +594,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
     if opened:
         sliders = [f"the {chess.piece_name(kind)} on {chess.square_name(origin)}"
                    for origin, _, kind in opened]
-        add(f"The move opens {'a line' if len(sliders) == 1 else 'lines'} for {names(sliders)}.",
+        add(word("open_line", lines="a line" if len(sliders) == 1 else "lines", sliders=names(sliders)),
             [], [cue(origin, end, "control") for origin, end, _ in opened])
     # Knights do not slide through blockers. A vacated friendly square can
     # nevertheless become a useful destination, if the move ranks in the top three
@@ -589,7 +609,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             useful = [m for m in candidates if m in passed.legal_moves and m.uci() in ranked_next]
             if useful:
                 knights = [f"the knight on {chess.square_name(m.from_square)}" for m in useful]
-                add(f"The move opens {chess.square_name(src)} for {names(knights)}.",
+                add(word("open_square", square=chess.square_name(src), knights=names(knights)),
                     [src] + [m.from_square for m in useful],
                     [cue(m.from_square, src, "control") for m in useful])
     ranked = None
@@ -629,7 +649,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                 continue
             defense_reported.add(target)
             labels = [piece_name(after, sq) for sq in defenders]
-            add(f"{piece_name(after, target).capitalize()} is under attack and is protected by {names(labels)}.",
+            add(word("defend", target=piece_name(after, target), defenders=names(labels)),
                 [target] + defenders, [cue(sq, target, "defend") for sq in defenders])
         enemies = [s for s in sorted(added) if after.color_at(s) == (not side) and
                    after.piece_type_at(s) != chess.KING]
@@ -646,7 +666,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
         is_fork = len(details) >= 2
         if is_fork:
             targets = [s for s, _ in details]
-            text = f"{subject} forks {names([piece_name(after, s) for s in targets])}. "
+            text = word("fork", subject=subject, subject_lower=subject[0].lower()+subject[1:], targets=names([piece_name(after, s) for s in targets])) + " "
             add(text + " ".join(t for _, t in details), [origin] + targets,
                 [cue(origin, s, "attack") for s in targets], [(origin, "fork")])
         for target, trade in viable.items():
@@ -676,18 +696,15 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                 # that hypothetical capture as the immediate reply.
                 first_side, first_san, _, _, _ = captures[0]
                 text = (f"{subject} attacks {piece_name(after, target)}. "
-                        f"If {first_side} captures with {first_san}")
-                for i, (turn, san_move, _, _, _) in enumerate(captures[1:]):
-                    text += (f", {turn} can reply with {san_move}" if i == 0
-                             else f", then {turn} can play {san_move}")
-                text += f", leaving {exchange_result(trade['score'], side)}."
+                        + exchange_sentences([(turn, notation) for turn, notation, *_ in captures],
+                                             trade["score"], side))
                 add(text, [sq for _, _, a, z, _ in captures for sq in (a, z)],
                     [cue(a, z, k, j+1) for j, (_, _, a, z, k) in enumerate(captures)])
             elif not is_fork:
                 discovered = origin != dst and old_piece == own and target not in old
-                text = f"{subject} attacks {piece_name(after,target)}."
+                text = word("attack", subject=subject, target=piece_name(after, target))
                 if discovered:
-                    text = f"{subject} now attacks {piece_name(after,target)} in a discovered attack."
+                    text = word("discovered_attack", subject=subject, subject_lower=subject[0].lower()+subject[1:], target=piece_name(after, target))
                 add(text, [origin, target], [cue(origin, target, "attack")],
                     [(origin, "discovered")] if discovered else None)
         new_control = added - old
@@ -743,19 +760,19 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                     reply_names = [entry[1] for entry in options]
                     mover = color_name(not side).capitalize()
                     responder = color_name(side).capitalize()
+                    captures_text = alternatives([entry[3][0][1] for entry in options])
                     if even:
-                        text = f"If {mover} plays {alternatives(reply_names)}, {responder} can take with "
+                        text = f"If {mover} plays {alternatives(reply_names)}, {responder} can take with {captures_text}"
                     else:
-                        connector = ("because", "as", "since")[(sum(map(ord, san)) + origin) % 3]
-                        text = f"{subject} prevents {alternatives(reply_names)} {connector} it can take with "
-                    text += alternatives([entry[3][0][1] for entry in options])
-                    for k in range(1, len(sources)):
-                        turn = options[0][3][k][0]
-                        text += f". {turn} can recapture with " + alternatives([entry[3][k][1] for entry in options])
-                    if even:
+                        connector = narrate("prevention_connector", sum(map(ord, san)) + origin)
+                        text = word("prevent", subject=subject, moves=alternatives(reply_names), connector=connector,
+                                    captures=captures_text, subject_lower=subject[0].lower()+subject[1:])
+                    if len(sources) > 1:
+                        followups = [(options[0][3][k][0], alternatives([entry[3][k][1] for entry in options]))
+                                     for k in range(1, len(sources))]
+                        text += ". " + capture_followups(followups, exchange_result(options[0][2]["score"], side)).rstrip(".")
+                    elif even:
                         text += ", leaving an even exchange"
-                    elif len(sources) > 1:
-                        text += f", leaving {exchange_result(options[0][2]['score'], side)}"
                     squares, arrows = [origin], []
                     for j, (reply, _, assessment, captures) in enumerate(options):
                         label = chr(ord("a") + j) if len(options) > 1 and len(sources) == 1 else None
@@ -773,7 +790,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                 relevant = {chess.Move.from_uci(uci).to_square for uci in top_replies()}
                 lost = [square for square in lost if square in relevant]
             if lost:
-                add(f"From its new square, the piece no longer controls {names([chess.square_name(s) for s in lost[:4]])}.",
+                add(word("lost_control", squares=names([chess.square_name(s) for s in lost[:4]])),
                     lost[:4], [cue(src, s, "lost_control") for s in lost[:4] if s != src])
     # Include newly exposed pieces, including stationary pieces uncovered by
     # the move. A hanging piece must be legally capturable without a recapture.
@@ -801,9 +818,9 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                          and dst not in after.attackers(side, target))
         arrows = ([cue(src, target, "hanging")] if lost_defender else [])
         arrows.append(cue(capture.from_square, target, "attack"))
-        add(f"But the {chess.piece_name(friendly.piece_type)} on {chess.square_name(target)} is hanging. "
-            f"{opponent} can take it with {after.san(capture)}.",
-            ([src] if lost_defender else []) + [capture.from_square, target], arrows)
+        add(word("hanging", piece=chess.piece_name(friendly.piece_type), square=chess.square_name(target),
+                 opponent=opponent, san=after.san(capture)),
+            ([src] if lost_defender else []) + [capture.from_square, target], arrows, tone="negative")
     blocked = blocked_slider_lines(before, after, move)
     if blocked:
         sliders = [f"the {color_name(color)} {chess.piece_name(kind)} on {chess.square_name(origin)}"
@@ -813,9 +830,9 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             diagonal = (chess.square_file(origin) != chess.square_file(target)
                         and chess.square_rank(origin) != chess.square_rank(target))
             line = "diagonal" if diagonal else "file" if chess.square_file(origin) == chess.square_file(target) else "rank"
-            text = f"The move blocks the {line} for {sliders[0]}."
+            text = word("block_line", line=line, sliders=sliders[0])
         else:
-            text = f"The move blocks lines for {names(sliders)}."
+            text = word("block_lines", sliders=names(sliders))
         add(text, [], [cue(origin, target, "control") for origin, target, _, _ in blocked])
     old_motifs = {(m["kind"], m["attacker"]["square"], m["front"]["square"], m["behind"]["square"])
                   for m in ray_motifs(before)}
@@ -832,15 +849,15 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
         if motif["kind"] == "absolute_pin":
             if not viable_capture(after, aa, ff, side):
                 continue
-            text = f"The piece on {f} is pinned to the king on {back} by the piece on {a}."
+            text = word("pin", front=f, back=back, attacker=a)
         elif motif["kind"] == "skewer_candidate":
             if not exposed_target(after, aa, ff, bb, side):
                 continue
-            text = f"The piece on {f} stands in front of {back} on the attack from {a}, a possible skewer."
+            text = word("skewer", front=f, back=back, attacker=a)
         else:
             if not exposed_target(after, aa, ff, bb, side):
                 continue
-            text = f"The piece on {f} shields the piece on {back} from the line on {a}, a relative pin candidate."
+            text = word("relative_pin", front=f, back=back, attacker=a)
         marker = "skewer" if motif["kind"] == "skewer_candidate" else "pin"
         add(text, [aa, ff, bb], [cue(aa, ff, "attack")], [(ff, marker)])
     if dst in threatened and piece.piece_type != chess.KING:
@@ -869,9 +886,11 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                         f"on {chess.square_name(dst)} with {sequence[0][1]}")
                 defenders = [sq for sq in after.attackers(side, dst)
                              if defense_survives(after, sq, dst, side, capture_score)]
-                for mover, notation, _, _ in sequence[1:]:
-                    text += f". {mover} can recapture with {notation}"
-                text += f", leaving {exchange_result(net, not side)}."
+                if len(sequence) > 1:
+                    text += ". " + capture_followups([(mover, notation) for mover, notation, *_ in sequence[1:]],
+                                                     exchange_result(net, not side))
+                else:
+                    text += f", leaving {exchange_result(net, not side)}."
                 starts_exchange = before.is_capture(move)
                 arrows = [cue(src, dst, "sacrifice" if sacrifice else "move", 1 if starts_exchange else None)]
                 squares = [src, dst]
@@ -929,17 +948,22 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             relevant = {chess.Move.from_uci(uci).to_square for uci in top_replies()}
             center = [s for s in center if s in relevant and influence_allowed(after, dst, s)]
         if center:
-            add(f"It gains central control of {names([chess.square_name(s) for s in center])}.",
+            add(word("center", squares=names([chess.square_name(s) for s in center])),
                 [dst] + center, [cue(dst, s, "control") for s in center], [(dst, "center")])
 
     # Present the first consequence together with the move and both cues.
     # This keeps the orange move arrow and its first tactical arrow in sync.
     if len(parts) > 1 and not escaped and not move.promotion:
         first = parts[1]
+        first_text = first["text"]
+        for rendered, canonical in sorted(canonical_phrases.items(), key=lambda item: -len(item[0])):
+            if first_text.startswith(rendered):
+                first_text = canonical + first_text[len(rendered):]
+                break
         verbs = ("attacks ", "protects ", "forks ", "prevents ")
-        verb = next((v for v in verbs if first["text"].startswith("It " + v)), None)
-        if first["text"].startswith(("The move opens a line for ", "The move opens lines for ")):
-            detail = first["text"].replace("The move opens ", "", 1)
+        verb = next((v for v in verbs if first_text.startswith("It " + v)), None)
+        if first_text.startswith(("The move opens a line for ", "The move opens lines for ")):
+            detail = first_text.replace("The move opens ", "", 1)
             opening = (f"{name} played {san}, opening " + detail if actual else
                        f"{move_intro(name, san, line_ply)}, opening " + detail)
             parts[0] = {"text": opening, "squares": list(dict.fromkeys(parts[0]["squares"] + first["squares"])),
@@ -948,8 +972,8 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             if first.get("markers"):
                 parts[0]["markers"] = first["markers"]
             parts.pop(1)
-        elif first["text"].startswith(("The move blocks the ", "The move blocks lines for ")):
-            detail = first["text"].replace("The move blocks ", "", 1)
+        elif first_text.startswith(("The move blocks the ", "The move blocks lines for ")):
+            detail = first_text.replace("The move blocks ", "", 1)
             opening = (f"{name} played {san}, blocking " + detail if actual else
                        f"{move_intro(name, san, line_ply)}, blocking " + detail)
             parts[0] = {"text": opening, "squares": list(dict.fromkeys(parts[0]["squares"] + first["squares"])),
@@ -957,11 +981,23 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             parts[0]["tone"] = first.get("tone", "neutral")
             parts.pop(1)
         elif verb:
-            detail = first["text"][3:]
+            detail = first_text[3:]
             if actual:
                 gerund = {"attacks ": "attacking ", "protects ": "protecting ", "forks ": "forking ", "prevents ": "preventing "}[verb]
-                capture = f", capturing the {chess.piece_name(victim)} and " if victim else ", "
-                opening = f"{name} played {san}" + capture + gerund + detail[len(verb):]
+                if victim:
+                    opening = f"{name} played {san}, capturing the {chess.piece_name(victim)} and " + gerund + detail[len(verb):]
+                else:
+                    consequence = detail[len(verb):]
+                    if verb == "prevents ":
+                        split = re.search(r" (because|as|since|given that|considering that) ", consequence)
+                        if split:
+                            opening = narrate("merge_prevents", phrase_seed % 5, side=name, san=san,
+                                              moves=consequence[:split.start()], connector=split.group(1),
+                                              reason=consequence[split.end():])
+                        else:
+                            opening = f"{name} played {san}, preventing {consequence}"
+                    else:
+                        opening = narrate("merge_" + verb.strip(), phrase_seed % 5, side=name, san=san, detail=consequence)
             else:
                 capture = f"it captures the {chess.piece_name(victim)} and " if victim else "it "
                 opening = f"{move_intro(name, san, line_ply)}, " + capture + detail
@@ -980,16 +1016,27 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             mark = after.king(not side) if basic in ("check", "checkmate") else dst
             first["markers"] = [{"square": chess.square_name(mark), "kind": basic}]
     for i, part in enumerate(parts):
-        if i and part["text"].startswith("The move blocks "):
+        canonical = canonical_phrases.get(part["text"].rstrip("."))
+        if i and canonical and canonical.startswith("The move blocks "):
             previous = parts[i-1]
             tone = previous.get("tone") or insight_tone(previous["text"], previous["arrows"])
-            if tone == "positive":
-                part["text"] = "But the move blocks " + part["text"][len("The move blocks "):]
-            elif tone == "negative":
-                part["text"] = "Also the move blocks " + part["text"][len("The move blocks "):]
-    for part in parts[1:]:
-        if part["text"].startswith("If "):
-            part["text"] = "Then, if " + part["text"][3:].replace(" plays ", " responds with ", 1)
+            if tone in ("positive", "negative"):
+                prefix = "But " if tone == "positive" else "Also, "
+                part["text"] = prefix + canonical[0].lower() + canonical[1:] + "."
+
+    # Vary adjacent hypothetical introductions without adding a repeated "Then".
+    last_variant = None
+    for i, part in enumerate(parts):
+        match = re.match(r"^If (White|Black) (?:plays|responds with|replies with|then plays|answers with) (\S+?)(?=[,. ])", part["text"])
+        if match:
+            variant = i % 5
+            if variant == last_variant:
+                variant = (variant + 1) % 5
+            part["text"] = narrate("hypothetical", variant, side=match.group(1), san=match.group(2)) + part["text"][match.end():]
+            last_variant = variant
+        else:
+            last_variant = None
+    vary_adjacent_recaptures(parts)
     silent = actual and not move.promotion and not after.is_check() and len(parts) == 1 and parts[0]["text"] == f"{name} played {san}."
     if silent:
         parts[0]["text"] = "This move is alright."
@@ -1046,7 +1093,7 @@ def short_mate_plan(after, reply, mate):
     The engine's mate score establishes the forced result. Its PV illustrates
     one defence, and is only playable if it actually reaches checkmate.
     """
-    if mate is None or not 1 <= abs(mate) <= 5:
+    if mate is None or not 1 <= abs(mate) <= 6:
         return None
     winner = chess.WHITE if mate > 0 else chess.BLACK
     cursor = after.copy(stack=False)
@@ -1067,23 +1114,38 @@ def short_mate_plan(after, reply, mate):
         if side == winner:
             attacking.append({"uci": uci, "san": san})
         if cursor.is_checkmate():
-            if cursor.turn == winner or len(attacking) > 5:
+            if cursor.turn == winner or len(attacking) > 6:
                 return None
             return {"side": color_name(winner), "distance": abs(mate),
                     "moves": attacking, "frames": frames}
     return None
 
+def append_mate_plan(step, plan, first=None):
+    """Keep a complete mating PV in one insight and one coach step."""
+    if not plan:
+        return
+    sans = [f["san"] for f in plan["frames"]]
+    arrows = [cue(chess.Move.from_uci(f["uci"]).from_square, chess.Move.from_uci(f["uci"]).to_square, f["kind"])
+              for f in plan["frames"]]
+    ep_note = " (the first move is en passant)" if first and "en passant" in first else ""
+    step["parts"].append({"text": "One mating line is " + ", ".join(sans) + ep_note + ".",
+                          "squares": list(dict.fromkeys(s for a in arrows for s in (a["from"], a["to"]))),
+                          "arrows": arrows, "mate_plan": plan, "tone": "negative"})
+    step["text"] = " ".join(part["text"] for part in step["parts"])
+
+
 def issue_context(step, before, move, label, reply=(), alternative=None, mate=None):
     """Attach a concise explanation grounded in the legal engine variation."""
-    if (label or "").lower() not in ISSUE_LABELS:
-        return step
     after = before.copy(stack=False)
     after.push(move)
+    plan = short_mate_plan(after, reply, mate)
+    if (label or "").lower() not in ISSUE_LABELS:
+        append_mate_plan(step, plan)
+        return step
     responder = color_name(after.turn).capitalize()
     mover = color_name(before.turn).capitalize()
     cursor = after.copy(stack=False)
     mate_for_responder = mate is not None and mate != 0 and ((mate > 0) == after.turn)
-    plan = short_mate_plan(after, reply, mate) if mate_for_responder else None
     first = None
     try:
         candidate = chess.Move.from_uci(reply[0]) if reply else None
@@ -1145,14 +1207,8 @@ def issue_context(step, before, move, label, reply=(), alternative=None, mate=No
             first_part["arrows"].extend(arrows)
             first_part["squares"] = list(dict.fromkeys(first_part["squares"] + squares))
     if plan:
-        sans = [f["san"] for f in plan["frames"]]
-        arrows = [cue(chess.Move.from_uci(f["uci"]).from_square, chess.Move.from_uci(f["uci"]).to_square, f["kind"])
-                  for f in plan["frames"]]
-        ep_note = " (the first move is en passant)" if first and "en passant" in first else ""
-        step["parts"].append({"text": "One mating line is " + ", ".join(sans) + ep_note + ".",
-                              "squares": list(dict.fromkeys(s for a in arrows for s in (a["from"], a["to"]))),
-                              "arrows": arrows, "mate_plan": plan, "tone": "negative"})
-    if not mate_for_responder and first:
+        append_mate_plan(step, plan, first)
+    if not mate_for_responder and not plan and first:
         cursor = after.copy(stack=False)
         continuation = []
         for uci in list(reply or [])[:4]:
@@ -1187,6 +1243,25 @@ def issue_context(step, before, move, label, reply=(), alternative=None, mate=No
     return step
 
 
+def line_mate_plan(root, path, mate, score_from_root=False):
+    if not path or mate is None or mate == 0:
+        return None
+    board = root.copy(stack=False)
+    try:
+        first = chess.Move.from_uci(path[0])
+        if first not in board.legal_moves:
+            return None
+        winner = chess.WHITE if mate > 0 else chess.BLACK
+        board.push(first)
+        distance = abs(mate) - (1 if score_from_root and winner == root.turn else 0)
+        if distance < 1:
+            return None
+        signed = distance if winner == chess.WHITE else -distance
+        return short_mate_plan(board, path[1:], signed)
+    except (ValueError, TypeError):
+        return None
+
+
 def build_lesson(move, human_lines=()):
     if move.label.lower() not in {"good","inaccuracy","mistake","miss","blunder","great","brilliant","tricky"}:
         return []
@@ -1196,6 +1271,7 @@ def build_lesson(move, human_lines=()):
         return []
     paths = []
     evaluations = {}
+    mate_plans = {}
     for i, reply in enumerate(reply_choices(move.after_lines or [], 1)):
         mate_score = reply.get("mate")
         # A forced mating reply is explained in the initial insight. Long
@@ -1204,6 +1280,7 @@ def build_lesson(move, human_lines=()):
         path = [move.uci] if forced_for_reply else [move.uci] + (reply.get("uci") or [])[:7]
         paths.append(("played", f"played reply line {i+1}", path))
         evaluations[tuple(paths[-1][2])] = reply
+        mate_plans[paths[-1][1]] = line_mate_plan(root, paths[-1][2], mate_score)
     if not paths:
         paths.append(("played", "played move", [move.uci]))
     standout = move.label.lower() in {"great","brilliant","tricky"}
@@ -1212,6 +1289,7 @@ def build_lesson(move, human_lines=()):
                                   if l.get("uci") and l["uci"][0] != move.uci][:1]):
             paths.append(("alternative", f"alternative line {i+1}", line["uci"][:8]))
             evaluations[tuple(paths[-1][2])] = line
+            mate_plans[paths[-1][1]] = line_mate_plan(root, paths[-1][2], line.get("mate"), True)
     # A Brilliant line is a separate replay from the original position.
     # Only the played and alternate engine lines can nominate it.
     brilliant = None
@@ -1228,7 +1306,11 @@ def build_lesson(move, human_lines=()):
             paths.append(("human", label, path[:8]))
             covered.add(path[0])
     steps, seen, trade_seen, previous = [], {}, set(), []
-    for section, title, path in paths:
+    for section, title, full_path in paths:
+        # Ordinary lines cover two full moves. Brilliant replays retain up to
+        # four full moves, while a complete mate is replayed in a single step.
+        plan = mate_plans.get(title) if section != "brilliant" else None
+        path = full_path[:1] if plan else full_path[:8 if section == "brilliant" else 4]
         line_start = len(steps)
         common = 0
         while section != "brilliant" and common < min(len(previous), len(path)) and previous[common] == path[common]:
@@ -1292,6 +1374,8 @@ def build_lesson(move, human_lines=()):
                                          (move.after_lines or [{}])[0].get("uci", []),
                                          ((move.lines or [{}])[0].get("uci") or [None])[0],
                                          (move.after_lines or [{}])[0].get("mate"))
+                if plan and section != "played" and len(frames) == 1:
+                    append_mate_plan(step, plan)
                 step["heading"] = "Move analysis" if section == "played" and len(frames) == 1 else heading
                 steps.append(step)
                 seen.setdefault(key, len(steps))

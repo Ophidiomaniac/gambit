@@ -5,7 +5,7 @@ import os
 
 from ml.coaching import board_lesson
 
-VERSION = 19
+VERSION = 21
 _log = logging.getLogger(__name__)
 _pool = ThreadPoolExecutor(max_workers=max(1, min(8, int(os.environ.get(
     "GAMBIT_BOARD_INSIGHT_WORKERS", "4")))), thread_name_prefix="board-insight")
@@ -38,7 +38,8 @@ def prepare(move, learner_colour, rating=None, cancellation=None):
         steps = board_lesson.build_lesson(move, lines)
     if cancellation:
         cancellation.check()
-    return {"steps": steps, "use_llm": False, "human_available": human_available}
+    return board_lesson.normalize_coach_data(
+        {"steps": steps, "use_llm": False, "human_available": human_available})
 
 
 def submit(move, learner_colour, rating, cancellation):

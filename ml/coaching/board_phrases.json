@@ -1,0 +1,349 @@
+{
+  "insights": {
+    "move": [
+      "{side} plays {san}.",
+      "{side} chooses {san}.",
+      "{side} goes with {san}.",
+      "{side} opts for {san}.",
+      "{side} plays {san} here."
+    ],
+    "attack": [
+      "From {dst}, the {piece} attacks {targets}.",
+      "The {piece} on {dst} now attacks {targets}.",
+      "The {piece} puts pressure on {targets} from {dst}.",
+      "From its new square on {dst}, the {piece} targets {targets}.",
+      "The {piece} on {dst} is attacking {targets}."
+    ],
+    "defend": [
+      "The {piece} on {dst} protects {targets}.",
+      "From {dst}, the {piece} supports {targets}.",
+      "The {piece} now guards {targets} from {dst}.",
+      "From {dst}, {targets} have support from the {piece}.",
+      "The {piece} on {dst} adds protection to {targets}."
+    ],
+    "control": [
+      "The {piece} now covers {squares} from {dst}.",
+      "From {dst}, the {piece} controls {squares}.",
+      "The move gives the {piece} influence over {squares}.",
+      "The {piece} on {dst} reaches {squares}.",
+      "From its new square, the {piece} covers {squares}."
+    ],
+    "fork": [
+      "The {piece} on {dst} forks {targets}.",
+      "From {dst}, the {piece} attacks {targets} at once.",
+      "The move creates a fork against {targets} with the {piece}.",
+      "The {piece} attacks {targets} simultaneously, creating a fork.",
+      "A fork from {dst} puts pressure on {targets}."
+    ],
+    "pin": [
+      "The {piece} on {dst} pins {front} to the king on {back}.",
+      "The king on {back} sits behind {front} on the {piece}’s line.",
+      "Moving {front} off the line would expose the king on {back}.",
+      "The line from {dst} pins {front} to the king on {back}.",
+      "The {piece} restricts {front} by pinning it to the king on {back}."
+    ],
+    "discovered": [
+      "Moving the {piece} opens a line from {origin} to {targets}.",
+      "The move uncovers an attack from {origin} against {targets}.",
+      "The line from {origin} is now open toward {targets}.",
+      "Moving the {piece} reveals an attack from {origin} on {targets}.",
+      "An attack from {origin} on {targets} opens up as the {piece} moves."
+    ],
+    "capture": [
+      "{san} captures the {victim}.",
+      "{side} takes the {victim} with {san}.",
+      "{side} captures the {victim} with {san}.",
+      "The {victim} is taken with {san}.",
+      "With {san}, {side} removes the {victim}."
+    ],
+    "check": [
+      "{san} gives check, so the king must be made safe.",
+      "With {san}, {side} gives check.",
+      "{side} checks with {san}.",
+      "The move {san} puts the king in check.",
+      "The king is in check after {san}."
+    ],
+    "mate": [
+      "{san} is checkmate.",
+      "{side} delivers checkmate with {san}.",
+      "With {san}, {side} delivers mate.",
+      "The move {san} is checkmate.",
+      "Checkmate follows from {san}."
+    ],
+    "castle": [
+      "With {san}, {side} castles and brings the rook toward the centre.",
+      "{side} castles with {san}, moving the king and rook.",
+      "Castling with {san} brings the rook into play for {side}.",
+      "The king and rook both move when {side} plays {san}.",
+      "{side} uses {san} to castle."
+    ],
+    "promotion": [
+      "{san} promotes the pawn to a {promoted}.",
+      "The pawn promotes to a {promoted} with {san}.",
+      "With {san}, the pawn becomes a {promoted}.",
+      "The pawn reaches promotion on {san} and becomes a {promoted}.",
+      "The pawn turns into a {promoted} after {san}."
+    ],
+    "relative_pin": [
+      "The {piece} on {dst} lines up {front} with {behind}. Moving the front piece may expose the piece behind it.",
+      "{front} stands between the {piece} on {dst} and {behind}; this is a relative pin candidate.",
+      "The line from the {piece} on {dst} puts {front} in front of {behind}.",
+      "Moving {front} may expose {behind} to the {piece} on {dst}.",
+      "The {piece} on {dst} creates a possible relative pin through {front} to {behind}."
+    ],
+    "skewer": [
+      "The {piece} on {dst} attacks {front}, with {behind} behind it on the same line.",
+      "{front} stands in front of {behind} on the {piece}'s attack line.",
+      "A possible skewer runs from the {piece} on {dst} through {front} to {behind}.",
+      "The {piece} on {dst} lines up {front} with {behind} behind it.",
+      "The line from {dst} puts {front} in front of {behind}."
+    ],
+    "reply_capture": [
+      "{opponent} can capture {target} with {reply}; the capture-only exchange favours {opponent} by about {amount} points.",
+      "The move leaves {target} open to {reply}. In a capture-only exchange, {opponent} gains about {amount} points.",
+      "{opponent} can take {target} with {reply}, gaining about {amount} points in the capture-only exchange.",
+      "After {reply}, the capture-only balance favours {opponent} by about {amount} points for {target}.",
+      "The capture {reply} gives {opponent} about {amount} points in the local exchange on {target}."
+    ],
+    "exchange": [
+      "Taking on {target} with the {piece} gains about {amount} points for {side} in the capture-only calculation.",
+      "The local exchange on {target} favours {side} by about {amount} points.",
+      "If {side} takes on {target} with the {piece}, the estimated material gain is {amount} points.",
+      "A capture by the {piece} on {target} gives {side} an estimated {amount}-point gain.",
+      "The capture sequence on {target} is estimated to gain {side} about {amount} points."
+    ],
+    "contested": [
+      "On {square}, {side} has {ours} geometric attackers and {opponent} has {theirs}. The count alone does not establish a safe move there.",
+      "{side} covers {square} with {ours} piece(s), against {theirs} from {opponent}. This is a geometric count.",
+      "On {square}, {side} has {ours} attackers and {opponent} has {theirs}.",
+      "The geometric count on {square} is {ours} for {side} and {theirs} for {opponent}.",
+      "On {square}, the attack counts are {ours} for {side} and {theirs} for {opponent}."
+    ]
+  },
+  "narration": {
+    "hypothetical": [
+      "If {side} plays {san}",
+      "If {side} responds with {san}",
+      "If {side} replies with {san}",
+      "If {side} then plays {san}",
+      "If {side} answers with {san}"
+    ],
+    "capture_reply": [
+      "{side} can take with {san}",
+      "{side} can capture with {san}",
+      "{side} can answer with {san}",
+      "{side} can reply by taking with {san}",
+      "{side} can make the capture with {san}"
+    ],
+    "recapture": [
+      "{side} can recapture with {san}",
+      "{side} can take back with {san}",
+      "{side} can answer by taking with {san}",
+      "{side} can reply by capturing with {san}",
+      "{side} can take again with {san}"
+    ],
+    "prevention_connector": [
+      "because",
+      "as",
+      "since",
+      "given that",
+      "considering that"
+    ],
+    "attack": [
+      "{subject} attacks {target}.",
+      "{subject} now attacks {target}.",
+      "{subject} puts pressure on {target}.",
+      "{subject} targets {target}.",
+      "{subject} is attacking {target}."
+    ],
+    "discovered_attack": [
+      "{subject} now attacks {target} in a discovered attack.",
+      "The move uncovers an attack by {subject_lower} on {target}.",
+      "{subject} now reaches {target} through the opened line.",
+      "The opened line lets {subject_lower} attack {target}.",
+      "{subject} gains a discovered attack on {target}."
+    ],
+    "defend": [
+      "{target} is under attack and is protected by {defenders}.",
+      "{target} has support from {defenders} while under attack.",
+      "{target} is attacked, but {defenders} can defend it.",
+      "Under attack, {target} is backed up by {defenders}.",
+      "Against the attack, {target} has support from {defenders}."
+    ],
+    "fork": [
+      "{subject} forks {targets}.",
+      "{subject} attacks {targets} at once, creating a fork.",
+      "{subject} creates a fork against {targets}.",
+      "From its new square, {subject_lower} forks {targets}.",
+      "{subject} attacks {targets} with a fork."
+    ],
+    "open_line": [
+      "The move opens {lines} for {sliders}.",
+      "The move gives {sliders} access to {lines}.",
+      "Moving the piece clears {lines} for {sliders}.",
+      "With the path clear, {sliders} can now use {lines}.",
+      "The move opens up {lines} for {sliders}."
+    ],
+    "open_square": [
+      "The move opens {square} for {knights}.",
+      "{knights} can now use {square}.",
+      "Vacating {square} gives {knights} access to it.",
+      "The square {square} is now available to {knights}.",
+      "A route to {square} is now available to {knights}."
+    ],
+    "prevent": [
+      "{subject} prevents {moves} {connector} it can take with {captures}",
+      "{subject} discourages {moves} {connector} it can capture with {captures}",
+      "{subject} makes {moves} risky {connector} it can take with {captures}",
+      "{moves} is risky against {subject_lower} {connector} it can answer with {captures}",
+      "{subject} can answer {moves} with {captures}, making the choice risky"
+    ],
+    "lost_control": [
+      "From its new square, the piece no longer controls {squares}.",
+      "The piece has lost control of {squares}.",
+      "The piece no longer covers {squares}.",
+      "Its new position leaves {squares} outside its control.",
+      "It gives up control of {squares}."
+    ],
+    "hanging": [
+      "But the {piece} on {square} is hanging. {opponent} can take it with {san}.",
+      "The {piece} on {square} is now hanging, and {opponent} can take it with {san}.",
+      "That leaves the {piece} on {square} hanging to {opponent}’s {san}.",
+      "{opponent} can now take the hanging {piece} on {square} with {san}.",
+      "The {piece} on {square} is exposed to {opponent}’s {san}."
+    ],
+    "block_line": [
+      "The move blocks the {line} for {sliders}.",
+      "The {line} for {sliders} is blocked by the move.",
+      "The move cuts off the {line} for {sliders}.",
+      "The move cuts off {sliders} along the {line}.",
+      "The {line} is now closed to {sliders}."
+    ],
+    "block_lines": [
+      "The move blocks lines for {sliders}.",
+      "The move cuts off lines for {sliders}.",
+      "{sliders} lose access along their lines.",
+      "The move closes lines for {sliders}.",
+      "Lines previously open to {sliders} are now blocked."
+    ],
+    "pin": [
+      "The piece on {front} is pinned to the king on {back} by the piece on {attacker}.",
+      "The piece on {attacker} pins the piece on {front} to the king on {back}.",
+      "The king on {back} is shielded by the pinned piece on {front}, along the line from {attacker}.",
+      "The piece on {front} cannot leave the line from {attacker} without exposing the king on {back}.",
+      "Along the line from {attacker}, the piece on {front} is pinned to the king on {back}."
+    ],
+    "skewer": [
+      "The piece on {front} stands in front of {back} on the attack from {attacker}, a possible skewer.",
+      "The attack from {attacker} lines up {front} with {back}, creating a possible skewer.",
+      "A possible skewer runs from {attacker} through {front} to {back}.",
+      "The piece on {front} sits between {attacker} and {back} on the attack line.",
+      "From {attacker}, the attack reaches {front}, with {back} behind it."
+    ],
+    "relative_pin": [
+      "The piece on {front} shields the piece on {back} from the line on {attacker}, a relative pin candidate.",
+      "The line on {attacker} puts the piece on {front} in front of {back}, a relative pin candidate.",
+      "A possible relative pin links the line on {attacker} to {front} and {back}.",
+      "Moving the piece on {front} may expose the piece on {back} to {attacker}.",
+      "The piece on {attacker} lines up the pieces on {front} and {back} for a possible pin."
+    ],
+    "center": [
+      "It gains central control of {squares}.",
+      "It now controls the central squares {squares}.",
+      "It adds pressure to the centre on {squares}.",
+      "The move gives it central influence over {squares}.",
+      "From its new square, it covers the central squares {squares}."
+    ],
+    "pos_castle": [
+      "Castling {wing} brings the rook to {square}.",
+      "The rook comes to {square} as the king castles {wing}.",
+      "With the king castled {wing}, the rook lands on {square}.",
+      "The {wing} castle also places the rook on {square}.",
+      "With {wing} castling, the rook moves to {square}."
+    ],
+    "pos_double_check": [
+      "Two pieces give check to the king at once.",
+      "The king is in check from two pieces.",
+      "Both pieces check the king at the same time.",
+      "The move delivers a double check.",
+      "The king faces a check from each of two pieces."
+    ],
+    "pos_discovered_check": [
+      "Moving the piece opens a check from the {piece} on {square}.",
+      "The move uncovers check from the {piece} on {square}.",
+      "The {piece} on {square} now checks the king along the opened line.",
+      "A discovered check comes from the {piece} on {square}.",
+      "By moving, the piece reveals a check from the {piece} on {square}."
+    ],
+    "pos_rook_file": [
+      "The rook on {square} has {file_type}.",
+      "The rook on {square} now stands on {file_type}.",
+      "There is {file_type} for the rook on {square}.",
+      "The move places the rook on {square} on {file_type}.",
+      "The rook on {square} now has access along {file_type}."
+    ],
+    "pos_passed": [
+      "The pawn on {square} is passed.",
+      "The pawn on {square} is now a passed pawn.",
+      "No enemy pawn can stop the pawn on {square} from ahead on its own or an adjacent file.",
+      "The move creates a passed pawn on {square}.",
+      "On {square}, the pawn is now passed."
+    ],
+    "pos_break": [
+      "The pawn challenges the {targets}.",
+      "The pawn puts pressure on the {targets}.",
+      "The pawn break challenges the {targets}.",
+      "A pawn break now targets the {targets}.",
+      "The {targets} come under pressure from the pawn."
+    ],
+    "pos_doubled": [
+      "The move doubles the pawns on the {file}-file.",
+      "The pawns on the {file}-file are now doubled.",
+      "The capture leaves two friendly pawns on the {file}-file.",
+      "The {file}-file now has doubled pawns.",
+      "This puts two pawns of the same side on the {file}-file."
+    ],
+    "pos_isolated": [
+      "The pawn on {square} is now isolated.",
+      "The move leaves the pawn on {square} isolated.",
+      "The pawn on {square} has no friendly pawn on a neighbouring file.",
+      "There is now an isolated pawn on {square}.",
+      "No neighbouring friendly pawn can support the pawn on {square}."
+    ],
+    "pos_outpost": [
+      "The {piece} has an outpost on {square}, supported by a pawn and safe from an enemy pawn challenge.",
+      "A friendly pawn supports the {piece} on {square}, and no enemy pawn can challenge it.",
+      "The {piece} reaches a pawn-supported outpost on {square}.",
+      "On {square}, the {piece} has a stable outpost backed by a pawn.",
+      "The pawn-backed {piece} on {square} cannot be challenged by an enemy pawn."
+    ],
+    "merge_attacks": [
+      "{side} played {san}, attacking {detail}",
+      "{side} played {san}, putting pressure on {detail}",
+      "{side} played {san}, targeting {detail}",
+      "With {san}, {side} attacks {detail}",
+      "{side} played {san}, bringing {detail} under attack"
+    ],
+    "merge_protects": [
+      "{side} played {san}, protecting {detail}",
+      "{side} played {san}, giving support to {detail}",
+      "With {san}, {side} protects {detail}",
+      "{side} played {san}, adding protection to {detail}",
+      "{side} played {san}, covering {detail}"
+    ],
+    "merge_forks": [
+      "{side} played {san}, forking {detail}",
+      "{side} played {san}, creating a fork against {detail}",
+      "With {san}, {side} forks {detail}",
+      "{side} played {san}, setting up a fork against {detail}",
+      "The fork begins with {side} playing {san} against {detail}"
+    ],
+    "merge_prevents": [
+      "{side} played {san}, preventing {moves} {connector} {reason}",
+      "{side} played {san}, discouraging {moves} {connector} {reason}",
+      "With {san}, {side} prevents {moves} {connector} {reason}",
+      "{side} played {san}, making {moves} risky {connector} {reason}",
+      "{side} played {san}, leaving {moves} risky {connector} {reason}"
+    ]
+  }
+}

@@ -28,6 +28,7 @@ def test_bot_uses_broader_sampling_for_lower_ratings(monkeypatch):
         assert kwargs["sample"] is True
         return {"moves": [{"uci": "e2e4"}]}
     monkeypatch.setattr(service.maia, "predict", predict)
+    monkeypatch.setattr(service, "_rng", SimpleNamespace(random=lambda: 1.0))
     for rating in (700, 1800):
         assert service.opponent_move(chess.Board(), "maia", rating).uci() == "e2e4"
     assert temperatures[0] > temperatures[1] == 1.0

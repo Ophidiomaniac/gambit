@@ -558,7 +558,8 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
     if engine_ready(run):
         from app.board_observations import VERSION
         observations = list(db.scalars(select(BoardObservation).where(BoardObservation.analysis_id == run_id)))
-        result["board_observations"] = {str(o.ply): o.data for o in observations}
+        from ml.coaching.board_lesson import normalize_coach_data
+        result["board_observations"] = {str(o.ply): normalize_coach_data(o.data) for o in observations}
         result["board_insights_outdated"] = any(o.version != VERSION for o in observations)
         prepare_study(db, run)
         result["branches"] = [study.line_data(line) for line in db.scalars(
@@ -625,7 +626,8 @@ def review_board_insights(run_id: int, ply: int, human: bool = False, board_only
         from app.board_observations import VERSION
         cached = db.get(BoardObservation, (run_id, ply))
         if cached:
-            return cached.data
+            from ml.coaching.board_lesson import normalize_coach_data
+            return normalize_coach_data(cached.data)
         return {"steps": [], "use_llm": False, "human_available": False, "preparing": True}
     except CoachError as exc:
         raise HTTPException(exc.status, str(exc)) from exc

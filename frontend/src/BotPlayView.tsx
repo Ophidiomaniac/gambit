@@ -135,7 +135,8 @@ export function BotPlayView(){
         <div className="bot-setting"><div className="bot-label"><label htmlFor="bot-rating">Opponent rating</label><strong>{rating}</strong></div>
           <input id="bot-rating" style={{"--range-progress":((rating-(engine==="maia"?600:1320))/(2600-(engine==="maia"?600:1320))*100)+"%"} as React.CSSProperties}
             type="range" min={engine==="maia"?600:1320} max={2600} step={1} value={rating} onChange={e=>setRating(Number(e.target.value))}/>
-          <div className="bot-range-labels"><span>{engine==="maia"?600:1320}</span><span>2600</span></div></div>
+          <div className="bot-range-labels"><span>{engine==="maia"?600:1320}</span><span>2600</span></div>
+          {engine==="maia"&&<p>Target blunder chance · {(15*Math.max(0,Math.min(1,(2500-rating)/1900))).toFixed(1)}% per move</p>}</div>
         <div className="bot-setting"><div className="bot-label">Your colour</div><div className="bot-segments">
           {(["random","white","black"] as const).map(c=><button key={c} aria-pressed={colour===c} className={colour===c?"chosen":""} onClick={()=>setColour(c)}>
             <span aria-hidden="true" className={"colour-mark "+c}>{c==="random"?"◐":c==="white"?"○":"●"}</span>{c[0].toUpperCase()+c.slice(1)}</button>)}</div></div>
