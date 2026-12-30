@@ -36,3 +36,7 @@
 .coach-countdown{font-size:.75em;font-weight:700;margin-left:.2rem}
 @keyframes coach-countdown{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){.coach-next .coach-countdown-fill{animation:none}}
+
+.coach-step-navigation{display:flex;align-items:center;gap:7px;margin-left:auto}
+.coach-next .coach-countdown-fill{background:rgba(255,255,255,.28);pointer-events:none}
+@media(prefers-reduced-motion:reduce){.coach-next .coach-countdown-fill{opacity:.35}}

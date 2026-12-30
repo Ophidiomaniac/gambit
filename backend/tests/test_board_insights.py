@@ -127,7 +127,7 @@ def test_board_lesson_groups_moves_and_rewinds_without_replaying_prefix():
         lines=[{"cp": 30, "uci": ["d2d4", "d7d5"]}])
     steps = build_lesson(row)
     assert steps[0]["type"] == "move" and "played e4" in steps[0]["text"]
-    assert "can reply with" in steps[1]["text"]
+    assert "If Black plays e5" in steps[1]["text"]
     breather = next(s for s in steps if s["type"] == "breather")
     assert breather["heading"] == "Alternate line 1"
     assert len(breather["frames"]) == 0
@@ -169,7 +169,11 @@ def test_single_step_explains_only_legal_preventions_and_exchanges():
     parts = lesson[0]["parts"]
     assert any(a["kind"] == "move" and a.get("label") == "a"
                for p in parts for a in p["arrows"])
-    assert "Black" in lesson[0]["text"] and "White" in lesson[0]["text"]
+    assert "White played Nf3, attacking the black pawn on e5" in lesson[0]["text"]
+    assert "prevents Qh4 or Qg5" in lesson[0]["text"]
+    assert "Nxh4 or Nxg5" in lesson[0]["text"]
+    assert "(a)" not in lesson[0]["text"] and "(b)" not in lesson[0]["text"]
+    assert {a["kind"] for a in parts[0]["arrows"]} >= {"move", "attack"}
     assert all("opponent" not in p["text"].lower() for p in parts)
 
 
@@ -178,7 +182,7 @@ def test_prevention_omits_old_control_and_single_capture_lines():
     b = play("e4 e5 Nc3")
     lesson = exploration_lesson(b.fen(), b.parse_san("Bc5").uci(), "Good")[0]
     text = lesson["text"]
-    assert "If White plays d4, Black can take with Bxd4" in text
+    assert "preventing d4 because it can take with Bxd4" in text
     assert "playing b4" not in text
     assert "After d4" not in text
     assert "checked sequence" not in text
@@ -232,10 +236,10 @@ def test_exchange_options_and_numbered_sequences_are_grouped():
     from ml.coaching.board_lesson import exploration_lesson
     b = chess.Board("4k3/8/8/1p6/r7/8/2B5/R3K3 w - - 0 1")
     parts = exploration_lesson(b.fen(), b.parse_san("Rxa4").uci(), "Good")[0]["parts"]
-    option = next(p for p in parts if [a["kind"] for a in p["arrows"]] == ["move", "trade_gain"])
+    option = next(p for p in parts if [a["kind"] for a in p["arrows"]][-2:] == ["move", "trade_gain"])
     assert all(not a.get("label") for a in option["arrows"])
-    assert "If " in option["text"] and "(a)" not in option["text"]
-    assert [a["kind"] for a in option["arrows"]] == ["move", "trade_gain"]
+    assert "preventing " in option["text"] and "(a)" not in option["text"]
+    assert [a["kind"] for a in option["arrows"]][-2:] == ["move", "trade_gain"]
     exchange = next(p for p in parts if [a.get("label") for a in p["arrows"]] == ["1", "2", "3"])
     assert "material gain for White" in exchange["text"]
 
@@ -282,3 +286,13 @@ def test_opponent_current_move_has_full_evidence_without_extra_lines():
     assert any([a.get("label") for a in p["arrows"]] == ["1", "2", "3"]
                for p in steps[0]["parts"])
     assert not any(a["kind"] == "sacrifice" for p in steps[0]["parts"] for a in p["arrows"])
+
+
+def test_future_even_exchange_is_not_called_prevention():
+    from ml.coaching.board_lesson import exploration_lesson
+    b = play("e4")
+    step = exploration_lesson(b.fen(), b.parse_san("e5").uci(), "Good")[0]
+    equal = next(p for p in step["parts"] if "leaving an even exchange" in p["text"])
+    assert "If White plays d4" in equal["text"]
+    assert "prevents" not in equal["text"]
+    assert any(a["kind"] == "trade_even" for a in equal["arrows"])

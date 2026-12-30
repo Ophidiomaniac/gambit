@@ -19,9 +19,9 @@ function hash(text:string){
   return (n>>>0).toString(36);
 }
 
-export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false}:{
+export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true}:{
   data:BoardLessonData;locked?:boolean;onReturn?:()=>void;previewReset?:number;
-  memoryKey?:string;title?:string;autoAdvance?:boolean;onFrame?:(frames:LessonFrame[])=>void;
+  memoryKey?:string;title?:string;autoAdvance?:boolean;atActual?:boolean;onFrame?:(frames:LessonFrame[])=>void;
   onPreview?:(frames:LessonFrame[])=>void;onCue:(cue:InsightCue|null)=>void
 }){
   const [index,setIndex]=useState(0),[part,setPart]=useState(0),[showing,setShowing]=useState(false);
@@ -83,7 +83,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     advance(0);
     return ()=>{cancelled=true;clearTimeout(timer);callbacks.current.onCue(null)};
   },[key]);
-  useEffect(()=>{setShowing(false)},[previewReset]);
+  useEffect(()=>{setShowing(false);setIndex(0)},[previewReset]);
   useEffect(()=>{
     if(!step)return;
     function choose(offset:number){
@@ -200,15 +200,20 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       </span></span><span className="coach-pointer-overlay" aria-hidden="true"/>
     </p></div>
     <div className="coach-navigation">
-      {locked&&onReturn?<button data-review-shortcut="return" onClick={onReturn}>Return to game</button>:
-        showing?<button data-review-shortcut="return" onClick={()=>{setShowing(false);onFrame?.(step.frames)}}>Return to board</button>:
-        !locked&&step.line&&step.line.length>step.frames.length&&<button data-review-shortcut="line"
-          onClick={()=>{setShowing(true);setHover(null);onCue(null);(onPreview??onFrame)?.(step.line!)}}>Show line on board</button>}
-      {!locked&&data.steps.length>1&&<>
+      {(autoAdvance||locked)&&onReturn&&<button data-review-shortcut="return" disabled={autoAdvance&&atActual}
+        onClick={()=>{setIndex(0);setShowing(false);setHover(null);onCue(null);onReturn()}}>Return to actual game</button>}
+      {!autoAdvance&&!locked&&(showing?
+        <button data-review-shortcut="return" onClick={()=>{setShowing(false);onFrame?.(step.frames)}}>Return to board</button>:
+        step.line&&step.line.length>step.frames.length&&<button data-review-shortcut="line"
+          onClick={()=>{setShowing(true);setHover(null);onCue(null);(onPreview??onFrame)?.(step.line!)}}>Show line on board</button>)}
+      {!locked&&data.steps.length>1&&<div className="coach-step-navigation">
         <button data-review-shortcut="previous" disabled={showing||!index} onClick={()=>go(index-1)}>Previous</button>
         <small>{index+1} / {data.steps.length}</small>
-        <button data-review-shortcut="next" className="primary" disabled={showing||index>=data.steps.length-1} onClick={()=>go(index+1)}>Next</button>
-      </>}
+        <button data-review-shortcut="next" className={"primary coach-next"+(countdown!==null?" counting":"")}
+          disabled={showing||index>=data.steps.length-1} onClick={()=>go(index+1)}>
+          {countdown!==null&&<span className="coach-countdown-fill" aria-hidden="true"/>}Next
+        </button>
+      </div>}
     </div>
   </section>
 }

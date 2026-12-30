@@ -401,8 +401,9 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const coachPanel=eligible&&selectedMove&&(opponentMove||activeCoachMode!=="llm")&&!boardReview&&!(branch&&!branch.guided)
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">Loading board observations…</p></section>
     : eligible&&selectedMove&&localBoard&&! (branch&&!branch.guided)
-    ? <BoardLesson key={String(runId)+":"+coachPly} data={boardReview!} autoAdvance previewReset={previewReset}
-        memoryKey={"review:"+runId+":"+coachPly} onFrame={f=>showLessonFrame(f)} onPreview={f=>showLessonFrame(f,true)} onCue={setInsightCue}/>
+    ? <BoardLesson key={String(runId)+":"+coachPly} data={boardReview!} autoAdvance previewReset={previewReset} atActual={!branch&&index===coachPly}
+        memoryKey={"review:"+runId+":"+coachPly} onReturn={()=>{returnIndex.current=coachPly;returnGame()}}
+        onFrame={f=>showLessonFrame(f)} onCue={setInsightCue}/>
     : branch&&!branch.guided&&branch.index===0
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · Exploration</h2><p className="hint">Play a move to explore its purpose.</p></section>
     : branch&&!branch.guided&&exploredBoard
@@ -487,14 +488,15 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           <button onClick={()=>navigate((branch?.index??index)+1)}>›</button>
           <button onClick={()=>navigate(branch?branch.positions.length-1:positions.length-1)}>›|</button></div>
           <span className="muted">{branch?"Line "+branch.index+" / "+(branch.positions.length-1):"Ply "+index+" / "+Math.max(0,positions.length-1)}</span></div>
-        {branch&&<div className="actions branch-actions"><button data-review-shortcut="return" onClick={returnGame}>Return to game</button>
-          <button className="primary" disabled={busy||!!branch.id||branch.index<1} onClick={()=>void saveLine()}>{branch.id?"Line saved":"Save line"}</button></div>}
+        {(branch||eligible&&selectedMove)&&<div className="actions branch-actions">
+          {branch&&<button data-review-shortcut="return" onClick={returnGame}>Return to actual game</button>}
+          <button className="primary" disabled={!branch||!!branch.guided||busy||!!branch.id||branch.index<1}
+            onClick={()=>void saveLine()}>{branch?.id?"Line saved":"Save line"}</button></div>}
         {moves.length>0&&<section className="card graph-card"><h2>Evaluation graph</h2><div className="eval-legend"><span><i className="white-key"/> White advantage</span><span><i className="black-key"/> Black advantage</span></div><EvalGraph moves={moves} index={index} go={mainGo}/></section>}
       </section>
       <aside className="panels">
         {fen&&<TablebasePanel fen={fen}/>}
-        <section className="card"><div className="row"><h2>Move history</h2>
-          {branch&&<button data-review-shortcut="return" onClick={returnGame}>Return to game</button>}</div>
+        <section className="card"><div className="row"><h2>Move history</h2></div>
           <p className="hint">Select a move to jump to that position in the game.</p>
           <div className="move-table review-table"><div className="table-head"><span>Move</span><span>White</span><span>Black</span></div>
             {moveRows(positions).map(row=><div className="table-row" key={row.number}><span className="move-number">{row.number}.</span>
