@@ -183,3 +183,42 @@ def test_en_passant_explains_the_captured_pawns_actual_square():
         assert f"capturing the pawn on {square} en passant" in step["text"]
         assert square in step["parts"][0]["squares"]
         assert not step["silent"]
+
+
+def test_issue_classes_explain_en_passant_instead_of_silent_fallback():
+    board = chess.Board("7k/8/8/8/3p4/8/2P5/7K w - - 0 1")
+    move = board.parse_san("c4")
+    for label in ("Inaccuracy", "Mistake", "Miss", "Blunder"):
+        step = exploration_lesson(board.fen(), move.uci(), label,
+                                  reply=["d4c3"], alternative="h1h2")[0]
+        assert not step["silent"]
+        assert "Black can answer with dxc3 en passant, capturing the pawn on c4" in step["text"]
+        assert "White could instead play Kh2" in step["text"]
+        assert "This move is alright" not in step["text"]
+        assert any(a["from"] == "d4" and a["to"] == "c3" and a["kind"] == "attack"
+                   for part in step["parts"] for a in part["arrows"])
+
+
+def test_issue_context_rejects_illegal_engine_lines():
+    board = chess.Board()
+    step = exploration_lesson(board.fen(), "e2e4", "Blunder",
+                              reply=["a1a8"], alternative="a1a8")[0]
+    assert not step["silent"]
+    assert "classified this move as blunder" in step["text"]
+
+
+def test_issue_context_includes_verified_mate_for_the_opponent():
+    board = chess.Board("7k/8/8/8/3p4/8/2P5/7K w - - 0 1")
+    step = exploration_lesson(board.fen(), "c2c4", "Blunder",
+                              reply=["d4c3"], mate=-22)[0]
+    assert "Black has a forced mate in 22 moves" in step["text"]
+    assert "en passant" in step["text"]
+
+
+def test_opponent_quick_lesson_also_explains_errors():
+    from ml.coaching.board_lesson import quick_lesson
+    board = chess.Board("7k/8/8/8/3p4/8/2P5/7K w - - 0 1")
+    step = quick_lesson(board.fen(), "c2c4", label="Mistake", reply=["d4c3"])[0]
+    assert step["section"] == "opponent"
+    assert "Black can answer with dxc3 en passant" in step["text"]
+    assert not step["silent"]

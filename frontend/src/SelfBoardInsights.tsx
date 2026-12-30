@@ -4,7 +4,7 @@ import {BoardLesson,type BoardLessonData} from "./BoardLesson";
 import type {InsightCue} from "./Board";
 import {interruptCoach} from "./coachNavigation";
 
-export function SelfBoardInsights({fen,previous,played,onCue,session,initialFen,history}:{session:string;initialFen?:string;history:string;fen:string;previous?:string;played?:string;onCue:(cue:InsightCue|null)=>void}){
+export function SelfBoardInsights({fen,previous,played,onCue,session,initialFen,history,label,reply,alternative,mate}:{session:string;initialFen?:string;history:string;fen:string;previous?:string;played?:string;label?:string;reply?:string;alternative?:string;mate?:number|null;onCue:(cue:InsightCue|null)=>void}){
   const [result,setResult]=useState<BoardLessonData|null>(null),[error,setError]=useState("");
   const [revision,setRevision]=useState(0),[loading,setLoading]=useState(false);
   const callback=useRef(onCue);callback.current=onCue;
@@ -16,12 +16,13 @@ export function SelfBoardInsights({fen,previous,played,onCue,session,initialFen,
   useEffect(()=>{
     const c=new AbortController();setResult(null);setError("");callback.current(null);
     setLoading(!!previous&&!!played);
-    if(previous&&played)void post<BoardLessonData>("board-insights",{fen,previous,played,initial_fen:initialFen,history:history?history.split(","):[]},c.signal)
+    if(previous&&played)void post<BoardLessonData>("board-insights",{fen,previous,played,initial_fen:initialFen,history:history?history.split(","):[],
+        label,reply:reply?reply.split(","):[],alternative,mate},c.signal)
       .then(r=>{if(!c.signal.aborted)setResult(r)})
       .catch(e=>{if(!c.signal.aborted)setError(e.message)})
       .finally(()=>{if(!c.signal.aborted)setLoading(false)});
     return ()=>{c.abort();callback.current(null)};
-  },[fen,previous,played,initialFen,history,revision]);
+  },[fen,previous,played,initialFen,history,revision,label,reply,alternative,mate]);
   if(result?.steps.length)return <BoardLesson key={fen+":"+revision} data={result}
     memoryKey={"self:"+session+":"+revision+":"+fen} onCue={onCue} onRegenerate={regenerate}/>;
   return <section className="card coach-panel"><div className="row"><h2>Board insights</h2>

@@ -5,7 +5,7 @@ import os
 
 from ml.coaching import board_lesson
 
-VERSION = 15
+VERSION = 16
 _log = logging.getLogger(__name__)
 _pool = ThreadPoolExecutor(max_workers=max(1, min(8, int(os.environ.get(
     "GAMBIT_BOARD_INSIGHT_WORKERS", "4")))), thread_name_prefix="board-insight")
@@ -15,7 +15,10 @@ def prepare(move, learner_colour, rating=None, cancellation=None):
     if cancellation:
         cancellation.check()
     if move.colour != learner_colour:
-        steps = board_lesson.quick_lesson(move.fen_before, move.uci, getattr(move, "unmoved", None))
+        response = (getattr(move, "after_lines", None) or [{}])[0]
+        alternative = ((getattr(move, "lines", None) or [{}])[0].get("uci") or [None])[0]
+        steps = board_lesson.quick_lesson(move.fen_before, move.uci, getattr(move, "unmoved", None),
+                                          getattr(move, "label", None), response.get("uci", []), alternative, response.get("mate"))
         human_available = False
     else:
         lines = []

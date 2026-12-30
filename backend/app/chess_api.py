@@ -238,6 +238,10 @@ class BoardInsightsRequest(PositionRequest):
     played: str | None = Field(default=None, max_length=5)
     initial_fen: str | None = Field(default=None, max_length=200)
     history: list[str] = Field(default_factory=list, max_length=500)
+    label: str | None = Field(default=None, max_length=32)
+    reply: list[str] = Field(default_factory=list, max_length=4)
+    alternative: str | None = Field(default=None, max_length=5)
+    mate: int | None = Field(default=None, ge=-1000, le=1000)
 
 
 @router.post("/board-insights")
@@ -259,5 +263,6 @@ def board_insights(request: BoardInsightsRequest):
             raise HTTPException(422, detail="Played move does not match position")
         from ml.coaching.piece_activity import history_unmoved
         unmoved = history_unmoved(request.initial_fen, request.history, before.fen())
-        steps = exploration_lesson(before.fen(), move.uci(), None, unmoved)
+        steps = exploration_lesson(before.fen(), move.uci(), request.label, unmoved,
+                                   request.reply, request.alternative, request.mate)
     return {"steps": steps, "use_llm": False}

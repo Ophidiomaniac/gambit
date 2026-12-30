@@ -995,6 +995,85 @@ def reply_choices(lines, limit=1):
             break
     return chosen
 
+
+ISSUE_LABELS = {"inaccuracy", "mistake", "miss", "blunder"}
+
+
+def issue_context(step, before, move, label, reply=(), alternative=None, mate=None):
+    """Attach a concrete, legal engine continuation to an error explanation."""
+    if (label or "").lower() not in ISSUE_LABELS:
+        return step
+    after = before.copy(stack=False)
+    after.push(move)
+    responder = color_name(after.turn).capitalize()
+    mover = color_name(before.turn).capitalize()
+    cursor = after.copy(stack=False)
+    details = []
+    first_arrow = None
+    material = 0
+    for uci in list(reply or [])[:4]:
+        try:
+            candidate = chess.Move.from_uci(uci)
+        except (ValueError, TypeError):
+            break
+        if candidate not in cursor.legal_moves:
+            break
+        side = cursor.turn
+        san = cursor.san(candidate)
+        capture = cursor.is_capture(candidate)
+        ep = cursor.is_en_passant(candidate)
+        victim = (chess.PAWN if ep else cursor.piece_type_at(candidate.to_square)) if capture else None
+        who = color_name(side).capitalize()
+        text = f"{who} can " + ("answer with " if not details else "continue with ") + san
+        if ep:
+            square = candidate.to_square + (-8 if side == chess.WHITE else 8)
+            text += f" en passant, capturing the pawn on {chess.square_name(square)}"
+        elif victim:
+            text += f", capturing the {chess.piece_name(victim)}"
+        if not details:
+            first_arrow = cue(candidate.from_square, candidate.to_square, "attack" if capture or cursor.gives_check(candidate) else "move")
+        if victim:
+            material += VALUE[victim] * (1 if side == (not before.turn) else -1)
+        if candidate.promotion:
+            material += (VALUE[candidate.promotion] - VALUE[chess.PAWN]) * (1 if side == (not before.turn) else -1)
+        cursor.push(candidate)
+        details.append(text + ".")
+        if cursor.is_checkmate():
+            details.append(f"{who} delivers checkmate.")
+            break
+    if mate is not None and mate != 0 and ((mate > 0) == after.turn):
+        details.append(f"{responder} has a forced mate in {abs(mate)} moves.")
+    if not details:
+        # A legal alternative still explains the missed opportunity when the
+        # response line is unavailable, without inventing a tactical claim.
+        if alternative:
+            try:
+                best = chess.Move.from_uci(alternative)
+                if best in before.legal_moves and best != move:
+                    details.append(f"{mover} could instead play {before.san(best)}.")
+            except (ValueError, TypeError):
+                pass
+        if not details:
+            details.append(f"The engine classified this move as {label.lower()}.")
+    else:
+        if material >= 100 and not cursor.is_checkmate():
+            details.append(f"{responder} gains material in this continuation.")
+        if alternative:
+            try:
+                best = chess.Move.from_uci(alternative)
+                if best in before.legal_moves and best != move:
+                    details.append(f"{mover} could instead play {before.san(best)}.")
+            except (ValueError, TypeError):
+                pass
+    if step.get("silent"):
+        step["parts"][0]["text"] = f"{mover} played {before.san(move)}."
+    step["silent"] = False
+    arrows = [first_arrow] if first_arrow else []
+    squares = list(dict.fromkeys(s for a in arrows for s in (a["from"], a["to"])))
+    step["parts"].append({"text": " ".join(details), "squares": squares, "arrows": arrows, "tone": "negative"})
+    step["text"] = " ".join(part["text"] for part in step["parts"])
+    return step
+
 def build_lesson(move, human_lines=()):
     if move.label.lower() not in {"good","inaccuracy","mistake","miss","blunder","great","brilliant","tricky"}:
         return []
@@ -1090,6 +1169,11 @@ def build_lesson(move, human_lines=()):
                 step = move_step(b, candidate, frames, section, root.turn,
                                  set() if section == "brilliant" else trade_seen, highlight,
                                  line_ply=len(frames)-1, unmoved=unmoved)
+                if section == "played" and len(frames) == 1:
+                    step = issue_context(step, b, candidate, move.label,
+                                         (move.after_lines or [{}])[0].get("uci", []),
+                                         ((move.lines or [{}])[0].get("uci") or [None])[0],
+                                         (move.after_lines or [{}])[0].get("mate"))
                 step["heading"] = "Move analysis" if section == "played" and len(frames) == 1 else heading
                 steps.append(step)
                 seen.setdefault(key, len(steps))
@@ -1106,7 +1190,7 @@ def build_lesson(move, human_lines=()):
     return steps
 
 
-def exploration_lesson(before, uci, label, unmoved=None):
+def exploration_lesson(before, uci, label, unmoved=None, reply=(), alternative=None, mate=None):
     # Explorations and self-analysis explain every legal move in a single step.
     board = chess.Board(before)
     move = chess.Move.from_uci(uci)
@@ -1114,10 +1198,11 @@ def exploration_lesson(before, uci, label, unmoved=None):
         return []
     after = board.copy(stack=False)
     f = frame(after, move)
-    return [move_step(board, move, [f], "played", board.turn, set(), unmoved=unmoved)]
+    step = move_step(board, move, [f], "played", board.turn, set(), unmoved=unmoved)
+    return [issue_context(step, board, move, label, reply, alternative, mate)]
 
 
-def quick_lesson(before, uci, unmoved=None):
+def quick_lesson(before, uci, unmoved=None, label=None, reply=(), alternative=None, mate=None):
     # Explain the current move with the same board evidence as a learner move,
     # without constructing played, alternate, human or Brilliant continuations.
     board = chess.Board(before)
@@ -1127,6 +1212,7 @@ def quick_lesson(before, uci, unmoved=None):
     after = board.copy(stack=False)
     f = frame(after, move)
     step = move_step(board, move, [f], "played", board.turn, set(), unmoved=unmoved)
+    step = issue_context(step, board, move, label, reply, alternative, mate)
     step["section"] = "opponent"
     step["heading"] = "Move analysis"
     return [step]

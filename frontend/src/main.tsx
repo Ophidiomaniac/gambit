@@ -122,7 +122,7 @@ function App(){
             })),after:{cp:a.lines[0].cp,mate:a.lines[0].mate}
           },c.signal).then(q=>{
             if(!c.signal.aborted&&pendingQuality.current===pending&&pending.depth===stage)
-              setPositions(old=>old.map(p=>p.fen===fen&&p.uci===pending.uci?{...p,quality:q.label}:p));
+              setPositions(old=>old.map(p=>p.fen===fen&&p.uci===pending.uci?{...p,quality:q.label,qualityBest:pending.before.lines[0]?.uci[0]}:p));
           }).catch(()=>{});
         });
       }catch(e){
@@ -238,6 +238,9 @@ function App(){
     try{await navigator.clipboard.writeText(value);setNotice(label+" copied");setTimeout(()=>setNotice(""),1800)}
     catch{setError("Clipboard unavailable")}
   }
+  const quality=positions[index]?.quality;
+  const issueReply=quality&&["inaccuracy","mistake","miss","blunder"].includes(quality.toLowerCase())&&analysisFen.current===fen
+    ? (analysis?.lines[0]?.uci.slice(0,4).join(",")??"") : "";
   const best=analysis?.lines[0];
   const white=best?(best.mate!==null?(best.mate>0?100:0):100/(1+Math.exp(-(best.cp??0)/250))):50;
   const lines=analysis?.lines??[];
@@ -314,6 +317,8 @@ function App(){
           {view==="analysis"&&draft===null&&boardInsights&&<SelfBoardInsights key={insightRun} session={insightRun} fen={fen}
             initialFen={positions[0]?.fen} history={positions.slice(1,index).map(p=>p.uci).filter(Boolean).join(",")}
             previous={index>0?positions[index-1]?.fen:undefined} played={positions[index]?.uci??undefined}
+            label={quality} reply={issueReply} alternative={positions[index]?.qualityBest}
+            mate={issueReply?analysis?.lines[0]?.mate:undefined}
             onCue={setSelfCue}/>}
           <section className="card engine-card board-engine-card">
             <div className="board-engine-heading"><h2>Engine analysis</h2>

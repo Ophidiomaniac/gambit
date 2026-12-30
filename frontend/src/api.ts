@@ -1,4 +1,4 @@
-export type Position = { fen: string; ply: number; san: string | null; uci: string | null; quality?: string };
+export type Position = { fen: string; ply: number; san: string | null; uci: string | null; quality?: string; qualityBest?: string };
 export type LegalMove = { uci: string; san: string };
 export type BoardInfo = { fen: string; turn: "white" | "black"; legal: LegalMove[]; check: boolean; checkmate: boolean; outcome: string | null };
 export type EngineLine = { cp: number | null; mate: number | null; depth: number | null; san: string[]; uci: string[] };
