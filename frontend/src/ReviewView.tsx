@@ -58,6 +58,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const moves=run?.moves??[];
   const selectedMove=coachPly?moves[coachPly-1]:undefined;
   const opponentMove=!!meta?.colour&&!!selectedMove&&selectedMove.colour!==meta.colour;
+  const coachEligible=!!selectedMove&&["Good","Inaccuracy","Mistake","Miss","Blunder","Great","Brilliant","Tricky"].includes(selectedMove.label);
   // Engine lines belong to the displayed board, while coachPly identifies
   // the recorded move being explained (the preceding ply).
   const boardPly=branch?.root??index;
@@ -81,8 +82,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   useEffect(()=>{
     let live=true;
     setBoardReview(null);setInsightCue(null);insightRequest.current++;
-    if(!runId||!coachPly||!moves.length||(!opponentMove&&(activeCoachMode==="llm"||
-      !["Good","Inaccuracy","Mistake","Miss","Blunder","Great","Brilliant","Tricky"].includes(moves[coachPly-1]?.label))))return;
+    if(!runId||!coachPly||!moves.length||!coachEligible||(!opponentMove&&activeCoachMode==="llm"))return;
     reviewRequest<BoardLessonData>(runId+"/insights/"+coachPly+"?board_only=true")
       .then(d=>{
         if(!live)return;
@@ -91,7 +91,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
           .then(h=>{if(live&&h.steps.length>d.steps.length)setBoardReview(h)}).catch(()=>{});
       }).catch(e=>{if(live)setError(e.message)});
     return ()=>{live=false;insightRequest.current++};
-  },[runId,coachPly,activeCoachMode,moves.length,opponentMove]);
+  },[runId,coachPly,activeCoachMode,moves.length,opponentMove,coachEligible]);
   useEffect(()=>{
     if(!runId||!coachPly||!activeStep?.human_pending)return;
     let live=true;
@@ -396,7 +396,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     const replay=[positions[root],...frames.map((f,i)=>({...f,ply:i+1}))];
     setBranch({root,positions:replay,index:frames.length,title:"Coach lesson",guided:true});
   }
-  const eligible=!!selectedMove&&(opponentMove||["Good","Inaccuracy","Mistake","Miss","Blunder","Great","Brilliant","Tricky"].includes(selectedMove.label));
+  const eligible=coachEligible;
   const localBoard=(opponentMove||activeCoachMode!=="llm")&&!!boardReview&&!boardReview.use_llm;
   const coachPanel=eligible&&selectedMove&&(opponentMove||activeCoachMode!=="llm")&&!boardReview&&!(branch&&!branch.guided)
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">Loading board observations…</p></section>
@@ -448,6 +448,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             onClick={()=>void goStep(step+1)}>{humanLoading?"Loading…":step===steps.length-1&&!steps.some(s=>s.human_rating!==undefined)?"Explore further":"Next"}</button></div>
           {humanError&&<p className="hint">{humanError.includes("Maia")?"Predictions are unavailable right now.":humanError} {activeStep?.human_pending&&<button onClick={()=>setHumanRetry(n=>n+1)}>Retry</button>}</p>}
         </section>
+      : selectedMove&&!eligible ? null
       : <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
           <p className="hint">{selectedMove?"No corrective lesson for this move.":
             working?"Coaching will be available after analysis.":

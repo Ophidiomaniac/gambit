@@ -534,6 +534,8 @@ def review_board_insights(run_id: int, ply: int, human: bool = False, board_only
         game = db.get(Game, run.game_id)
         learner = owner_colour(db, game) if game else None
         is_learner_move = learner is not None and move.colour == learner
+        if move.label.lower() not in study.COACHED_LABELS:
+            return {"steps": [], "use_llm": False, "human_available": False}
         human_lines = []
         if human and is_learner_move and move.label.lower() in study.COACHED_LABELS:
             from ml.human import maia

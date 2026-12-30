@@ -20,8 +20,9 @@ available for hybrid, LLM and on-demand chat.
 
 ## Review lessons
 
-Board lessons are available for Good, Inaccuracy, Mistake, Miss, Blunder,
-Great, Brilliant and Tricky. Each step groups the effects of one move.
+For either side, board lessons are available only for Good, Inaccuracy,
+Mistake, Miss, Blunder, Great, Brilliant and Tricky. Book, Best and Excellent
+have no coach explanation. Each step groups the effects of one move.
 For the learner's moves, one played reply and one alternate use up to eight
 plies per line. Opponent moves receive one lightweight board explanation.
 No reply search, sacrifice detection, or human-model requests are made for

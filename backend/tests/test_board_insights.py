@@ -248,6 +248,14 @@ def test_opponent_moves_are_single_step_without_search(client, monkeypatch):
     pgn = '[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 *'
     game = client.post("/api/library/games/import-pgn", json={"pgn": pgn, "colour": "white"}).json()
     run = client.post(f"/api/reviews/games/{game['id']}", json={"mode": "quick"}).json()
+    from app.database import get_db
+    from app.main import app
+    from app.models import AnalyzedMove
+    dependency = app.dependency_overrides[get_db]()
+    db = next(dependency)
+    row = db.get(AnalyzedMove, (run["id"], 4))
+    row.label = "Good"
+    db.commit()
     response = client.get(f"/api/reviews/{run['id']}/insights/4?human=true&board_only=true")
     assert response.status_code == 200
     data = response.json()
@@ -255,3 +263,11 @@ def test_opponent_moves_are_single_step_without_search(client, monkeypatch):
     assert len(data["steps"]) == 1 and data["steps"][0]["section"] == "opponent"
     assert "Black played Nc6" in data["steps"][0]["text"]
     assert "line" not in data["steps"][0]
+    for ply in (1, 4):
+        row = db.get(AnalyzedMove, (run["id"], ply))
+        for label in ("Book", "Best", "Excellent"):
+            row.label = label
+            db.commit()
+            response = client.get(f"/api/reviews/{run['id']}/insights/{ply}?human=true&board_only=true")
+            assert response.json() == {"steps": [], "use_llm": False, "human_available": False}
+    dependency.close()
