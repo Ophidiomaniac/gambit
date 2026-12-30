@@ -74,9 +74,9 @@ function DoneBadge(){
   </span>;
 }
 
-export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true,onRegenerate,moveClass,embedded=false,onFinished,narrationCues}:{
+export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true,onRegenerate,moveClass,embedded=false,onFinished,narrationCues,narrationIdentity}:{
   data:BoardLessonData;locked?:boolean;onReturn?:()=>void;onRegenerate?:()=>void;previewReset?:number;
-  memoryKey?:string;title?:string;autoAdvance?:boolean;atActual?:boolean;moveClass?:string;embedded?:boolean;onFinished?:()=>void;narrationCues?:unknown[];onFrame?:(frames:LessonFrame[])=>void;
+  memoryKey?:string;title?:string;autoAdvance?:boolean;atActual?:boolean;moveClass?:string;embedded?:boolean;onFinished?:()=>void;narrationCues?:unknown[];narrationIdentity?:string;onFrame?:(frames:LessonFrame[])=>void;
   onPreview?:(frames:LessonFrame[])=>void;onCue:(cue:InsightCue|null)=>void
 }){
   const [index,setIndex]=useState(0),[part,setPart]=useState(0),[showing,setShowing]=useState(false);
@@ -115,11 +115,18 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     if(!step)return;
     const done=!!step.silent||(autoAdvance?visited.current.has(key):seen(key));
     // Opening a step consumes its automatic narration for this move session.
-    if(autoAdvance)visited.current.add(key);else remember(key);
+    if(autoAdvance)visited.current.add(key);
     speaking.current=false;completed.current=done;setShowing(false);setHover(null);setPart(0);
     setFinished(done);setNarratedKey(done?key:null);setVisible(done?step.text.length:0);
     let timer:ReturnType<typeof setTimeout>|undefined, interval:ReturnType<typeof setInterval>|undefined;
     if(!done){
+      let voiceOff=false;
+      try{voiceOff=localStorage.getItem("gambit-coach-voice")==="off"}catch{/* optional */}
+      const waitForSpeech=!!narrationIdentity&&!voiceOff&&
+        "speechSynthesis" in window&&"SpeechSynthesisUtterance" in window;
+      // A theory slide can be queued behind another passage. Do not let the
+      // visual fallback finish and suppress its speech while it is waiting.
+      if(waitForSpeech)return;
       // Speech drives the reveal when available. This also covers muted or
       // unsupported speech engines without leaving the board blank.
       timer=setTimeout(()=>{
@@ -339,7 +346,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
         {step.line_step&&step.line_total? <small className="coach-line-count">{step.line_step} / {step.line_total}</small>:null}</span>}</h2>
       {onRegenerate&&<button onClick={onRegenerate}>Generate insight</button>}</div>}
     <div ref={root}><p key={key} className="lesson-content coach-writing-board board-lesson-chalk"
-      data-coach-speech data-coach-identity={autoAdvance?("review:"+session+":"+key):memoryKey.startsWith("self:")?key:step.type==="breather"?key:undefined} data-coach-source={step.text} data-coach-skip={finished||step.silent?"true":undefined}
+      data-coach-speech data-coach-identity={narrationIdentity??(autoAdvance?("review:"+session+":"+key):memoryKey.startsWith("self:")?key:step.type==="breather"?key:undefined)} data-coach-source={step.text} data-coach-skip={finished||step.silent?"true":undefined}
       data-coach-cues={narrationCues?JSON.stringify(narrationCues):undefined}
       data-coach-class={index===0?moveClass:undefined}
       data-coach-prosody={JSON.stringify(step.parts.map(p=>({tone:p.tone,markers:p.markers?.map(m=>m.kind)})))}

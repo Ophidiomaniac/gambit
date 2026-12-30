@@ -140,11 +140,11 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, chapterI
             memoryKey={"study:" + path + ":" + index + ":" + movePly} onCue={onCue}
             onFinished={boardFinished}/>
         : insightError && theoryBoard
-          ? <BoardLesson data={theoryBoard} embedded locked memoryKey={"study:"+slideKey+":fallback"}
+          ? <BoardLesson data={theoryBoard} embedded locked memoryKey={"study-narration-v2:"+slideKey+":fallback"} narrationIdentity={"study-narration-v2:"+slideKey+":fallback"}
               onCue={onCue} narrationCues={slide.cues??[]} onFinished={boardFinished}/>
           : <p className="hint">Preparing board insight…</p>)
         : theoryBoard&&<BoardLesson key={slideKey} data={theoryBoard} embedded locked
-            memoryKey={"study:"+slideKey+":theory"} onCue={onCue??noCue}
+            memoryKey={"study-narration-v2:"+slideKey+":theory"} narrationIdentity={"study-narration-v2:"+slideKey+":theory"} onCue={onCue??noCue}
             narrationCues={slide.cues??[]} onFinished={boardFinished}/>}
       {movePly !== undefined && insight && slide.text.includes(" Compare the stronger continuation,") &&
         <p data-coach-speech>Compare the stronger continuation,{slide.text.split(" Compare the stronger continuation,")[1]}</p>}
