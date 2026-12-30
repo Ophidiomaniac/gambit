@@ -3,6 +3,8 @@
 These annotations describe observable board changes. Editorial teaching points
 come from the curriculum; no model request is needed during a lesson.
 """
+from functools import lru_cache
+
 import chess
 from ml.curriculum.content import CONTENT
 
@@ -28,10 +30,18 @@ def targets(board, square, colour):
 def describe_position(board):
     colour = board.turn
     king = board.king(colour)
+    # Use the same legal exchange check as the move coach before calling a
+    # piece vulnerable. Geometric attacks alone can be losing captures.
+    from ml.coaching.board_lesson import hanging_capture
+    opponent = board.copy(stack=False)
+    if not board.is_check():
+        opponent.push(chess.Move.null())
     threatened = [f"{piece_name(p)} on {square_name(s)}"
                   for s, p in sorted(board.piece_map().items())
                   if p.color == colour and p.piece_type != chess.KING
-                  and board.is_attacked_by(not colour, s)]
+                  and board.is_attacked_by(not colour, s)
+                  and not board.is_check() and opponent.is_valid()
+                  and hanging_capture(opponent, s) is not None]
     text = f"{side(colour)} to move."
     if king is not None:
         text += f" The {side(colour).lower()} king is on {square_name(king)}"
@@ -42,9 +52,9 @@ def describe_position(board):
     if pawns:
         text += " The central pawns are on " + ", ".join(pawns) + "."
     if threatened:
-        text += " Enemy pieces attack the " + ", ".join(threatened[:3]) + ". Check whether those attacks can be used safely."
+        text += " The " + ", ".join(threatened[:3]) + " could be captured for material if the other side moved next."
     else:
-        text += " No non-king friendly piece is directly attacked. Look for a move that improves coordination or restricts the opponent."
+        text += " Look for a move that improves coordination or restricts the other side."
     return text
 
 
@@ -140,17 +150,17 @@ def case_chapter(case, definition):
         if move not in board.legal_moves:
             raise ValueError("Illegal study move")
         san, colour = board.san(move), side(board.turn)
-        text = describe_move(board, move)
+        text = f"{colour} played {san}."
         comparison = comparisons.get(ply)
         if comparison:
             alternative = chess.Move.from_uci(comparison["alternative_uci"])
             if alternative in board.legal_moves:
-                text += " Compare the stronger continuation. " + describe_move(board, alternative)
+                text += " Compare the stronger continuation, " + board.san(alternative) + "."
             if comparison.get("reply"):
                 text += " After the played move, the opponent can answer with " + comparison["reply"] + "."
         board.push(move)
         positions.append({"fen": board.fen(), "san": san, "uci": uci})
-        slides.append({"title": f"{colour} plays {san}", "text": text, "position": len(positions)-1})
+        slides.append({"title": f"{colour} plays {san}", "text": text, "position": len(positions)-1, "move_ply": ply})
     # Notes written for the original line are only used at its original root.
     conclusion = line_consequence(start, board)
     if not comparisons and case.get("offset", 0) == 0 and case.get("source_note") != conclusion:
@@ -171,3 +181,31 @@ def chapters_for(kind, lesson_id):
         items = CONTENT["openings"]["courses"] if kind == "opening" else CONTENT["concepts"]["lessons"]
         definition = next(c["idea"] for c in items if c["id"] == lesson_id)
     return [case_chapter(case, definition) for case in cases]
+
+
+def board_study_step(chapter, ply):
+    """Build a single lesson move with the same evidence and arrows as board review."""
+    positions = chapter.get("positions", [])
+    if not 0 <= ply < len(positions) - 1:
+        raise ValueError("Invalid study move")
+    return _board_study_step(positions[ply]["fen"], positions[ply + 1]["uci"])
+
+
+@lru_cache(maxsize=2048)
+def _board_study_step(fen, uci):
+    from ml.coaching.board_lesson import move_step, frame
+    from ml.coaching.piece_activity import initial_unmoved
+    board = chess.Board(fen)
+    move = chess.Move.from_uci(uci)
+    if move not in board.legal_moves:
+        raise ValueError("Illegal study move")
+    after = board.copy(stack=False)
+    current = frame(after, move)
+    step = move_step(board, move, [current], "played", board.turn, set(),
+                     unmoved=initial_unmoved(board))
+    # A lesson must identify its move even when there are no tactical insights.
+    if step.get("silent"):
+        text = f"{side(board.turn)} played {board.san(move)}."
+        step = {**step, "silent": False, "text": text,
+                "parts": [{"text": text, "squares": [], "arrows": []}]}
+    return step

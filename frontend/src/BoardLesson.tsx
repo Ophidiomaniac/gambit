@@ -74,9 +74,9 @@ function DoneBadge(){
   </span>;
 }
 
-export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true,onRegenerate,moveClass}:{
+export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true,onRegenerate,moveClass,embedded=false}:{
   data:BoardLessonData;locked?:boolean;onReturn?:()=>void;onRegenerate?:()=>void;previewReset?:number;
-  memoryKey?:string;title?:string;autoAdvance?:boolean;atActual?:boolean;moveClass?:string;onFrame?:(frames:LessonFrame[])=>void;
+  memoryKey?:string;title?:string;autoAdvance?:boolean;atActual?:boolean;moveClass?:string;embedded?:boolean;onFrame?:(frames:LessonFrame[])=>void;
   onPreview?:(frames:LessonFrame[])=>void;onCue:(cue:InsightCue|null)=>void
 }){
   const [index,setIndex]=useState(0),[part,setPart]=useState(0),[showing,setShowing]=useState(false);
@@ -333,10 +333,10 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   }
   if(!step)return null;
   return <section className="card coach-panel board-lesson">
-    <div className="row"><h2><TeacherIcon/> {title}
+    {!embedded&&<div className="row"><h2><TeacherIcon/> {title}
       {autoAdvance&&step.heading&&<span className="coach-step-heading">{step.heading}
         {step.line_step&&step.line_total? <small className="coach-line-count">{step.line_step} / {step.line_total}</small>:null}</span>}</h2>
-      {onRegenerate&&<button onClick={onRegenerate}>Generate insight</button>}</div>
+      {onRegenerate&&<button onClick={onRegenerate}>Generate insight</button>}</div>}
     <div ref={root}><p key={key} className="lesson-content coach-writing-board board-lesson-chalk"
       data-coach-speech data-coach-identity={autoAdvance?("review:"+session+":"+key):memoryKey.startsWith("self:")?key:step.type==="breather"?key:undefined} data-coach-source={step.text} data-coach-skip={finished||step.silent?"true":undefined}
       data-coach-class={index===0?moveClass:undefined}

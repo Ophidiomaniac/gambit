@@ -5,7 +5,7 @@ import { ExchangeWorkshop } from "./ExchangeWorkshop";
 import { useTabState } from "./tabState";
 import React, { useEffect, useState, useRef } from "react";
 import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
-import { Board } from "./Board";
+import { Board, type InsightCue } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo } from "./api";
 import { StudyChapters, type StudyPosition } from "./StudyChapters";
@@ -46,6 +46,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
   const [selected, setSelected] = useState<string | null>(null), [promotion, setPromotion] = useState<string[]>([]);
   const [gambitTrack, setGambitTrack] = useState<"play" | "counter">("play");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [hint, setHint] = useState(false);
+  const [studyCue,setStudyCue]=useState<InsightCue|null>(null);
   const [studyPosition, setStudyPosition] = useState<StudyPosition | null>(null);
   const path = conceptPaths[category];
   function refresh() { request<Lesson[]>("?category=" + category).then(setCatalog).catch(e => setError(e.message)); }
@@ -117,7 +118,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
           <span>Playing as {state.colour}{state.stage === 5 ? ` · ${state.cursor} / ${state.line_length} plies` : ""}
             {state.unit_count > 1 ? ` · Position ${state.unit + 1} / ${state.unit_count}` : ""}</span></div>
         <Board fen={state.stage <= 5 ? studyPosition?.fen ?? state.fen : state.fen} info={playable ? info : null} flipped={state.colour === "black"}
-          selected={playable ? selected : null} last={state.stage <= 5 ? studyPosition?.uci ?? null : state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+          selected={playable ? selected : null} last={state.stage <= 5 ? studyPosition?.uci ?? null : state.last_uci} onSelect={select} onMove={move} arrows={[]} insightCue={studyCue} free={false}/>
         {!!promotion.length&&<PromotionDialog moves={promotion} fen={state.fen} onChoose={m=>void action(lesson, "move", state.stage, m)} onCancel={()=>setPromotion([])}/>}
         <div className="actions course-controls">
 
@@ -130,7 +131,7 @@ export function ConceptCoursesView({ category, openingGambits = [], onOpenGambit
         <CourseStageList kind="concept" stages={state.stages} current={state.stage} completed={state.completed}
           busy={busy} onOpen={i => void action(lesson, "open", i)}/>
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
-          {state.stage <= 5 ? <StudyChapters kind="concept" lessonId={lesson.id} onPosition={setStudyPosition}
+          {state.stage <= 5 ? <StudyChapters kind="concept" lessonId={lesson.id} onPosition={setStudyPosition} onCue={setStudyCue}
             stageIndex={state.stage} onStage={i => void action(lesson, "open", i)} onNext={() => void action(lesson, state.stage === 5 ? "finish_study" : "next", state.stage)}/> : <>
             {state.reading.map(r => <div className="course-reading" data-coach-speech key={r.title}><h4>{lessonTitle(r.title)}</h4><p>{r.body}</p></div>)}
             <p data-coach-speech role="status" className={"course-feedback" + (state.wrong ? " wrong" : "")}>{state.coach}</p></>}

@@ -173,3 +173,28 @@ def test_screened_alternatives_are_legal():
                     if ply in comparisons:
                         assert chess.Move.from_uci(comparisons[ply]["alternative_uci"]) in board.legal_moves
                     board.push_uci(uci)
+
+
+def test_study_board_insight_uses_review_evidence(client, monkeypatch):
+    from ml.coaching import board_lesson
+    from ml.curriculum.study_slides import _board_study_step
+    monkeypatch.setattr(board_lesson, "top_moves", lambda board: frozenset())
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda board: frozenset())
+    _board_study_step.cache_clear()
+    try:
+        chapter = chapters("opening", "scotch")[0]
+        position = chapter["positions"][1]
+        response = client.get("/api/course-study/opening/scotch/insight/0/0")
+        response.raise_for_status()
+        step = response.json()["steps"][0]
+        assert step["frames"][-1]["fen"] == position["fen"]
+        assert step["parts"] and step["parts"][0]["arrows"]
+        assert response.json()["use_llm"] is False
+        assert client.get("/api/course-study/opening/scotch/insight/0/-1").status_code == 422
+        assert client.get("/api/course-study/opening/scotch/insight/99/0").status_code == 404
+        before = chapter["positions"][0]["fen"]
+        result = client.post("/api/course-study/move-insight", json={"fen": before, "uci": position["uci"]})
+        assert result.json()["steps"][0] == step
+        assert client.post("/api/course-study/move-insight", json={"fen": before, "uci": "a1a8"}).status_code == 422
+    finally:
+        _board_study_step.cache_clear()

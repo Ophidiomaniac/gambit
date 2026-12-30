@@ -72,3 +72,37 @@ def replay_endgame(kind: Kind, lesson_id: str, index: int):
     if kind != "endgame" or not 0 <= index < len(material):
         raise HTTPException(404, "Example not found")
     return {"positions": endgame_replay(material[index]["positions"][0]["fen"])}
+
+
+@router.get("/{kind}/{lesson_id}/insight/{chapter}/{ply}")
+def study_move_insight(kind: Kind, lesson_id: str, chapter: int, ply: int):
+    from fastapi import HTTPException
+    from ml.curriculum.study_slides import board_study_step
+    material = call(chapters, kind, lesson_id)
+    if not 0 <= chapter < len(material):
+        raise HTTPException(404, "Study chapter not found")
+    try:
+        step = board_study_step(material[chapter], ply)
+    except (ValueError, TypeError, KeyError):
+        raise HTTPException(422, "Study move not found")
+    return {"steps": [step], "use_llm": False}
+
+
+class StudyMove(BaseModel):
+    fen: str = Field(min_length=10, max_length=120)
+    uci: str = Field(min_length=4, max_length=5)
+
+
+@router.post("/move-insight")
+def masterclass_move_insight(body: StudyMove):
+    import chess
+    from fastapi import HTTPException
+    from ml.curriculum.study_slides import _board_study_step
+    try:
+        board = chess.Board(body.fen)
+        if not board.is_valid():
+            raise ValueError("Invalid position")
+        step = _board_study_step(board.fen(), body.uci)
+    except ValueError:
+        raise HTTPException(422, "Invalid study position or move")
+    return {"steps": [step], "use_llm": False}

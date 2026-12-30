@@ -3,7 +3,7 @@ import { PromotionDialog } from "./PromotionDialog";
 import { useTabState } from "./tabState";
 import React, { useEffect, useState, useRef } from "react";
 import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
-import { Board } from "./Board";
+import { Board, type InsightCue } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo } from "./api";
 import { StudyChapters, type StudyPosition } from "./StudyChapters";
@@ -32,6 +32,7 @@ export function EndgamesView(){
   const [courses,setCourses]=useState<Course[]>([]),[course,setCourse]=useState<Course|null>(null),[state,setState]=useState<State|null>(null);
   const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null),[hint,setHint]=useState(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[promotion,setPromotion]=useState<string[]>([]);
+  const [studyCue,setStudyCue]=useState<InsightCue|null>(null);
   const [studyPosition,setStudyPosition]=useState<StudyPosition|null>(null);
   function refresh(){api<Course[]>("").then(setCourses).catch(e=>setError(e.message))}
   useEffect(()=>{refresh()},[]);
@@ -83,7 +84,7 @@ export function EndgamesView(){
       <div className="course-title"><h2>{course.title}</h2><CourseBackLinks label="All endgames" onClose={()=>{setRemembered(null);setCourse(null);setState(null);refresh()}}/></div>
       <div className="course-layout"><section className="course-board">
         <div className="course-board-title"><strong>{state.stages[state.stage]}</strong>{state.unit_count>0&&<span>Position {state.unit+1} / {state.unit_count}</span>}</div>
-        <Board fen={state.stage<5?studyPosition?.fen??state.fen:state.fen} info={state.stage<5?null:info} flipped={state.stage<5?course.colour==="black":state.fen.split(" ")[1]==="b"} selected={selected} last={state.stage<5?studyPosition?.uci??null:state.last_uci} onSelect={select} onMove={move} arrows={[]} free={false}/>
+        <Board fen={state.stage<5?studyPosition?.fen??state.fen:state.fen} info={state.stage<5?null:info} flipped={state.stage<5?course.colour==="black":state.fen.split(" ")[1]==="b"} selected={selected} last={state.stage<5?studyPosition?.uci??null:state.last_uci} onSelect={select} onMove={move} arrows={[]} insightCue={studyCue} free={false}/>
         {!!promotion.length&&<PromotionDialog moves={promotion} fen={state.fen} onChoose={m=>void action(course,"move",state.stage,m)} onCancel={()=>setPromotion([])}/>}
         <div className="actions course-controls"><button disabled={busy} onClick={()=>void action(course,"reset",state.stage)}>Restart stage</button>
           {[5,6].includes(state.stage)&&!state.done&&state.hint&&<button onClick={()=>setHint(!hint)}>{hint?"Hide hint":"Show hint"}</button>}
@@ -93,7 +94,7 @@ export function EndgamesView(){
         <CourseStageList kind="endgame" stages={state.stages} current={state.stage} completed={state.completed}
           busy={busy} onOpen={i=>void action(course,"open",i)}/>
         <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
-          {state.stage<5?<StudyChapters key={state.stage} kind="endgame" lessonId={course.id} onPosition={setStudyPosition}
+          {state.stage<5?<StudyChapters key={state.stage} kind="endgame" lessonId={course.id} onPosition={setStudyPosition} onCue={setStudyCue}
             chapterIndices={[[0],[1],[2],[3,5],[4]][state.stage]} onNext={()=>void action(course,"next",state.stage)}/>:
             <p data-coach-speech className="course-feedback" role="status">{state.coach}</p>}
           {state.stage>=5&&<p className="hint">{state.stage>=7?"Challenge mode has no hints.":"Play the move on the board. The opponent replies automatically."}</p>}

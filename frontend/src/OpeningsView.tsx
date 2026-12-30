@@ -5,7 +5,7 @@ import { readCoachStream } from "./coachStream";
 import { useTabState } from "./tabState";
 import React, { useEffect, useState, useRef } from "react";
 import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
-import { Board } from "./Board";
+import { Board, type InsightCue } from "./Board";
 import { TeacherIcon } from "./TeacherIcon";
 import { post, type BoardInfo, type Position } from "./api";
 import { StudyChapters, type StudyPosition } from "./StudyChapters";
@@ -45,6 +45,7 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
   const [human,setHuman]=useState<HumanLines|null>(null),[humanStatus,setHumanStatus]=useState("");
   const [preview,setPreview]=useState<Position[]|null>(null),[previewIndex,setPreviewIndex]=useState(0);
   const [exampleIndex,setExampleIndex]=useState(0),[examplePly,setExamplePly]=useState<number|null>(null);
+  const [studyCue,setStudyCue]=useState<InsightCue|null>(null);
   const [studyPosition,setStudyPosition]=useState<StudyPosition|null>(null);
   const example=state?.examples[exampleIndex];
   const examplePosition=example?.positions[examplePly??example.positions.length-1];
@@ -139,7 +140,7 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
             {state.unit_count>0&&<span>Position {state.unit+1} of {state.unit_count}</span>}</div>
           <Board fen={fen!} info={info} flipped={lesson.colour==="black"} selected={selected}
             last={preview?preview[previewIndex]?.uci??null:studyCases[state.stage]?studyPosition?.uci??null:examplePosition?examplePosition.uci:state.history.at(-1)?.uci??null}
-            onSelect={select} onMove={move} arrows={[]} free={false}/>
+            onSelect={select} onMove={move} arrows={[]} insightCue={studyCue} free={false}/>
           {preview?<div className="actions course-controls"><button onClick={()=>setPreviewIndex(Math.max(0,previewIndex-1))}>Previous</button>
             <button onClick={()=>setPreviewIndex(Math.min(preview.length-1,previewIndex+1))}>Next</button><button onClick={()=>setPreview(null)}>Return to course</button></div>:
             <div className="actions course-controls">
@@ -160,7 +161,7 @@ export function OpeningsView({initialLessonId,onExit}:{initialLessonId?:string;o
           <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
             <p className="hint">{descriptions[state.stage]}</p>
             {studyCases[state.stage]?<StudyChapters key={state.stage} kind="opening" lessonId={lesson.id}
-              chapterIndices={studyCases[state.stage]} onPosition={setStudyPosition}
+              chapterIndices={studyCases[state.stage]} onPosition={setStudyPosition} onCue={setStudyCue}
               onNext={()=>void action(lesson,[2,4].includes(state.stage)?"finish_study":"next",state.stage)}/>:<>
               {state.reading.map((r,i)=><div className="course-reading" data-coach-speech key={i}><h4>{lessonTitle(r.title)}</h4><p>{r.body}</p></div>)}
               {state.coach?<SavedCoachText className={state.wrong?"course-feedback wrong":"course-feedback"} text={state.coach} complete={!state.live_coach}/>:

@@ -1,6 +1,7 @@
 import { CourseBackLinks } from "./LearningNav";
 import React, { useEffect, useMemo, useState } from "react";
-import { Board, squares } from "./Board";
+import { Board, squares, type InsightCue } from "./Board";
+import {MasterclassMoveInsight} from "./MasterclassMoveInsight";
 import { Piece } from "./Piece";
 import { TeacherIcon } from "./TeacherIcon";
 import { DifficultyBadge, type Difficulty } from "./DifficultyBadge";
@@ -71,6 +72,7 @@ export function CommonPatternsView(){
 }
 
 function PatternStudy({id,onClose}:{id:string;onClose:()=>void}){
+  const [studyCue,setStudyCue]=useState<InsightCue|null>(null);
   const [cursor,setCursor]=useTabState<{stage:number;step:number}>("pattern-cursor:"+id,{stage:0,step:0});
   const [data,setData]=useState<Detail|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
   const [ply,setPly]=useState(0),[retryCount,setRetryCount]=useState(0);
@@ -98,7 +100,8 @@ function PatternStudy({id,onClose}:{id:string;onClose:()=>void}){
     return groups;
   },[data]);
   const index=Math.max(0,Math.min(cursor.step,(section?.steps.length??1)-1)),step=section?.steps[index];
-  useEffect(()=>{setPly(0)},[stage,index]);
+  useEffect(()=>{setPly(0);setStudyCue(null)},[stage,index]);
+  useEffect(()=>{setStudyCue(null)},[ply]);
   async function next(){
     if(!section||!step)return;
     if(index+1<section.steps.length){setCursor({stage,step:index+1});return}
@@ -126,7 +129,7 @@ function PatternStudy({id,onClose}:{id:string;onClose:()=>void}){
       <div className="course-board-title"><strong>{section.title.replace(/^\d{2} · /,"")}</strong><span>{section.group??(section.title.startsWith("White ·")?"White perspective":section.title.startsWith("Black ·")?"Black perspective":step?.videos?"Optional viewing":"Study position")}</span></div>
       <Board fen={frame?.fen??step?.fen??data.fen} info={null} flipped={section.title.startsWith("Black ·")} selected={null}
         last={frame?.uci??null} focusSquare={ply?frame?.uci?.slice(2,4)??null:step?.highlight}
-        onSelect={()=>{}} onMove={()=>{}} arrows={[]} free={false}/>
+        onSelect={()=>{}} onMove={()=>{}} arrows={[]} insightCue={studyCue} free={false}/>
       {!!step&&step.line.length>1&&<div className="actions course-controls">
         <button disabled={!ply} onClick={()=>setPly(v=>v-1)}>← Previous move</button>
         <span className="hint">{ply?frame?.san:"Start"} · {ply}/{step.line.length-1}</span>
@@ -143,6 +146,8 @@ function PatternStudy({id,onClose}:{id:string;onClose:()=>void}){
       <section className="card course-coach"><div className="course-coach-head"><TeacherIcon/><h3>Coach</h3></div>
         {step?<><p className="hint">Step {index+1} / {section.steps.length}</p>
           <div data-coach-speech><h4>{step.title}</h4><p>{step.body}</p></div>
+          {ply>0&&step.line[ply-1]&&frame?.uci&&<MasterclassMoveInsight
+            key={stage+":"+index+":"+ply} fen={step.line[ply-1].fen} uci={frame.uci} onCue={setStudyCue}/>}
           {step.videos&&<VideoPlaylist videos={step.videos}/>}
           {section.steps.length>1&&<label className="study-chapter-select">Jump to step
             <select value={index} onChange={e=>setCursor({stage,step:Number(e.target.value)})}>
