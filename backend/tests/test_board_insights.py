@@ -357,3 +357,24 @@ def test_opened_lines_add_arrows_without_extra_square_highlights(monkeypatch):
     assert "opening lines" in first["text"]
     assert set(first["squares"]) == {"e2", "e4"}
     assert any(a["kind"] == "control" for a in first["arrows"])
+
+
+def test_blocked_slider_lines_have_arrows_without_square_highlights(monkeypatch):
+    from ml.coaching import board_lesson
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset())
+    b = chess.Board("4k3/8/8/8/2b5/8/3P4/4K3 w - - 0 1")
+    step = board_lesson.exploration_lesson(b.fen(), b.parse_san("d3").uci(), "Good")[0]
+    blocked = next(p for p in step["parts"] if "blocking the diagonal" in p["text"])
+    assert "black bishop on c4" in blocked["text"]
+    assert any(a["from"] == "c4" and a["to"] == "d3" and a["kind"] == "control" for a in blocked["arrows"])
+    assert "c4" not in blocked["squares"] and "e2" not in blocked["squares"]
+    assert set(blocked["squares"]) <= {"d2", "d3"}
+
+
+def test_blocking_a_previously_blocked_line_is_not_reported():
+    from ml.coaching.board_lesson import blocked_slider_lines
+    b = chess.Board("4k3/8/8/8/2b5/3p4/4P3/4K3 w - - 0 1")
+    move = b.parse_san("e3")
+    after = b.copy()
+    after.push(move)
+    assert not blocked_slider_lines(b, after, move)

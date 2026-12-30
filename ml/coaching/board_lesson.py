@@ -81,6 +81,32 @@ def opened_slider_lines(before, after, move):
 
 
 
+def blocked_slider_lines(before, after, move):
+    """Find stationary sliders whose previously open ray is cut by this move."""
+    blocked_at = move.to_square
+    if before.piece_at(blocked_at) is not None:
+        return []
+    blocked = []
+    for origin, piece in after.piece_map().items():
+        if (origin == blocked_at or piece.piece_type not in (chess.BISHOP, chess.ROOK, chess.QUEEN)
+                or before.piece_at(origin) != piece or blocked_at not in before.attacks(origin)):
+            continue
+        df = chess.square_file(blocked_at) - chess.square_file(origin)
+        dr = chess.square_rank(blocked_at) - chess.square_rank(origin)
+        df = (df > 0) - (df < 0)
+        dr = (dr > 0) - (dr < 0)
+        file, rank = chess.square_file(blocked_at) + df, chess.square_rank(blocked_at) + dr
+        if not (0 <= file < 8 and 0 <= rank < 8):
+            continue
+        beyond = chess.square(file, rank)
+        if beyond not in before.attacks(origin):
+            continue
+        if after.color_at(beyond) == piece.color:
+            continue
+        blocked.append((origin, blocked_at, piece.piece_type, piece.color))
+    return sorted(blocked)
+
+
 def frame(board, move):
     san = board.san(move)
     board.push(move)
@@ -547,6 +573,19 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             if lost:
                 add(f"From its new square, the piece no longer controls {names([chess.square_name(s) for s in lost[:4]])}.",
                     lost[:4], [cue(src, s, "lost_control") for s in lost[:4] if s != src])
+    blocked = blocked_slider_lines(before, after, move)
+    if blocked:
+        sliders = [f"the {color_name(color)} {chess.piece_name(kind)} on {chess.square_name(origin)}"
+                   for origin, _, kind, color in blocked]
+        if len(blocked) == 1:
+            origin, target, _, _ = blocked[0]
+            diagonal = (chess.square_file(origin) != chess.square_file(target)
+                        and chess.square_rank(origin) != chess.square_rank(target))
+            line = "diagonal" if diagonal else "file" if chess.square_file(origin) == chess.square_file(target) else "rank"
+            text = f"The move blocks the {line} for {sliders[0]}."
+        else:
+            text = f"The move blocks lines for {names(sliders)}."
+        add(text, [], [cue(origin, target, "control") for origin, target, _, _ in blocked])
     old_motifs = {(m["kind"], m["attacker"]["square"], m["front"]["square"], m["behind"]["square"])
                   for m in ray_motifs(before)}
     for motif in ray_motifs(after):
@@ -656,6 +695,13 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             detail = first["text"].replace("The move opens ", "", 1)
             opening = (f"{name} played {san}, opening " + detail if actual else
                        f"{move_intro(name, san, line_ply)}, opening " + detail)
+            parts[0] = {"text": opening, "squares": list(dict.fromkeys(parts[0]["squares"] + first["squares"])),
+                        "arrows": parts[0]["arrows"] + first["arrows"]}
+            parts.pop(1)
+        elif first["text"].startswith(("The move blocks the ", "The move blocks lines for ")):
+            detail = first["text"].replace("The move blocks ", "", 1)
+            opening = (f"{name} played {san}, blocking " + detail if actual else
+                       f"{move_intro(name, san, line_ply)}, blocking " + detail)
             parts[0] = {"text": opening, "squares": list(dict.fromkeys(parts[0]["squares"] + first["squares"])),
                         "arrows": parts[0]["arrows"] + first["arrows"]}
             parts.pop(1)
