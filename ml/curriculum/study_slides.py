@@ -6,6 +6,7 @@ come from the curriculum; no model request is needed during a lesson.
 from functools import lru_cache
 
 import chess
+import re
 from ml.curriculum.content import CONTENT
 
 
@@ -138,6 +139,84 @@ def line_consequence(start, end):
     return "The material balance is unchanged across the shown sequence. Compare the activity and king safety in the final position."
 
 
+
+def study_text_cues(board, text):
+    """Ground narrated piece/square references in the displayed position."""
+    names = {chess.piece_name(p): p for p in chess.PIECE_TYPES}
+    piece_re = re.compile(r"\b(?:(white|black)\s+)?(king|queen|rook|bishop|knight|pawn)s?\b", re.I)
+    square_re = re.compile(r"\b[a-h][1-8]\b")
+    cues = []
+
+    def add(start, end, squares, arrows=()):
+        if end > start and (squares or arrows):
+            cues.append({"start": start, "end": end, "squares": list(dict.fromkeys(squares)),
+                         "arrows": list(arrows)})
+
+    for sentence in re.finditer(r"[^.!?]+[.!?]?", text):
+        value, base = sentence.group(), sentence.start()
+        pieces = list(piece_re.finditer(value))
+        squares = list(square_re.finditer(value))
+        used = set()
+        target_links = {}
+        tactical = bool(re.search(r"attack|threat|defend|protect|guard|control", value, re.I))
+        for n, mention in enumerate(pieces):
+            stop = pieces[n + 1].start() if n + 1 < len(pieces) else len(value)
+            explicit = re.match(r"\s+(?:is\s+)?on\s+([a-h][1-8])\b", value[mention.end():], re.I)
+            colour = {"white": chess.WHITE, "black": chess.BLACK}.get((mention[1] or "").lower())
+            kind = names[mention[2].lower()]
+            candidates = [sq for sq, p in board.piece_map().items()
+                          if p.piece_type == kind and (colour is None or p.color == colour)]
+            if explicit:
+                sq = chess.parse_square(explicit[1].lower())
+                candidates = [sq] if sq in candidates else []
+            elif tactical and squares:
+                targets = [chess.parse_square(m[0]) for m in squares]
+                related = [sq for sq in candidates if any(t != sq and t in board.attacks(sq) for t in targets)]
+                if related:
+                    candidates = related
+            if len(candidates) != 1:
+                continue
+            origin = candidates[0]
+            origin_name = chess.square_name(origin)
+            used.add(origin_name)
+            arrows = []
+            highlighted = [origin_name]
+            if tactical:
+                for target_match in squares:
+                    target = chess.parse_square(target_match[0])
+                    if target == origin or target not in board.attacks(origin):
+                        continue
+                    target_piece = board.piece_at(target)
+                    if target_piece and target_piece.color == board.color_at(origin):
+                        if not re.search(r"defend|protect|guard", value, re.I):
+                            continue
+                        arrow_kind = "defend"
+                    elif target_piece:
+                        if target_piece.piece_type != chess.KING:
+                            from ml.coaching.board_lesson import viable_capture
+                            if not viable_capture(board, origin, target, board.color_at(origin)):
+                                continue
+                        arrow_kind = "attack"
+                    else:
+                        arrow_kind = "control"
+                    target_name = chess.square_name(target)
+                    highlighted.append(target_name)
+                    used.add(target_name)
+                    arrow = {"from": origin_name, "to": target_name, "kind": arrow_kind}
+                    arrows.append(arrow)
+                    target_links.setdefault(target_name, []).append(arrow)
+            end = mention.end() + explicit.end() if explicit else stop
+            add(base + mention.start(), base + end, highlighted, arrows)
+        for match in squares:
+            name = match[0]
+            if name in target_links:
+                links = target_links[name]
+                add(base + match.start(), base + match.end(),
+                    [name] + [a["from"] for a in links], links)
+            elif name not in used:
+                add(base + match.start(), base + match.end(), [name])
+    return sorted(cues, key=lambda cue: (cue["start"], -cue["end"]))
+
 def case_chapter(case, definition):
     board = chess.Board(case["fen"])
     start = board.copy(stack=False)
@@ -167,6 +246,10 @@ def case_chapter(case, definition):
         conclusion = case["source_note"] + " " + conclusion
     conclusion += " " + case["teaching_point"]
     slides.append({"title": "Connect the idea", "text": conclusion, "position": len(positions)-1})
+    for slide in slides:
+        slide["text"] = re.sub(r"\s+", " ", slide["text"]).strip()
+        position = chess.Board(positions[slide["position"]]["fen"])
+        slide["cues"] = study_text_cues(position, slide["text"])
     return {"title": case["title"], "paragraphs": [case["teaching_point"], "Study the position and follow the example one move at a time."],
             "positions": positions, "slides": slides, "question": None, "answer": None}
 

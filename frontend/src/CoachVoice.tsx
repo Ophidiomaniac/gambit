@@ -233,7 +233,9 @@ function installNarrator(){
           element:state.el,index:state.offset+Math.min(raw.length,Math.round(raw.length*index/Math.max(1,spoken.length))),finished
         }}));
       }
-      utterance.onboundary=e=>progress(e.charIndex);
+      const cueTimers:ReturnType<typeof setTimeout>[]=[];
+      function clearCueTimers(){for(const timer of cueTimers)clearTimeout(timer);cueTimers.length=0}
+      utterance.onboundary=e=>{clearCueTimers();progress(e.charIndex)};
       const voice=chooseVoice();if(voice){utterance.voice=voice;utterance.lang=voice.lang}
       else utterance.lang="en-IN";
       const prosody=coachProsody(raw,readMood(),readExpression(),speechContext(state.el,state.offset));
@@ -242,12 +244,29 @@ function installNarrator(){
       utterance.onstart=()=>{if(state.token===generation){
         window.dispatchEvent(new CustomEvent("gambit-coach-speech-start",{detail:{element:state.el,index:state.offset,end:state.offset+raw.length}}));
         progress(0);
+        // Some browser voices omit word-boundary events. Estimate only the
+        // authored cue transitions until real speech boundaries arrive.
+        const cueData=state.el.getAttribute("data-coach-cues");
+        if(cueData){
+          try{
+            const cues=JSON.parse(cueData) as {start:number;end:number}[];
+            const points=[...new Set(cues.flatMap(c=>[c.start,c.end]))].filter(n=>n>state.offset&&n<end);
+            for(const point of points){
+              const delay=(point-state.offset)/Math.max(1,raw.length)*spoken.length/(14*prosody.rate)*1000;
+              cueTimers.push(setTimeout(()=>{
+                if(state.token===generation)window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",
+                  {detail:{element:state.el,index:point,finished:false}}));
+              },delay));
+            }
+          }catch{/* optional annotations */}
+        }
         state.el.setAttribute("data-narrating","");document.body.classList.add("coach-speaking");
         lastSpoken={el:state.el,text:state.text};
         window.dispatchEvent(new CustomEvent("gambit-coach-narration-state",{detail:{element:state.el,speaking:true}}));
         window.dispatchEvent(new CustomEvent("gambit-coach-board-cue",{detail:{element:state.el,text:raw}}));
       }};
       utterance.onend=()=>{
+        clearCueTimers();
         if(state.token!==generation)return;
         window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:state.el,index:end,finished:true}}));
         state.offset=end;state.speaking=false;state.el.removeAttribute("data-narrating");
@@ -259,6 +278,7 @@ function installNarrator(){
         clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;scan()},pause);
       };
       utterance.onerror=()=>{
+        clearCueTimers();
         if(state.token!==generation)return;
         // Skip this passage if speech is unavailable.
         window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:state.el,index:state.offset,finished:true}}));

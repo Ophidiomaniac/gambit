@@ -80,12 +80,13 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
   const displayFen=insightCue?.fen===fen?(insightCue.previewFen??fen):fen;
   const pieces=squares(displayFen),ref=useRef<HTMLDivElement>(null),previous=useRef(displayFen),previousBase=useRef(fen);
   const [cue,setCue]=useState<NarrationCue|null>(null);
+  const [studyNarration,setStudyNarration]=useState<Pick<InsightCue,"squares"|"arrows">|null>(null);
   const cueTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   useEffect(()=>{
     function receive(event:Event){
       if(insightCue!==undefined)return;
       const detail=(event as CustomEvent<{element:Element;text:string}>).detail;
-      if(!detail?.element||!ref.current)return;
+      if(!detail?.element||!ref.current||detail.element.hasAttribute("data-coach-cues"))return;
       let parent:Element|null=detail.element;
       while(parent&&!parent.querySelector(".board"))parent=parent.parentElement;
       if(!parent||!parent.contains(ref.current))return;
@@ -96,7 +97,39 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
     window.addEventListener("gambit-coach-board-cue",receive);
     return ()=>{window.removeEventListener("gambit-coach-board-cue",receive);clearTimeout(cueTimer.current)};
   },[fen,info,last,insightCue]);
-  useEffect(()=>{setCue(null);clearTimeout(cueTimer.current)},[fen]);
+  useEffect(()=>{
+    function progress(event:Event){
+      const d=(event as CustomEvent<{element:Element;index:number;finished?:boolean}>).detail;
+      const root=ref.current;
+      if(!d?.element||!root)return;
+      let parent:Element|null=d.element;
+      while(parent&&!parent.querySelector(".board"))parent=parent.parentElement;
+      if(!parent?.contains(root))return;
+      if(d.finished){setStudyNarration(null);return}
+      const raw=d.element.getAttribute("data-coach-cues");
+      if(!raw){setStudyNarration(null);return}
+      try{
+        const cues=JSON.parse(raw) as (Pick<InsightCue,"squares"|"arrows">&{start:number;end:number})[];
+        const match=cues.find(c=>c.start<=d.index&&d.index<c.end);
+        setStudyNarration(match??null);
+      }catch{setStudyNarration(null)}
+    }
+    function stop(){setStudyNarration(null)}
+    function narrationState(event:Event){
+      const d=(event as CustomEvent<{element:Element;speaking:boolean}>).detail;
+      if(!d||d.speaking)return;
+      let parent:Element|null=d.element;
+      while(parent&&!parent.querySelector(".board"))parent=parent.parentElement;
+      if(parent&&ref.current&&parent.contains(ref.current))setStudyNarration(null);
+    }
+    window.addEventListener("gambit-coach-narration-state",narrationState);
+    window.addEventListener("gambit-coach-speech-progress",progress);
+    window.addEventListener("gambit-coach-interrupt",stop);
+    return ()=>{window.removeEventListener("gambit-coach-speech-progress",progress);
+      window.removeEventListener("gambit-coach-narration-state",narrationState);
+      window.removeEventListener("gambit-coach-interrupt",stop)};
+  },[]);
+  useEffect(()=>{setCue(null);setStudyNarration(null);clearTimeout(cueTimer.current)},[fen]);
   const visibleInsight=insightCue?.fen===fen?insightCue:null;
   const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
   const columns=flipped?[...files].reverse():[...files];
@@ -123,7 +156,7 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
       const sq=file+rank,piece=pieces[sq],dark=(files.indexOf(file)+rank)%2===1;
       const checked=!!info?.check && piece===(info.turn==="white"?"K":"k");
       return <button key={sq} data-square={sq}
-        className={["square",dark?"dark":"light",selected===sq||hintSquare===sq?"selected":"",focusSquare===sq?"focus-piece":"",(visibleInsight?.squares.includes(sq)||cue?.squares.includes(sq))?"narration-square":"",checked?"in-check":"",last&&(last.slice(0,2)===sq||last.slice(2,4)===sq)?"last":""].join(" ")}
+        className={["square",dark?"dark":"light",selected===sq||hintSquare===sq?"selected":"",focusSquare===sq?"focus-piece":"",(visibleInsight?.squares.includes(sq)||studyNarration?.squares.includes(sq)||cue?.squares.includes(sq))?"narration-square":"",checked?"in-check":"",last&&(last.slice(0,2)===sq||last.slice(2,4)===sq)?"last":""].join(" ")}
         aria-label={sq+(piece?" "+(piece===piece.toUpperCase()?"white ":"black ")+piece.toUpperCase():"")}
         onClick={()=>onSelect(sq)}
         onDragOver={e=>{if(free||targets.has(sq)){e.preventDefault();e.dataTransfer.dropEffect="move"}}}
@@ -138,13 +171,14 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
         {targets.has(sq)&&<span className={piece?"capture":"target"}/>}
       </button>
     }))}
-    {(!!arrows.length||!!warningArrow||!!cue?.arrow||!!visibleInsight?.arrows.length||!!visibleInsight?.markers?.length)&&<svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
+    {(!!arrows.length||!!warningArrow||!!cue?.arrow||!!visibleInsight?.arrows.length||!!visibleInsight?.markers?.length||!!studyNarration?.arrows.length)&&<svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
       {visibleInsight?.arrows.map((a,i)=><React.Fragment key={i}>
         <Arrow move={a.from+a.to} flipped={flipped} rank={0} color={insightColors[a.kind]} corner dashed={a.kind==="threat"}/>
         {(a.kind==="prevent"||a.kind==="lost_control"||a.kind==="hanging")&&<ArrowCross from={a.from} to={a.to} flipped={flipped}/>}
       </React.Fragment>)}
       {visibleInsight?.arrows.map((a,i)=>a.label&&<ExchangeLabel key={i} from={a.from} to={a.to} label={a.label} flipped={flipped}/>)}
       {visibleInsight?.markers?.map((m,i)=><TacticMarker key={i} {...m} flipped={flipped}/>)}
+      {studyNarration?.arrows.map((a,i)=><Arrow key={"study:"+i} move={a.from+a.to} flipped={flipped} rank={0} color={insightColors[a.kind]} corner/>)}
       {cue?.arrow&&<Arrow move={cue.arrow} flipped={flipped} rank={0} narration/>}
       {warningArrow&&<Arrow move={warningArrow} flipped={flipped} rank={0} warning/>}
       {arrows.slice(0,3).map((m,i)=><Arrow key={i} move={m} rank={i} flipped={flipped} theme={arrowTheme}/>)}

@@ -825,15 +825,18 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
     if blocked:
         sliders = [f"the {color_name(color)} {chess.piece_name(kind)} on {chess.square_name(origin)}"
                    for origin, _, kind, color in blocked]
+        enemy_lines = all(color != side for _, _, _, color in blocked)
+        own_lines = all(color == side for _, _, _, color in blocked)
         if len(blocked) == 1:
             origin, target, _, _ = blocked[0]
             diagonal = (chess.square_file(origin) != chess.square_file(target)
                         and chess.square_rank(origin) != chess.square_rank(target))
             line = "diagonal" if diagonal else "file" if chess.square_file(origin) == chess.square_file(target) else "rank"
-            text = word("block_line", line=line, sliders=sliders[0])
+            text = word("block_enemy_line" if enemy_lines else "block_line", line=line, sliders=sliders[0])
         else:
-            text = word("block_lines", sliders=names(sliders))
-        add(text, [], [cue(origin, target, "control") for origin, target, _, _ in blocked])
+            text = word("block_enemy_lines" if enemy_lines else "block_lines", sliders=names(sliders))
+        add(text, [], [cue(origin, target, "control") for origin, target, _, _ in blocked],
+            tone="positive" if enemy_lines else "negative" if own_lines else "neutral")
     old_motifs = {(m["kind"], m["attacker"]["square"], m["front"]["square"], m["behind"]["square"])
                   for m in ray_motifs(before)}
     for motif in ray_motifs(after):

@@ -344,6 +344,20 @@
       "With {san}, {side} prevents {moves} {connector} {reason}",
       "{side} played {san}, making {moves} risky {connector} {reason}",
       "{side} played {san}, leaving {moves} risky {connector} {reason}"
+    ],
+    "block_enemy_line": [
+      "It also blocks the {line} for {sliders}.",
+      "It closes the {line} to {sliders}.",
+      "It cuts off the {line} for {sliders}.",
+      "The {line} is now blocked for {sliders}.",
+      "It also cuts off {sliders} along the {line}."
+    ],
+    "block_enemy_lines": [
+      "It also blocks lines for {sliders}.",
+      "It cuts off lines for {sliders}.",
+      "{sliders} lose access along their lines.",
+      "It closes lines for {sliders}.",
+      "Lines previously open to {sliders} are now blocked."
     ]
   }
 }

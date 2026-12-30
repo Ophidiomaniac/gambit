@@ -5,7 +5,7 @@ import type {InsightCue} from "./Board";
 
 type Kind = "opening" | "endgame" | "concept";
 export type StudyPosition = { fen: string; san: string | null; uci: string | null };
-type Slide = { title: string; text: string; position: number; move_ply?: number };
+type Slide = { title: string; text: string; position: number; move_ply?: number; cues?: unknown[] };
 type Chapter = { title: string; positions: StudyPosition[]; slides: Slide[] };
 type Study = { chapters: Chapter[]; read: number[] };
 
@@ -140,7 +140,10 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, chapterI
   return <div className="study-reader" ref={reader}>
     <div className="study-slide-progress"><span>{lessonTitle(chapter.title)}</span>
       <small>{slideIndex + 1} / {chapter.slides.length}</small></div>
-    <div className="study-slide" data-coach-speech={movePly === undefined ? "" : undefined} key={index + ":" + slideIndex}>
+    <div className="study-slide" data-coach-speech={movePly === undefined ? "" : undefined}
+      data-coach-source={movePly === undefined ? slide.text : undefined}
+      data-coach-cues={movePly === undefined && slide.cues ? JSON.stringify(slide.cues) : undefined}
+      key={index + ":" + slideIndex}>
       {movePly !== undefined && onCue ? (insight
         ? <BoardLesson key={path + ":" + index + ":" + movePly} data={insight} embedded locked
             memoryKey={"study:" + path + ":" + index + ":" + movePly} onCue={onCue}

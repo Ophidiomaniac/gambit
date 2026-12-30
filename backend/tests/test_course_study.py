@@ -198,3 +198,35 @@ def test_study_board_insight_uses_review_evidence(client, monkeypatch):
         assert client.post("/api/course-study/move-insight", json={"fen": before, "uci": "a1a8"}).status_code == 422
     finally:
         _board_study_step.cache_clear()
+
+
+def test_study_narration_cues_are_grounded_in_position():
+    from ml.curriculum.study_slides import study_text_cues
+    board = chess.Board()
+    for san in ("e4", "e5", "Bc4", "Nc6", "Qh5"):
+        board.push_san(san)
+    text = "The queen and bishop threaten f7 together. The black king is on e8."
+    cues = study_text_cues(board, text)
+    arrows = [arrow for cue in cues for arrow in cue["arrows"]]
+    assert {"from": "h5", "to": "f7", "kind": "attack"} in arrows
+    assert {"from": "c4", "to": "f7", "kind": "attack"} in arrows
+    assert any("e8" in cue["squares"] for cue in cues)
+    assert all(0 <= cue["start"] < cue["end"] <= len(text) for cue in cues)
+
+
+def test_opponent_blocked_line_uses_positive_framing(monkeypatch):
+    from ml.coaching import board_lesson
+    board = chess.Board()
+    for san in ("e4", "e5", "Bc4", "Nc6", "Qh5"):
+        board.push_san(san)
+    monkeypatch.setattr(board_lesson, "blocked_slider_lines",
+                        lambda before, after, move: [(chess.H5, chess.G6, chess.QUEEN, chess.WHITE)])
+    monkeypatch.setattr(board_lesson, "top_moves", lambda b: frozenset())
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda b: frozenset())
+    move = chess.Move.from_uci("g7g6")
+    after = board.copy()
+    frame = board_lesson.frame(after, move)
+    step = board_lesson.move_step(board, move, [frame], "played", board.turn, set())
+    blocked = [p for p in step["parts"] if "white queen" in p["text"].lower() and "diagonal" in p["text"]]
+    assert blocked and blocked[0]["tone"] == "positive"
+    assert not blocked[0]["text"].startswith("But ")
