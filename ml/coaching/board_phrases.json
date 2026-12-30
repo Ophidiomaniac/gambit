@@ -227,25 +227,25 @@
       "Lines previously open to {sliders} are now blocked."
     ],
     "pin": [
-      "The piece on {front} is pinned to the king on {back} by the piece on {attacker}.",
-      "The piece on {attacker} pins the piece on {front} to the king on {back}.",
-      "The king on {back} is shielded by the pinned piece on {front}, along the line from {attacker}.",
-      "The piece on {front} cannot leave the line from {attacker} without exposing the king on {back}.",
-      "Along the line from {attacker}, the piece on {front} is pinned to the king on {back}."
+      "{front_piece} is pinned to the king on {back} by {attacker_piece}.",
+      "{attacker_piece} pins {front_piece} to the king on {back}.",
+      "The king on {back} is shielded by {front_piece} along the line from {attacker_piece}.",
+      "{front_piece} cannot leave the line from {attacker_piece} without exposing the king on {back}.",
+      "Along the line from {attacker_piece}, {front_piece} is pinned to the king on {back}."
     ],
     "skewer": [
-      "The piece on {front} stands in front of {back} on the attack from {attacker}, a possible skewer.",
-      "The attack from {attacker} lines up {front} with {back}, creating a possible skewer.",
-      "A possible skewer runs from {attacker} through {front} to {back}.",
-      "The piece on {front} sits between {attacker} and {back} on the attack line.",
-      "From {attacker}, the attack reaches {front}, with {back} behind it."
+      "{front_piece} stands in front of {back_piece} on the attack from {attacker_piece}, a possible skewer.",
+      "The attack from {attacker_piece} lines up {front_piece} with {back_piece}, creating a possible skewer.",
+      "A possible skewer runs from {attacker_piece} through {front_piece} to {back_piece}.",
+      "{front_piece} sits between {attacker_piece} and {back_piece} on the attack line.",
+      "From {attacker_piece}, the attack reaches {front_piece}, with {back_piece} behind it."
     ],
     "relative_pin": [
-      "The piece on {front} shields the piece on {back} from the line on {attacker}, a relative pin candidate.",
-      "The line on {attacker} puts the piece on {front} in front of {back}, a relative pin candidate.",
-      "A possible relative pin links the line on {attacker} to {front} and {back}.",
-      "Moving the piece on {front} may expose the piece on {back} to {attacker}.",
-      "The piece on {attacker} lines up the pieces on {front} and {back} for a possible pin."
+      "{front_piece} shields {back_piece} from {attacker_piece}, creating a possible relative pin.",
+      "The line from {attacker_piece} runs through {front_piece} to {back_piece}.",
+      "Moving {front_piece} off the line may expose {back_piece} to {attacker_piece}.",
+      "A possible relative pin links {front_piece} and {back_piece} along the line from {attacker_piece}.",
+      "{attacker_piece} lines up {front_piece} with {back_piece} for a possible pin."
     ],
     "center": [
       "It gains central control of {squares}.",
@@ -358,6 +358,13 @@
       "{sliders} lose access along their lines.",
       "It closes lines for {sliders}.",
       "Lines previously open to {sliders} are now blocked."
+    ],
+    "continuation": [
+      "{side} follows with {san}.",
+      "{side} can then play {san}.",
+      "{side} answers with {san}.",
+      "That leaves {side} the option of {san}.",
+      "Next comes {san} for {side}."
     ]
   }
 }

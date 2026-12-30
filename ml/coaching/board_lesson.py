@@ -913,18 +913,20 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
         if not attacker_safe(after, chess.parse_square(a)):
             continue
         aa, ff, bb = map(chess.parse_square, (a, f, back))
+        described = dict(front_piece=piece_name(after, ff), back_piece=piece_name(after, bb),
+                         attacker_piece=piece_name(after, aa), front=f, back=back, attacker=a)
         if motif["kind"] == "absolute_pin":
             if not viable_capture(after, aa, ff, side):
                 continue
-            text = word("pin", front=f, back=back, attacker=a)
+            text = word("pin", **described)
         elif motif["kind"] == "skewer_candidate":
             if not exposed_target(after, aa, ff, bb, side):
                 continue
-            text = word("skewer", front=f, back=back, attacker=a)
+            text = word("skewer", **described)
         else:
             if not exposed_target(after, aa, ff, bb, side):
                 continue
-            text = word("relative_pin", front=f, back=back, attacker=a)
+            text = word("relative_pin", **described)
         marker = "skewer" if motif["kind"] == "skewer_candidate" else "pin"
         add(text, [aa, ff, bb], [cue(aa, ff, "attack")], [(ff, marker)])
     if dst in threatened and piece.piece_type != chess.KING:
@@ -1227,6 +1229,33 @@ def issue_context(step, before, move, label, reply=(), alternative=None, mate=No
     except (ValueError, TypeError):
         pass
 
+    # Some tactical observations already narrate the engine's first capture
+    # and recapture. Reuse that prefix rather than announcing it again.
+    covered = 0
+    mentioned_cursor = after.copy(stack=False)
+    existing = " ".join(part["text"] for part in step["parts"])
+    search_from = 0
+    for uci in list(reply or [])[:4]:
+        try:
+            candidate = chess.Move.from_uci(uci)
+        except (ValueError, TypeError):
+            break
+        if candidate not in mentioned_cursor.legal_moves:
+            break
+        who = color_name(mentioned_cursor.turn).capitalize()
+        notation = mentioned_cursor.san(candidate)
+        pattern = (r"\b" + who + r"\s+(?:can\s+(?:take|capture|recapture|answer|reply|play|make|take back)"
+                   r"|replies|responds|answers|plays|follows)\b[^.!?]{0,75}?(?<![\w])"
+                   + re.escape(notation) + r"(?![\w+#=])")
+        match = re.search(pattern, existing[search_from:])
+        if not match:
+            break
+        search_from += match.end()
+        covered += 1
+        mentioned_cursor.push(candidate)
+    first_in_step = covered > 0
+    if first_in_step:
+        first = None
     if step.get("silent"):
         step["parts"][0]["text"] = f"{mover} played {before.san(move)}."
     step["silent"] = False
@@ -1275,7 +1304,7 @@ def issue_context(step, before, move, label, reply=(), alternative=None, mate=No
             first_part["squares"] = list(dict.fromkeys(first_part["squares"] + squares))
     if plan:
         append_mate_plan(step, plan, first)
-    if not mate_for_responder and not plan and first:
+    if not mate_for_responder and not plan and (first or first_in_step):
         cursor = after.copy(stack=False)
         continuation = []
         for uci in list(reply or [])[:4]:
@@ -1291,11 +1320,11 @@ def issue_context(step, before, move, label, reply=(), alternative=None, mate=No
             cursor.push(candidate)
             continuation.append((side, san, candidate, tactical, cursor.is_checkmate()))
         if len(continuation) > 1 and any(x[3] for x in continuation[1:]):
-            for side, san, candidate, _, mate_move in continuation[1:]:
+            for n, (side, san, candidate, _, mate_move) in enumerate(continuation[max(1, covered):], start=max(1, covered)):
                 who = color_name(side).capitalize()
                 kind = "checkmate" if mate_move else "attack" if san.endswith("+") or "x" in san else "move"
                 arrow = cue(candidate.from_square, candidate.to_square, kind)
-                step["parts"].append({"text": f"{who} replies with {san}.",
+                step["parts"].append({"text": narrate("continuation", n - 1, side=who, san=san),
                                       "squares": [arrow["from"], arrow["to"]],
                                       "arrows": [arrow], "tone": "negative"})
     if alternative and not mate_for_responder:

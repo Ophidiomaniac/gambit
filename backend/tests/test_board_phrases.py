@@ -44,3 +44,34 @@ def test_every_template_formats_with_its_fields():
             for template in variants:
                 fields = {field: "sample" for _, field, _, _ in formatter.parse(template) if field}
                 assert template.format(**fields)
+
+
+def test_relative_pin_names_actual_pieces():
+    import chess
+    from ml.coaching.board_lesson import exploration_lesson
+    board = chess.Board("k7/8/8/6q1/3QP3/8/8/K7 b - - 0 1")
+    step = exploration_lesson(board.fen(), board.parse_san("Qg4").uci(), "Good")[0]
+    text = step["text"]
+    assert "white pawn on e4" in text
+    assert "white queen on d4" in text
+    assert "black queen on g4" in text
+    assert "the piece on" not in text.lower()
+
+
+def test_issue_context_does_not_repeat_an_already_explained_exchange():
+    import chess
+    from ml.coaching.board_lesson import issue_context
+    board = chess.Board()
+    for san in ("e4", "c5", "Nf3", "Nc6"):
+        board.push_san(san)
+    step = {"silent": False, "parts": [
+        {"text": "White played d4.", "squares": [], "arrows": []},
+        {"text": "Black can capture the pawn with cxd4. White can recapture with Nxd4.",
+         "squares": [], "arrows": []}]}
+    result = issue_context(step, board, board.parse_san("d4"), "Inaccuracy",
+                           ["c5d4", "f3d4", "g8f6", "b1c3"])["text"]
+    assert result.count("cxd4") == 1
+    assert result.count("Nxd4") == 1
+    assert "Nf6" in result and "Nc3" in result
+    assert "inaccuracy" in result
+    assert "replies with" not in result
