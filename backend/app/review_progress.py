@@ -11,6 +11,8 @@ class ReviewProgress:
         self.finished = 0
         self.inferred = 0
         self.search_depth = 0
+        self.insights_queued = 0
+        self.insights_finished = 0
 
     def scan(self, count):
         with self.lock:
@@ -20,6 +22,14 @@ class ReviewProgress:
         """Count a move once its final label has been assigned."""
         with self.lock:
             self.classified += 1
+
+    def queue_insight(self):
+        with self.lock:
+            self.insights_queued += 1
+
+    def finish_insight(self):
+        with self.lock:
+            self.insights_finished += 1
 
     def depth(self, depth):
         with self.lock:
@@ -49,6 +59,7 @@ class ReviewProgress:
     def snapshot(self):
         with self.lock:
             return {"scanned": self.scanned, "search_depth": self.search_depth, "moves_classified": self.classified, "moves_verified": self.classified,
+                    "insights_queued": self.insights_queued, "insights_finished": self.insights_finished,
                     "coach_queued": self.queued, "coach_inferred": self.inferred, "coach_finished": self.finished}
 
 

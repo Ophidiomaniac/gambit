@@ -18,9 +18,9 @@ function point(sq:string,flipped:boolean){
   const x=files.indexOf(sq[0]),y=8-Number(sq[1]);
   return flipped?[7-x+.5,7-y+.5]:[x+.5,y+.5];
 }
-export type InsightCue = {squares:string[];arrows:{from:string;to:string;label?:string;kind:"move"|"sacrifice"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"|"prevent"|"lost_control"|"threat"}[];
+export type InsightCue = {squares:string[];arrows:{from:string;to:string;label?:string;kind:"move"|"sacrifice"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"|"prevent"|"lost_control"|"hanging"|"threat"}[];
   markers?:{square:string;kind:"pin"|"fork"|"skewer"}[];fen:string};
-const insightColors={move:"#f09a3e",sacrifice:"#16b8b8",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5",prevent:"#f09a3e",lost_control:"#89949e",threat:"#ff705b"};
+const insightColors={move:"#f09a3e",sacrifice:"#16b8b8",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5",prevent:"#f09a3e",lost_control:"#89949e",hanging:"#718da8",threat:"#ff705b"};
 export type ArrowTheme = "stockfish" | "high" | "mine";
 const arrowColors:Record<ArrowTheme,string[]> = {
   stockfish:["#167a50","#27965f","#4fae75"],
@@ -56,7 +56,7 @@ function ExchangeLabel({from,to,label,flipped}:{from:string;to:string;label:stri
 }
 function ArrowCross({from,to,flipped}:{from:string;to:string;flipped:boolean}){
   const [x,y]=point(from,flipped),[tx,ty]=point(to,flipped);
-  const cx=x+(tx-x)*.64,cy=y+(ty-y)*.64,r=.13;
+  const cx=(x+tx)/2,cy=(y+ty)/2,r=.13;
   return <g stroke="#ed5058" strokeWidth=".075" strokeLinecap="round">
     <line x1={cx-r} y1={cy-r} x2={cx+r} y2={cy+r}/>
     <line x1={cx-r} y1={cy+r} x2={cx+r} y2={cy-r}/>
@@ -143,7 +143,7 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
     {(!!arrows.length||!!warningArrow||!!cue?.arrow||!!visibleInsight?.arrows.length)&&<svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
       {visibleInsight?.arrows.map((a,i)=><React.Fragment key={i}>
         <Arrow move={a.from+a.to} flipped={flipped} rank={0} color={insightColors[a.kind]} corner dashed={a.kind==="threat"}/>
-        {(a.kind==="prevent"||a.kind==="lost_control")&&<ArrowCross from={a.from} to={a.to} flipped={flipped}/>}
+        {(a.kind==="prevent"||a.kind==="lost_control"||a.kind==="hanging")&&<ArrowCross from={a.from} to={a.to} flipped={flipped}/>}
       </React.Fragment>)}
       {visibleInsight?.arrows.map((a,i)=>a.label&&<ExchangeLabel key={i} from={a.from} to={a.to} label={a.label} flipped={flipped}/>)}
       {visibleInsight?.markers?.map((m,i)=><TacticMarker key={i} {...m} flipped={flipped}/>)}

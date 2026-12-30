@@ -1,6 +1,6 @@
 """Move-sized, replayable board lessons. All claims originate in legal board states."""
 import chess
-from ml.coaching.prevention_engine import opponent_top_moves
+from ml.coaching.prevention_engine import opponent_top_moves, top_moves
 from ml.coaching.board_tactics import ray_motifs
 from ml.coaching.board_insights import (
     VALUE, color_name, piece_name, names, influence_allowed,
@@ -87,6 +87,7 @@ def blocked_slider_lines(before, after, move):
     if before.piece_at(blocked_at) is not None:
         return []
     blocked = []
+    ranked = {}
     for origin, piece in after.piece_map().items():
         if (origin == blocked_at or piece.piece_type not in (chess.BISHOP, chess.ROOK, chess.QUEEN)
                 or before.piece_at(origin) != piece or blocked_at not in before.attacks(origin)):
@@ -102,6 +103,23 @@ def blocked_slider_lines(before, after, move):
         if beyond not in before.attacks(origin):
             continue
         if after.color_at(beyond) == piece.color:
+            continue
+        # Every blocked slider ray needs a top-three move beyond the
+        # new blocker, including queen diagonals.
+        if piece.color not in ranked:
+            ranked[piece.color] = (top_moves(before) if piece.color == before.turn
+                                   else opponent_top_moves(before))
+        distance = max(abs(chess.square_file(blocked_at) - chess.square_file(origin)),
+                       abs(chess.square_rank(blocked_at) - chess.square_rank(origin)))
+        def beyond_blocker(uci):
+            candidate = chess.Move.from_uci(uci)
+            if candidate.from_square != origin:
+                return False
+            f = chess.square_file(candidate.to_square) - chess.square_file(origin)
+            r = chess.square_rank(candidate.to_square) - chess.square_rank(origin)
+            return (f * dr == r * df and f * df + r * dr > 0
+                    and max(abs(f), abs(r)) > distance)
+        if not any(beyond_blocker(uci) for uci in ranked[piece.color]):
             continue
         blocked.append((origin, blocked_at, piece.piece_type, piece.color))
     return sorted(blocked)
@@ -345,6 +363,38 @@ def sacrifice_in_line(before, path, evaluation):
     return {"reply": moves[1][0], "mate": mate_san, "recovered": recovered}
 
 
+def hanging_capture(board, square):
+    """Return a legal, material-winning capture with no immediate recapture."""
+    piece = board.piece_at(square)
+    if (not piece or piece.color == board.turn or piece.piece_type == chess.KING
+            or not board.is_attacked_by(board.turn, square)):
+        return None
+    candidates = []
+    for move in board.legal_moves:
+        if move.to_square != square or not board.is_capture(move):
+            continue
+        after = board.copy(stack=False)
+        after.push(move)
+        if any(reply.to_square == square and after.is_capture(reply) for reply in after.legal_moves):
+            continue
+        result = trade_line(board, move)
+        if result and result["score"] > 0:
+            candidates.append((result["score"], move))
+    return max(candidates, key=lambda item: item[0])[1] if candidates else None
+
+
+def insight_tone(text, arrows):
+    """Classify the consequence from the mover's perspective for transitions."""
+    if any(a["kind"] in ("lost_control", "hanging") for a in arrows):
+        return "negative"
+    if any(word in text.lower() for word in ("no longer controls", "is hanging", "loses control")):
+        return "negative"
+    if any(a["kind"] in ("attack", "defend", "prevent", "control", "trade_gain", "sacrifice")
+           for a in arrows) or any(word in text.lower() for word in ("attacks ", "protects ", "forks ", "prevents ")):
+        return "positive"
+    return "neutral"
+
+
 def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None, line_ply=0):
     side = before.turn
     src, dst = move.from_square, move.to_square
@@ -369,7 +419,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
               "arrows": [cue(src, dst, "sacrifice" if sacrifice else "move")]}]
     def add(text, squares, arrows, markers=None):
         part = {"text": text, "squares": list(dict.fromkeys(chess.square_name(s) for s in squares)),
-                "arrows": arrows}
+                "arrows": arrows, "tone": insight_tone(text, arrows)}
         if markers:
             part["markers"] = [{"square": chess.square_name(s), "kind": kind} for s, kind in markers]
         parts.append(part)
@@ -481,8 +531,16 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                 if key in trade_seen:
                     continue
                 trade_seen.add(key)
-                text = exchange_sentences([(turn, san_move) for turn, san_move, _, _, _ in captures],
-                                          trade["score"], side)
+                # This capture was evaluated with the mover given a later
+                # turn. The opponent is actually to move now; never narrate
+                # that hypothetical capture as the immediate reply.
+                first_side, first_san, _, _, _ = captures[0]
+                text = (f"{subject} attacks {piece_name(after, target)}. "
+                        f"If {first_side} gets another turn to play {first_san}")
+                for i, (turn, san_move, _, _, _) in enumerate(captures[1:]):
+                    text += (f", {turn} can reply with {san_move}" if i == 0
+                             else f", then {turn} can play {san_move}")
+                text += f", leaving {exchange_result(trade['score'], side)}."
                 add(text, [sq for _, _, a, z, _ in captures for sq in (a, z)],
                     [cue(a, z, k, j+1) for j, (_, _, a, z, k) in enumerate(captures)])
             elif len(viable) < 2:
@@ -573,6 +631,29 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
             if lost:
                 add(f"From its new square, the piece no longer controls {names([chess.square_name(s) for s in lost[:4]])}.",
                     lost[:4], [cue(src, s, "lost_control") for s in lost[:4] if s != src])
+    # Include newly exposed pieces, including stationary pieces uncovered by
+    # the move. A hanging piece must be legally capturable without a recapture.
+    prior = before.copy(stack=False)
+    prior.turn = not side
+    prior.ep_square = None
+    for target, friendly in sorted(after.piece_map().items()):
+        if friendly.color != side or friendly.piece_type == chess.KING:
+            continue
+        capture = hanging_capture(after, target)
+        if not capture:
+            continue
+        old_square = src if target == dst else target
+        if (prior.is_valid() and prior.piece_at(old_square) == friendly
+                and hanging_capture(prior, old_square)):
+            continue
+        # The moved-piece capture is already covered below; mark that
+        # explanation as hanging there to avoid repeating it.
+        if target == dst:
+            continue
+        opponent = color_name(not side).capitalize()
+        add(f"The {chess.piece_name(friendly.piece_type)} on {chess.square_name(target)} is hanging. "
+            f"{opponent} can take it with {after.san(capture)}.",
+            [capture.from_square, target], [cue(capture.from_square, target, "hanging")])
     blocked = blocked_slider_lines(before, after, move)
     if blocked:
         sliders = [f"the {color_name(color)} {chess.piece_name(kind)} on {chess.square_name(origin)}"
@@ -666,11 +747,16 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                 else:
                     text = exchange_sentences([(mover, notation) for mover, notation, _, _, _ in sequence],
                                               -net, side)
+                hanging = hanging_capture(after, dst)
+                if hanging and hanging == reply:
+                    text = (f"The {chess.piece_name(piece.piece_type)} on {chess.square_name(dst)} is hanging. "
+                            f"{color_name(not side).capitalize()} wins material with {after.san(reply)}.")
                 arrows = [cue(src, dst, "sacrifice" if sacrifice else "move", 1 if starts_exchange else None)]
                 squares = [src, dst]
                 for i, (_, _, _, source, target) in enumerate(sequence):
                     mover_side = (not side) if i % 2 == 0 else side
-                    kind = ("attack" if len(sequence) == 1 and not starts_exchange else
+                    kind = ("hanging" if hanging and i == 0 and hanging == reply else
+                            "attack" if len(sequence) == 1 and not starts_exchange else
                             "trade_even" if net == 0 else
                             "trade_gain" if mover_side == (not side if net > 0 else side) else "trade_reply")
                     squares.extend([source, target])
@@ -697,6 +783,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                        f"{move_intro(name, san, line_ply)}, opening " + detail)
             parts[0] = {"text": opening, "squares": list(dict.fromkeys(parts[0]["squares"] + first["squares"])),
                         "arrows": parts[0]["arrows"] + first["arrows"]}
+            parts[0]["tone"] = first.get("tone", "positive")
             parts.pop(1)
         elif first["text"].startswith(("The move blocks the ", "The move blocks lines for ")):
             detail = first["text"].replace("The move blocks ", "", 1)
@@ -704,6 +791,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                        f"{move_intro(name, san, line_ply)}, blocking " + detail)
             parts[0] = {"text": opening, "squares": list(dict.fromkeys(parts[0]["squares"] + first["squares"])),
                         "arrows": parts[0]["arrows"] + first["arrows"]}
+            parts[0]["tone"] = first.get("tone", "neutral")
             parts.pop(1)
         elif verb:
             detail = first["text"][3:]
@@ -714,9 +802,18 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
                 opening = f"{move_intro(name, san, line_ply)}, the {chess.piece_name(piece.piece_type)} " + detail
             parts[0] = {"text": opening, "squares": list(dict.fromkeys(parts[0]["squares"] + first["squares"])),
                         "arrows": parts[0]["arrows"] + first["arrows"]}
+            parts[0]["tone"] = first.get("tone", "positive")
             if first.get("markers"):
                 parts[0]["markers"] = first["markers"]
             parts.pop(1)
+    for i, part in enumerate(parts):
+        if i and part["text"].startswith("The move blocks "):
+            previous = parts[i-1]
+            tone = previous.get("tone") or insight_tone(previous["text"], previous["arrows"])
+            if tone == "positive":
+                part["text"] = "But the move blocks " + part["text"][len("The move blocks "):]
+            elif tone == "negative":
+                part["text"] = "Also the move blocks " + part["text"][len("The move blocks "):]
     for part in parts[1:]:
         if part["text"].startswith("If "):
             part["text"] = "Then, if " + part["text"][3:].replace(" plays ", " responds with ", 1)
@@ -828,7 +925,8 @@ def build_lesson(move, human_lines=()):
                 old_frames.append(frame(undo_board, m))
             undo = [old_frames[:i] for i in range(len(old_frames)-1, common-1, -1)]
             prefix = "The lines are the same up to this position. " if common else ""
-            intro = "Let's look at the " + heading.lower() + "."
+            intro = ("Let's look at what you should have played." if section == "alternative"
+                     else "Let's look at the " + heading.lower() + ".")
             steps.append({"type": "breather", "heading": heading, "frames": list(frames), "undo": undo,
                           "text": prefix + intro, "parts": []})
         for u in path[common:]:
@@ -850,7 +948,7 @@ def build_lesson(move, human_lines=()):
                              and len(frames)-1 == brilliant[1][0] else None)
                 step = move_step(b, candidate, frames, section, root.turn,
                                  set() if section == "brilliant" else trade_seen, highlight,
-                                 line_ply=len(frames)-1-common)
+                                 line_ply=len(frames)-1)
                 step["heading"] = "Move analysis" if section == "played" and len(frames) == 1 else heading
                 steps.append(step)
                 seen.setdefault(key, len(steps))

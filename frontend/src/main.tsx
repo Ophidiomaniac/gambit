@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { post, type Position, type BoardInfo, type Game, type Analysis } from "./api";
 import { Board, squares, type ArrowTheme, type InsightCue } from "./Board";
 import { SelfBoardInsights } from "./SelfBoardInsights";
+import { clearSelfBoardLessonMemory } from "./BoardLesson";
 import { streamHumanLines, type HumanMode, type HumanResult } from "./humanEngine";
 import { Piece } from "./Piece";
 import { Icon } from "./Icon";
@@ -59,6 +60,14 @@ function App(){
   const [flipped,setFlipped]=useState(false),[analysis,setAnalysis]=useState<Analysis|null>(null);
   const [busy,setBusy]=useState(false),[playing,setPlaying]=useState(false);
   const [arrows,setArrows]=useState(true),[muted,setMuted]=useState(false);
+  const [boardInsights,setBoardInsights]=useState(()=>{
+    try{return localStorage.getItem("gambit-board-insights")!=="off"}catch{return true}
+  });
+  function toggleBoardInsights(enabled:boolean){
+    setBoardInsights(enabled);
+    if(!enabled)setSelfCue(null);
+    try{localStorage.setItem("gambit-board-insights",enabled?"on":"off")}catch{/* optional */}
+  }
   const [arrowEngine,setArrowEngine]=useState<ArrowTheme>("stockfish");
   const [human,setHuman]=useState<Partial<Record<HumanMode,HumanResult>>>({});
   const [humanErrors,setHumanErrors]=useState<Partial<Record<HumanMode,string>>>({});
@@ -67,6 +76,7 @@ function App(){
   const [draft,setDraft]=useState<string|null>(null),[tool,setTool]=useState("move");
   const [notice,setNotice]=useState("");
   const [selfCue,setSelfCue]=useState<InsightCue|null>(null);
+  const [insightRun,setInsightRun]=useState(0);
   const playback=useRef(0),previous=useRef(start.fen),soundOff=useRef(false);
   const analysisFen=useRef<string|null>(null);
   const pendingQuality=useRef<{fen:string;beforeFen:string;uci:string;before:Analysis;depth:number}|null>(null);
@@ -258,6 +268,7 @@ function App(){
         <section className="board-area">
           <div className="row"><span className="pill">{draft!==null?"Position editor":fen===empty?"Empty board":(info?.turn==="black"?"Black":"White")+" to move"}</span>
             <div className="actions"><label className="switch"><input type="checkbox" checked={arrows} onChange={e=>setArrows(e.target.checked)}/> <span>Show lines</span></label>
+              <label className="switch" title="Generate coach insights for board analysis"><input type="checkbox" checked={boardInsights} onChange={e=>toggleBoardInsights(e.target.checked)}/> <span>Board insights</span></label>
               <button className="icon-control" onClick={()=>setFlipped(!flipped)} title="Flip board"><Icon name="flip"/> <span>Flip</span></button>
               <button className="icon-control" aria-label={muted?"Enable sound":"Mute sound"} title={muted?"Sound off":"Sound on"} onClick={()=>{setMuted(!muted);unlockAudio()}}><Icon name={muted?"muted":"sound"}/></button></div></div>
           <div className="board-with-eval">
@@ -269,7 +280,7 @@ function App(){
             </div>
             <Board fen={fen} info={info} flipped={flipped} selected={selected}
               last={draft===null?positions[index].uci:null} onSelect={select} onMove={move}
-              insightCue={selfCue} arrows={arrows&&draft===null&&!selfCue?selectedLines.map(l=>l.uci[0]).filter(Boolean):[]} arrowTheme={arrowEngine} badge={draft===null&&positions[index]?.quality&&positions[index]?.uci
+              insightCue={boardInsights?selfCue:null} arrows={arrows&&draft===null&&(!boardInsights||!selfCue)?selectedLines.map(l=>l.uci[0]).filter(Boolean):[]} arrowTheme={arrowEngine} badge={draft===null&&positions[index]?.quality&&positions[index]?.uci
                 ? {square:positions[index].uci!.slice(2,4),label:positions[index].quality!}:null} badgeAtEdge free={draft!==null}/>
           </div>
         {!!promote.length&&<PromotionDialog moves={promote} fen={fen} onChoose={m=>void play([m])} onCancel={()=>setPromote([])}/>}
@@ -342,7 +353,7 @@ function App(){
             })}
             {draft!==null&&<p className="engine-message">Apply a valid position to analyse.</p>}
           </section>
-          {view==="analysis"&&draft===null&&<SelfBoardInsights fen={fen}
+          {view==="analysis"&&draft===null&&boardInsights&&<SelfBoardInsights key={insightRun} fen={fen}
             previous={index>0?positions[index-1]?.fen:undefined} played={positions[index]?.uci??undefined}
             onCue={setSelfCue}/>}
           <section className="card history-card"><div className="row"><h2>Move history</h2>
@@ -350,7 +361,8 @@ function App(){
               <button title="Go to the start of the current move history" disabled={index===0&&draft===null} onClick={()=>{
                 setDraft(null);go(0);
               }}>Start</button>
-              <button title="Restore the original game and go to its start" disabled={!branched&&index===0&&draft===null} onClick={()=>{
+              <button title="Restore the original game and reset board insight narration" onClick={()=>{
+                clearSelfBoardLessonMemory();setInsightRun(n=>n+1);setSelfCue(null);
                 pendingQuality.current=null;stop();setDraft(null);setPositions(original);setIndex(0);setError("");
               }}>Restore</button>
             </div>

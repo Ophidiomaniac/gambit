@@ -275,3 +275,11 @@ main,.topbar{padding-inline:15vw}
 .review-notice { display:flex; align-items:center; gap:10px; padding:12px; border:1px solid #456859; border-radius:12px; background:#20342d; color:#e8f5ef; box-shadow:0 5px 20px #0006; }
 .review-notice p { margin:3px 0 0; font-size:13px; }
 .review-notice button { padding:5px 9px; font-size:12px; flex:none; }
+
+.coach-preparation progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  accent-color: #69d6b5;
+  margin: 6px 0 10px;
+}

@@ -13,11 +13,27 @@ function seen(key:string){
   try{return localStorage.getItem(key)==="1"||sessionStorage.getItem(key)==="1"}catch{return false}
 }
 function remember(key:string){try{localStorage.setItem(key,"1")}catch{/* optional */}}
+
+// Keep self-analysis narration markers separate from reviews and lessons.
+export function clearSelfBoardLessonMemory(){
+  for(const storage of ["localStorage","sessionStorage"] as const){
+    try{
+      const store=window[storage];
+      const keys=Array.from({length:store.length},(_,i)=>store.key(i));
+      keys.forEach(key=>{
+        if(key&&(key.startsWith("gambit-board-read:self:")||
+          key.startsWith("gambit-coach-countdown:self:")))store.removeItem(key);
+      });
+    }catch{/* optional */}
+  }
+}
 function hash(text:string){
   let n=2166136261;
   for(let i=0;i<text.length;i++)n=Math.imul(n^text.charCodeAt(i),16777619);
   return (n>>>0).toString(36);
 }
+
+
 
 export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false,atActual=true}:{
   data:BoardLessonData;locked?:boolean;onReturn?:()=>void;previewReset?:number;
@@ -27,6 +43,11 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   const [index,setIndex]=useState(0),[part,setPart]=useState(0),[showing,setShowing]=useState(false);
   const [hover,setHover]=useState<number|null>(null),[finished,setFinished]=useState(false);
   const [visible,setVisible]=useState(0);
+  const [narratedKey,setNarratedKey]=useState<string|null>(null),[frameReadyKey,setFrameReadyKey]=useState<string|null>(null);
+  // A review move owns its narration session. Changing the recorded move
+  // remounts this component, so revisiting it narrates again.
+  const [session]=useState(()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():Date.now()+"-"+Math.random());
+  const visited=useRef(new Set<string>());
   const [countdown,setCountdown]=useState<number|null>(null);
   const autoStopped=useRef(false);
   const visits=useRef<{key:string;first:boolean}>({key:"",first:false});
@@ -41,21 +62,22 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     return {...current,text:withoutLabels(current.text),
       parts:current.parts.map(p=>({...p,text:withoutLabels(p.text)}))};
   },[data,index]);
-  const key="gambit-board-read:"+hash(memoryKey+"|"+index+"|"+(step?.text??"")+"|"+(step?.frames.at(-1)?.fen??""));
+  const scope=memoryKey.startsWith("self:")?"self:":"";
+  const key="gambit-board-read:"+scope+hash(memoryKey+"|"+index+"|"+(step?.text??"")+"|"+(step?.frames.at(-1)?.fen??""));
   // Mark a step on entry, even if the user leaves before narration finishes.
   if(visits.current.key!==key){
-    visits.current={key,first:!seen("gambit-coach-countdown:"+key)};
+    visits.current={key,first:autoAdvance?!visited.current.has(key):!seen("gambit-coach-countdown:"+scope+key)};
   }
   useEffect(()=>{
-    remember("gambit-coach-countdown:"+key);
+    if(!autoAdvance)remember("gambit-coach-countdown:"+scope+key);
   },[key]);
   useEffect(()=>{
     if(!step)return;
-    const done=seen(key);
-    // Opening a step consumes its automatic narration, even if we leave early.
-    remember(key);
+    const done=autoAdvance?visited.current.has(key):seen(key);
+    // Opening a step consumes its automatic narration for this move session.
+    if(autoAdvance)visited.current.add(key);else remember(key);
     speaking.current=false;completed.current=done;setShowing(false);setHover(null);setPart(0);
-    setFinished(done);setVisible(done?step.text.length:0);
+    setFinished(done);setNarratedKey(done?key:null);setVisible(done?step.text.length:0);
     let timer:ReturnType<typeof setTimeout>|undefined, interval:ReturnType<typeof setInterval>|undefined;
     if(!done){
       // Speech drives the reveal when available. This also covers muted or
@@ -72,25 +94,29 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
             idx++;setPart(idx);wait=9;
           }
           if(count>=step.text.length){
-            clearInterval(interval);completed.current=true;setFinished(true);remember(key);
+            clearInterval(interval);completed.current=true;setFinished(true);setNarratedKey(key);if(!autoAdvance)remember(key);
           }
         },55);
       },1200);
     }
     return ()=>{clearTimeout(timer);clearInterval(interval)};
   },[key]);
+  const frameAllowed=step?.type!=="breather"||narratedKey===key;
   useEffect(()=>{
-    if(!step)return;
+    if(!step||!frameAllowed)return;
     let timer:ReturnType<typeof setTimeout>|undefined,cancelled=false;
     const undo=step.undo??[];
     function advance(i:number){
       if(cancelled)return;
       if(i<undo.length){callbacks.current.onFrame?.(undo[i]);timer=setTimeout(()=>advance(i+1),1000);}
-      else callbacks.current.onFrame?.(step.frames);
+      else {
+        callbacks.current.onFrame?.(step.frames);
+        if(step.type==="breather")setFrameReadyKey(key);
+      }
     }
     advance(0);
     return ()=>{cancelled=true;clearTimeout(timer);callbacks.current.onCue(null)};
-  },[key]);
+  },[key,frameAllowed]);
   useEffect(()=>{setShowing(false);setIndex(0)},[previewReset]);
   useEffect(()=>{
     if(!step)return;
@@ -116,7 +142,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       const d=(e as CustomEvent<{element:Element;index:number;end:number}>).detail;
       if(!d||!root.current?.contains(d.element))return;
       stopAnimation();
-      speaking.current=true;completed.current=false;setFinished(false);setHover(null);
+      speaking.current=true;completed.current=false;setFinished(false);setNarratedKey(null);setHover(null);
       from=d.index;limit=d.end;revealed=d.index;started=performance.now();
       setVisible(d.index);choose(d.index);
       animation=requestAnimationFrame(tick);
@@ -128,17 +154,19 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       reveal(d.index);
     }
     function complete(e:Event){
-      const d=(e as CustomEvent<{element:Element}>).detail;
+      const d=(e as CustomEvent<{element:Element;interrupted?:boolean}>).detail;
       if(!d||!root.current?.contains(d.element))return;
       stopAnimation();
-      speaking.current=false;completed.current=true;setVisible(step.text.length);setFinished(true);remember(key);
+      speaking.current=false;completed.current=true;setVisible(step.text.length);setFinished(true);
+      if(!d.interrupted)setNarratedKey(key);
+      if(!autoAdvance)remember(key);
     }
     function interrupt(e:Event){
       const d=(e as CustomEvent<{targets:Element[]}>).detail;
       if(!d?.targets.some(el=>root.current?.contains(el)))return;
       stopAnimation();
       speaking.current=false;completed.current=true;
-      setVisible(step.text.length);setFinished(true);setHover(null);remember(key);
+      setVisible(step.text.length);setFinished(true);setHover(null);if(!autoAdvance)remember(key);
     }
     window.addEventListener("gambit-coach-interrupt",interrupt);
     window.addEventListener("gambit-coach-speech-start",start);
@@ -160,12 +188,13 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   },[step,part,hover,finished,showing]);
   useEffect(()=>{
     setCountdown(null);
-    if(!autoAdvance||!finished||showing||locked||index>=data.steps.length-1||
+    if(!autoAdvance||!finished||(step?.type==="breather"&&frameReadyKey!==key)||showing||locked||index>=data.steps.length-1||
        autoStopped.current||!visits.current.first)return;
     const board=root.current;
     if(board?.matches(":hover")){autoStopped.current=true;return;}
-    const deadline=Date.now()+3000;
-    setCountdown(3);
+    const duration=step?.type==="breather"?2000:3000;
+    const deadline=Date.now()+duration;
+    setCountdown(duration/1000);
     function cancel(){
       autoStopped.current=true;setCountdown(null);
       clearInterval(tick);clearTimeout(advance);
@@ -174,7 +203,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     const tick=setInterval(()=>setCountdown(Math.max(1,Math.ceil((deadline-Date.now())/1000))),100);
     const advance=setTimeout(()=>{
       clearInterval(tick);setCountdown(null);setIndex(i=>Math.min(i+1,data.steps.length-1));
-    },3000);
+    },duration);
     document.addEventListener("pointerdown",cancel,true);
     document.addEventListener("click",cancel,true);
     board?.addEventListener("pointerenter",hoverBoard);
@@ -184,7 +213,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       document.removeEventListener("click",cancel,true);
       board?.removeEventListener("pointerenter",hoverBoard);
     };
-  },[autoAdvance,finished,showing,locked,index,key,data.steps.length]);
+  },[autoAdvance,finished,showing,locked,index,key,frameReadyKey,step?.type,data.steps.length]);
   function go(n:number){
     if(showing||locked)return;
     setIndex(Math.max(0,Math.min(n,data.steps.length-1)));
@@ -195,7 +224,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       {autoAdvance&&step.heading&&<span className="coach-step-heading">{step.heading}
         {step.line_step&&step.line_total? <small className="coach-line-count">{step.line_step} / {step.line_total}</small>:null}</span>}</h2>
     <div ref={root}><p key={key} className="lesson-content coach-writing-board board-lesson-chalk"
-      data-coach-speech data-coach-source={step.text} data-coach-skip={finished?"true":undefined}
+      data-coach-speech data-coach-identity={autoAdvance?("review:"+session+":"+key):step.type==="breather"?key:undefined} data-coach-source={step.text} data-coach-skip={finished?"true":undefined}
       data-coach-segments={JSON.stringify(step.parts.length?step.parts.map(p=>p.text):[step.text])}>
       <span ref={chalk} className={"coach-writing-window"+(finished?" finished":"")}><span className="coach-writing-page">
         {step.parts.length?step.parts.map((p,i)=>{

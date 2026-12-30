@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.classification import CLASSIFIER_VERSION, classify, score_data, accuracy_percent
 from app.database import get_db
 from app.models import Activity, AnalyzedMove, Game, GameAnalysis, utcnow
-from app.study_models import CoachPosition, StudyLine
+from app.study_models import BoardObservation, CoachPosition, StudyLine
 from ml.coaching import ratings, study, adaptive, board_insights
 from ml.coaching.learner import owner_colour
 from app.review_pipeline import analyse_game, worker_count
@@ -125,6 +125,11 @@ def run_review(run_id, db_engine):
             colour = owner_colour(db, game)
             db.commit()
             futures = {}
+            from app import board_observations
+            insight_futures = {}
+            from ml.human import maia
+            from ml.coaching import human_steps
+            insight_rating = human_steps.current_rating(db) if colour and maia.status()["available"] else None
             progress = review_progress.start(run_id)
             coach_workers = worker_count("GAMBIT_COACH_WORKERS", 16, 24)
             format_workers = worker_count("GAMBIT_FORMAT_WORKERS", 4, 24)
@@ -154,10 +159,19 @@ def run_review(run_id, db_engine):
                 def on_move(row, following):
                     cancel.check()
                     progress.classify()
-                    if row.label.lower() in study.COACHED_LABELS and board_insights.use_language_model(settings.get("coach_mode", "board"), row):
-                        snapshot = SimpleNamespace(**{key: getattr(row, key) for key in (
-                            "ply", "fen_before", "fen_after", "san", "uci", "colour", "move_number",
-                            "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")})
+                    if row.label.lower() not in study.COACHED_LABELS:
+                        return
+                    snapshot = SimpleNamespace(**{key: getattr(row, key) for key in (
+                        "ply", "fen_before", "fen_after", "san", "uci", "colour", "move_number",
+                        "before_score", "after_score", "lines", "after_lines", "label", "cp_loss", "forced")})
+                    progress.queue_insight()
+                    observation = board_observations.submit(snapshot, colour, insight_rating, cancel)
+                    insight_futures[observation] = row.ply
+                    def insight_done(f):
+                        if not f.cancelled() and f.exception() is None:
+                            progress.finish_insight()
+                    observation.add_done_callback(insight_done)
+                    if board_insights.use_language_model(settings.get("coach_mode", "board"), row):
                         progress.queue_coach()
                         def infer_if_active(snapshot=snapshot):
                             cancel.check()
@@ -179,6 +193,14 @@ def run_review(run_id, db_engine):
                 run.settings = {**run.settings, "study_built": False, "phase": "coaching",
                                 "record_review": True, "adaptive": stats}
                 db.commit()
+                # The engine can finish while observations are still being prepared.
+                # Publish each completed observation without blocking the other workers.
+                for future in as_completed(insight_futures):
+                    cancel.check()
+                    data = future.result()
+                    db.add(BoardObservation(analysis_id=run_id, ply=insight_futures[future],
+                                            version=board_observations.VERSION, data=data))
+                    db.commit()
                 study.build_positions(db, run_id)
                 study.mark_board_ready(db, run_id, run.settings.get("coach_mode", "board"))
                 run.settings = {**run.settings, "study_built": True}
@@ -205,7 +227,8 @@ def run_review(run_id, db_engine):
             run = db.get(GameAnalysis, run_id)
             if run:
                 has_previous = db.scalar(select(AnalyzedMove.ply).where(AnalyzedMove.analysis_id == run_id).limit(1))
-                run.status = "complete" if has_previous else "failed"
+                run.status = ("coach_failed" if run.settings.get("phase") == "coaching"
+                              else "complete" if has_previous else "failed")
                 run.error = str(exc)[:500]
                 run.finished_at = utcnow()
                 db.commit()
@@ -224,6 +247,7 @@ def finish_review_job(run_id, bind):
                 db.execute(delete(CoachLesson).where(CoachLesson.thread_id.in_(threads)))
                 db.execute(delete(CoachMessage).where(CoachMessage.thread_id.in_(threads)))
                 db.execute(delete(CoachThread).where(CoachThread.analysis_id == run_id))
+                db.execute(delete(BoardObservation).where(BoardObservation.analysis_id == run_id))
                 db.execute(delete(CoachPosition).where(CoachPosition.analysis_id == run_id))
                 db.execute(delete(StudyLine).where(StudyLine.analysis_id == run_id))
                 db.execute(delete(AnalyzedMove).where(AnalyzedMove.analysis_id == run_id))
@@ -264,6 +288,8 @@ def finish_coaching(run_id, bind, record_review=False, cancel=None):
             run = db.get(GameAnalysis, run_id)
             if not run:
                 return
+            from app import board_observations
+            board_observations.prepare_missing(db, run_id, review_progress.current(run_id), cancel)
             study.build_positions(db, run_id)
             study.mark_board_ready(db, run_id, run.settings.get("coach_mode", "llm"))
             run.settings = {**run.settings, "study_built": True, "phase": "coaching"}
@@ -328,6 +354,57 @@ def retry_coaching_task(run_id, bind):
         finish_review_job(run_id, bind)
 
 
+def prepare_board_task(run_id, bind):
+    cancel = review_progress.cancellation(run_id)
+    progress = review_progress.start(run_id)
+    try:
+        from app.board_observations import prepare_missing
+        with Session(bind) as db:
+            run = db.get(GameAnalysis, run_id)
+            prepare_missing(db, run_id, progress, cancel)
+            run.status, run.error = "complete", None
+            run.settings = {**run.settings, "phase": "complete"}
+            db.commit()
+    except review_progress.ReviewCancelled:
+        # Preparing an older review must never discard its saved engine work.
+        with Session(bind) as db:
+            run = db.get(GameAnalysis, run_id)
+            if run:
+                run.status, run.error = "complete", None
+                run.settings = {**run.settings, "phase": "complete"}
+                db.commit()
+    except Exception:
+        logging.getLogger(__name__).exception("Board preparation failed for %s", run_id)
+        with Session(bind) as db:
+            run = db.get(GameAnalysis, run_id)
+            if run:
+                run.status, run.error = "coach_failed", "Board preparation failed. Retry coaching."
+                db.commit()
+    finally:
+        review_progress.finish_cancel(run_id)
+        review_progress.remove(run_id)
+
+
+@router.post("/{run_id}/board/prepare", status_code=202)
+def prepare_board(run_id: int, tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    run = db.get(GameAnalysis, run_id)
+    if not run or not engine_ready(run):
+        raise HTTPException(404, "Completed engine analysis not found")
+    if run.status not in ("complete", "coach_failed") or not review_progress.try_register_cancel(run_id):
+        raise HTTPException(409, "Review is already running")
+    try:
+        run.status, run.error = "running", None
+        run.settings = {**run.settings, "phase": "coaching", "study_built": True}
+        db.commit()
+        result = run_data(run)
+        tasks.add_task(dispatch_review, prepare_board_task, run_id, db.get_bind())
+        return result
+    except Exception:
+        review_progress.finish_cancel(run_id)
+        db.rollback()
+        raise
+
+
 @router.post("/{run_id}/coach/prepare", status_code=202)
 def prepare_coaching(run_id: int, tasks: BackgroundTasks, db: Session = Depends(get_db)):
     run = db.get(GameAnalysis, run_id)
@@ -372,6 +449,7 @@ def run_data(run):
 
 
 def clear_generated(db, run_id):
+    db.execute(delete(BoardObservation).where(BoardObservation.analysis_id == run_id))
     db.execute(delete(CoachPosition).where(CoachPosition.analysis_id == run_id))
     db.execute(delete(StudyLine).where(StudyLine.analysis_id == run_id, StudyLine.kind != "user"))
 
@@ -473,7 +551,12 @@ def review_detail(run_id: int, db: Session = Depends(get_db)):
     result["moves"] = []
     result["branches"] = []
     result["coaching"] = {}
+    result["board_observations"] = {}
     if engine_ready(run):
+        from app.board_observations import VERSION
+        observations = list(db.scalars(select(BoardObservation).where(BoardObservation.analysis_id == run_id)))
+        result["board_observations"] = {str(o.ply): o.data for o in observations}
+        result["board_insights_outdated"] = any(o.version != VERSION for o in observations)
         prepare_study(db, run)
         result["branches"] = [study.line_data(line) for line in db.scalars(
             select(StudyLine).where(StudyLine.analysis_id == run_id).order_by(StudyLine.id))]
@@ -529,32 +612,18 @@ def review_board_insights(run_id: int, ply: int, human: bool = False, board_only
         if not move:
             raise CoachError(404, "Move not found")
         run = db.get(GameAnalysis, run_id)
-        mode = (run.settings or {}).get("coach_mode", "board")
-        from ml.coaching import board_lesson, human_steps
-        game = db.get(Game, run.game_id)
-        learner = owner_colour(db, game) if game else None
-        is_learner_move = learner is not None and move.colour == learner
         if move.label.lower() not in study.COACHED_LABELS:
             return {"steps": [], "use_llm": False, "human_available": False}
-        human_lines = []
-        if human and is_learner_move and move.label.lower() in study.COACHED_LABELS:
-            from ml.human import maia
-            if maia.status()["available"]:
-                elo = human_steps.current_rating(db)
-                for rating, title in ((2600, "a high-rated player"), (elo, "a player near your rating")):
-                    try:
-                        options = maia.predict(move.fen_before, rating, rating, count=1)["moves"]
-                        if options:
-                            path = human_steps.continuation(move.fen_before, options[0]["uci"], rating)
-                            human_lines.append((title, path))
-                    except CoachError:
-                        pass
-        use_llm = False if board_only or not is_learner_move else board_insights.use_language_model(mode, move)
-        from ml.human import maia
-        steps = (board_lesson.quick_lesson(move.fen_before, move.uci) if not is_learner_move
-                 else [] if use_llm else board_lesson.build_lesson(move, human_lines))
-        return {"steps": steps, "use_llm": use_llm,
-                "human_available": is_learner_move and maia.status()["available"]}
+        mode = (run.settings or {}).get("coach_mode", "board")
+        use_llm = (not board_only and move.colour == owner_colour(db, db.get(Game, run.game_id))
+                   and board_insights.use_language_model(mode, move))
+        if use_llm:
+            return {"steps": [], "use_llm": True, "human_available": False}
+        from app.board_observations import VERSION
+        cached = db.get(BoardObservation, (run_id, ply))
+        if cached:
+            return cached.data
+        return {"steps": [], "use_llm": False, "human_available": False, "preparing": True}
     except CoachError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 

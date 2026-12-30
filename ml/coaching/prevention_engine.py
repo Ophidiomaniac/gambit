@@ -25,6 +25,17 @@ def _top_three(fen):
             return frozenset(info["pv"][0].uci() for info in infos if info.get("pv"))
 
 
+def top_moves(board):
+    """Return the engine's top three legal moves, or no claims if unavailable."""
+    if board.is_game_over() or not board.is_valid() or not board.legal_moves.count():
+        return frozenset()
+    try:
+        return _top_three(board.fen())
+    except (OSError, chess.engine.EngineError, TimeoutError) as exc:
+        _log.warning("Move ranking unavailable: %s", exc)
+        return frozenset()
+
+
 def opponent_top_moves(before):
     """Rank the other side after a null move, with en passant expired.
 
@@ -37,8 +48,4 @@ def opponent_top_moves(before):
     passed.push(chess.Move.null())
     if not passed.is_valid() or not passed.legal_moves.count():
         return frozenset()
-    try:
-        return _top_three(passed.fen())
-    except (OSError, chess.engine.EngineError, TimeoutError) as exc:
-        _log.warning("Prevention analysis unavailable: %s", exc)
-        return frozenset()
+    return top_moves(passed)

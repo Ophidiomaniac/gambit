@@ -1,3 +1,4 @@
+import { interruptCoach } from "./coachNavigation";
 import { BoardLesson, type BoardLessonData, type LessonFrame } from "./BoardLesson";
 import { readCoachMode, type CoachMode } from "./CoachMode";
 import { ReviewChat } from "./ReviewChat";
@@ -36,7 +37,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const [info,setInfo]=useState<BoardInfo|null>(null),[selected,setSelected]=useState<string|null>(null);
   const [error,setError]=useState(""),[mode,setMode]=useState("deep"),[refresh,setRefresh]=useState(0);
   const coachMode=readCoachMode();
-  const [boardReview,setBoardReview]=useState<BoardLessonData|null>(null),[insightCue,setInsightCue]=useState<InsightCue|null>(null);
+  const [insightCue,setInsightCue]=useState<InsightCue|null>(null);
   const [exploredBoard,setExploredBoard]=useState<BoardLessonData|null>(null);
   const insightRequest=useRef(0);
   const [previewReset,setPreviewReset]=useState(0);
@@ -79,19 +80,9 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     window.addEventListener("gambit-coach-narration-state",state);
     return ()=>window.removeEventListener("gambit-coach-narration-state",state);
   },[]);
-  useEffect(()=>{
-    let live=true;
-    setBoardReview(null);setInsightCue(null);insightRequest.current++;
-    if(!runId||!coachPly||!moves.length||!coachEligible||(!opponentMove&&activeCoachMode==="llm"))return;
-    reviewRequest<BoardLessonData>(runId+"/insights/"+coachPly+"?board_only=true")
-      .then(d=>{
-        if(!live)return;
-        setBoardReview(d);
-        if(!opponentMove&&!d.use_llm&&d.human_available&&d.steps.length)void reviewRequest<BoardLessonData>(runId+"/insights/"+coachPly+"?human=true&board_only=true")
-          .then(h=>{if(live&&h.steps.length>d.steps.length)setBoardReview(h)}).catch(()=>{});
-      }).catch(e=>{if(live)setError(e.message)});
-    return ()=>{live=false;insightRequest.current++};
-  },[runId,coachPly,activeCoachMode,moves.length,opponentMove,coachEligible]);
+  // Review observations are delivered with the saved review. Selecting a move
+  // never runs board analysis or calls a language model.
+  const boardReview=run?.board_observations?.[String(coachPly)]??null;
   useEffect(()=>{
     if(!runId||!coachPly||!activeStep?.human_pending)return;
     let live=true;
@@ -228,6 +219,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     }
   }
   function mainGo(n:number){
+    interruptCoach("position");
     cancelAuto();insightRequest.current++;setInsightCue(null);
     requestId.current++;setBusy(false);setBranch(null);
     const at=Math.max(0,Math.min(positions.length-1,n));setIndex(at);setCoachPly(at);setStep(0);setHumanError("");
@@ -321,6 +313,12 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       }).catch(()=>{/* The move line is already saved; coaching can be retried on reopening. */});
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
+  async function prepareBoardInsights(){
+    if(!runId)return;
+    setError("");
+    try{await reviewRequest(runId+"/board/prepare",{});setRefresh(v=>v+1)}
+    catch(e){setError((e as Error).message)}
+  }
   async function retryCoach(){
     if(!runId)return;
     setError("");
@@ -390,16 +388,22 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     if(!selectedMove)return;
     const root=selectedMove.ply-1;
     returnIndex.current=selectedMove.ply;
-    const actual=frames.every((f,i)=>moves[root+i]?.uci===f.uci);
+    // Only the first, recorded move is the actual game. A guided continuation
+    // remains a preview even when its moves happen to match the game.
+    const actual=frames.length===1&&frames[0].uci===selectedMove.uci;
     setSelected(null);
-    if(actual&&!forceBranch){setBranch(null);setIndex(root+frames.length);return;}
+    if(actual&&!forceBranch){setBranch(null);setIndex(selectedMove.ply);return;}
     const replay=[positions[root],...frames.map((f,i)=>({...f,ply:i+1}))];
     setBranch({root,positions:replay,index:frames.length,title:"Coach lesson",guided:true});
   }
   const eligible=coachEligible;
   const localBoard=(opponentMove||activeCoachMode!=="llm")&&!!boardReview&&!boardReview.use_llm;
   const coachPanel=eligible&&selectedMove&&(opponentMove||activeCoachMode!=="llm")&&!boardReview&&!(branch&&!branch.guided)
-    ? <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">Loading board observations…</p></section>
+    ? <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2>
+        {working?<p className="hint">Board observations are being prepared…</p>:
+          <><p className="hint">Board observations were not saved for this review.</p>
+            <button onClick={()=>void prepareBoardInsights()}>Prepare board insights</button></>}
+      </section>
     : eligible&&selectedMove&&localBoard&&! (branch&&!branch.guided)
     ? <BoardLesson key={String(runId)+":"+coachPly} data={boardReview!} autoAdvance previewReset={previewReset} atActual={!branch&&index===coachPly}
         memoryKey={"review:"+runId+":"+coachPly} onReturn={()=>{returnIndex.current=coachPly;returnGame()}}
@@ -502,7 +506,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             {moveRows(positions).map(row=><div className="table-row" key={row.number}><span className="move-number">{row.number}.</span>
               {(["white","black"] as const).map(c=>{
                 const ply=row[c],m=ply?moves[ply-1]:undefined;
-                return ply?<button key={c} className={"review-history-move "+(!branch&&index===ply?"active":"")} onClick={()=>mainGo(ply)}>
+                return ply?<button key={c} className={"review-history-move "+((branch?.guided?coachPly===ply:!branch&&index===ply)?"active":"")} onClick={()=>mainGo(ply)}>
                   <span className="review-move-san">{positions[ply]?.san}</span> {m&&<span className="review-classification"><small className={quality(m.label)}><MoveSymbol label={m.label}/> {m.label}</small>{m.lines?.[0]?.depth ? <span className="review-depth" title="Stockfish search depth">({m.lines[0].depth})</span> : null}</span>}</button>:<span key={c} className="blank">-</span>;
               })}</div>)}
           </div>
@@ -556,10 +560,18 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
             {run?.settings.phase!=="coaching"&&<p className="hint">Stockfish · {run?.completed??0} / {run?.total??0} plies</p>}
             {run?.settings.phase==="engine"&&<p className="hint">Search depth reached · {String(run.settings.search_depth??0)}</p>}
             <p className="hint">Move classification · {String(run?.settings.moves_classified??0)} / {run?.total??0} plies</p>
-            <p className="hint">Coach inference · {String(run?.settings.coach_inferred??0)} / {String(run?.settings.coach_queued??run?.coach_progress?.total??0)}</p>
-            <p className="hint">Coach formatting · {String(run?.settings.coach_finished??run?.coach_progress?.completed??0)} / {String(run?.settings.coach_queued??run?.coach_progress?.total??0)}</p>
+            <p className="hint">Board insights · {String(run?.settings.insights_finished??0)} / {String(run?.settings.insights_queued??0)}</p>
+            <progress aria-label="Board insights prepared" value={Number(run?.settings.insights_finished??0)}
+              max={Math.max(1,Number(run?.settings.insights_queued??0))}/>
+            {activeCoachMode!=="board"&&<>
+              <p className="hint">Coach inference · {String(run?.settings.coach_inferred??0)} / {String(run?.settings.coach_queued??run?.coach_progress?.total??0)}</p>
+              <p className="hint">Coach formatting · {String(run?.settings.coach_finished??run?.coach_progress?.completed??0)} / {String(run?.settings.coach_queued??run?.coach_progress?.total??0)}</p>
+            </>}
           </div>}
           {run?.status==="coach_failed"&&<button className="primary" onClick={()=>void retryCoach()}>Retry coaching</button>}
+          {!working&&run?.board_insights_outdated&&<button onClick={()=>void prepareBoardInsights()}>
+            Refresh board insights
+          </button>}
         </section>
       </aside>
     </div>

@@ -62,7 +62,7 @@ def test_positive_coach_fallback_separates_actual_and_suggested_replies():
                            {"san": ["e4", "e5", "Nf3"], "uci": ["e2e4", "e7e5", "g1f3"]})
     assert "actually replied" not in steps[0]["body"]
     assert "e5" not in steps[0]["body"]
-    assert "suggested future continuation starts c5" in steps[0]["body"]
+    assert "Black can respond with c5" in steps[0]["body"]
     assert steps[0]["title"].startswith("Why this great")
 
 

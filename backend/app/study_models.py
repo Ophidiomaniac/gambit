@@ -37,3 +37,11 @@ class RatingEvent(Base):
     rating: Mapped[int] = mapped_column(Integer)
     details: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class BoardObservation(Base):
+    __tablename__ = "board_observations"
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("game_analyses.id"), primary_key=True)
+    ply: Mapped[int] = mapped_column(Integer, primary_key=True)
+    version: Mapped[int] = mapped_column(Integer)
+    data: Mapped[dict] = mapped_column(JSON)

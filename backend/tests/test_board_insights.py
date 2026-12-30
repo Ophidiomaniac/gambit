@@ -263,6 +263,20 @@ def test_opponent_moves_are_single_step_without_search(client, monkeypatch):
     db = next(dependency)
     row = db.get(AnalyzedMove, (run["id"], 4))
     row.label = "Good"
+    # The review endpoint reads prepared observations only. Simulate the
+    # classification-time preparation for this manually changed label.
+    from app import board_observations
+    from app.study_models import BoardObservation
+    from types import SimpleNamespace
+    data = board_observations.prepare(SimpleNamespace(
+        ply=4, colour="black", fen_before=row.fen_before, uci=row.uci), "white")
+    existing = db.get(BoardObservation, (run["id"], 4))
+    if existing:
+        existing.data, existing.version = data, board_observations.VERSION
+    else:
+        db.add(BoardObservation(analysis_id=run["id"], ply=4,
+                                version=board_observations.VERSION, data=data))
+    monkeypatch.setattr(board_lesson, "quick_lesson", forbidden)
     db.commit()
     response = client.get(f"/api/reviews/{run['id']}/insights/4?human=true&board_only=true")
     assert response.status_code == 200
@@ -361,7 +375,7 @@ def test_opened_lines_add_arrows_without_extra_square_highlights(monkeypatch):
 
 def test_blocked_slider_lines_have_arrows_without_square_highlights(monkeypatch):
     from ml.coaching import board_lesson
-    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset())
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"c4e2"}))
     b = chess.Board("4k3/8/8/8/2b5/8/3P4/4K3 w - - 0 1")
     step = board_lesson.exploration_lesson(b.fen(), b.parse_san("d3").uci(), "Good")[0]
     blocked = next(p for p in step["parts"] if "blocking the diagonal" in p["text"])
@@ -378,3 +392,72 @@ def test_blocking_a_previously_blocked_line_is_not_reported():
     after = b.copy()
     after.push(move)
     assert not blocked_slider_lines(b, after, move)
+
+
+def test_blocked_diagonals_require_a_ranked_slider_move(monkeypatch):
+    from ml.coaching import board_lesson
+    b = chess.Board("4k3/8/8/8/2b5/8/3P4/4K3 w - - 0 1")
+    move = b.parse_san("d3")
+    after = b.copy()
+    after.push(move)
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"c4b5"}))
+    assert not board_lesson.blocked_slider_lines(b, after, move)
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"c4e2"}))
+    assert board_lesson.blocked_slider_lines(b, after, move)
+    b.set_piece_at(chess.C4, chess.Piece(chess.QUEEN, chess.BLACK))
+    after = b.copy()
+    after.push(move)
+    assert board_lesson.blocked_slider_lines(b, after, move)
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"c4b4"}))
+    assert not board_lesson.blocked_slider_lines(b, after, move)
+
+
+def test_blocked_straight_lines_also_require_top_three(monkeypatch):
+    from ml.coaching import board_lesson
+    for piece in ("r", "q"):
+        b = chess.Board(f"4k3/8/8/8/2{piece}5/8/2P5/4K3 w - - 0 1")
+        move = b.parse_san("c3")
+        after = b.copy()
+        after.push(move)
+        monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"c4b4"}))
+        assert not board_lesson.blocked_slider_lines(b, after, move)
+        monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset({"c4c2"}))
+        # c2 is occupied by a white pawn and lies beyond the new blocker.
+        assert board_lesson.blocked_slider_lines(b, after, move)
+
+
+def test_hypothetical_capture_does_not_repeat_the_movers_turn(monkeypatch):
+    from ml.coaching import board_lesson
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset())
+    monkeypatch.setattr(board_lesson, "top_moves", lambda _: frozenset())
+    b = chess.Board()
+    frames = []
+    for uci in ("e2e4", "e7e5", "b1c3", "g8f6", "g1f3",
+                "b8c6", "f1b5", "c6d4", "f3d4", "e5d4"):
+        m = chess.Move.from_uci(uci)
+        frames.append(board_lesson.frame(b, m))
+    step = board_lesson.move_step(b, chess.Move.from_uci("e4e5"),
+                                 frames, "alternative", chess.WHITE, set(), line_ply=11)
+    assert "If White responds with exf6" not in step["text"]
+    assert "gets another turn to play exf6" in step["text"]
+    assert "Black can reply with dxc3" in step["text"]
+
+
+def test_hanging_piece_includes_discovered_exposure(monkeypatch):
+    from ml.coaching import board_lesson
+    monkeypatch.setattr(board_lesson, "opponent_top_moves", lambda _: frozenset())
+    monkeypatch.setattr(board_lesson, "top_moves", lambda _: frozenset())
+    b = chess.Board("3rk3/8/8/8/8/3B4/8/3R3K w - - 0 1")
+    step = board_lesson.exploration_lesson(b.fen(), b.parse_san("Bc4").uci(), "Good")[0]
+    hanging = next(p for p in step["parts"] if "rook on d1 is hanging" in p["text"])
+    assert hanging["tone"] == "negative"
+    assert {"from": "d8", "to": "d1", "kind": "hanging"} in hanging["arrows"]
+    defended = chess.Board("3rk3/8/8/8/8/8/4R3/4K3 w - - 0 1")
+    defended.push_san("Rd2")
+    assert board_lesson.hanging_capture(defended, chess.D2) is None
+
+
+def test_insight_tones_distinguish_gains_and_losses():
+    from ml.coaching.board_lesson import insight_tone
+    assert insight_tone("It protects the pawn.", [{"kind": "defend"}]) == "positive"
+    assert insight_tone("It no longer controls d4.", [{"kind": "lost_control"}]) == "negative"

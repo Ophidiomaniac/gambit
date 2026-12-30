@@ -4,7 +4,7 @@ import threading
 from sqlalchemy import delete, select
 
 from app.models import AccountGame, Activity, AnalyzedMove, Game, GameAnalysis
-from app.study_models import CoachPosition, StudyLine
+from app.study_models import BoardObservation, CoachPosition, StudyLine
 from ml.coaching import training
 from ml.coaching.learner import owner_colour
 from ml.coaching.summaries import summarize, basic_traits
@@ -54,6 +54,7 @@ def archive(db, run):
         # A previously archived game can be analysed again. Keep one summary per
         # game and accumulate the practice completed before each eviction.
         previous.details = {**result, "source_key": game.source_key, **summary}
+    db.execute(delete(BoardObservation).where(BoardObservation.analysis_id == run.id))
     db.execute(delete(CoachPosition).where(CoachPosition.analysis_id == run.id))
     db.execute(delete(StudyLine).where(StudyLine.analysis_id == run.id))
     db.execute(delete(AnalyzedMove).where(AnalyzedMove.analysis_id == run.id))

@@ -5,7 +5,9 @@ const preference="gambit-coach-voice";
 const historyKey="gambit-coach-spoken";
 function read(key:string):string|null { try{return localStorage.getItem(key)}catch{return null} }
 function write(key:string,value:string){try{localStorage.setItem(key,value)}catch{/* Storage is optional. */}}
-function fingerprint(text:string){
+function fingerprint(text:string,element?:Element){
+  const identity=element?.getAttribute("data-coach-identity");
+  if(identity)text=identity+"|"+text;
   let hash=2166136261;
   for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
   return text.length+":"+(hash>>>0).toString(36);
@@ -73,9 +75,9 @@ function installNarrator(){
   let lastSpoken:{el:Element;text:string}|null=null;
   const interrupted=new WeakMap<Element,string>();
   let queued=new Map<Element,string>();
-  function rememberText(text:string){
+  function rememberText(text:string,el?:Element){
     if(!text)return;
-    const key=fingerprint(text);
+    const key=fingerprint(text,el);
     seen=[...seen.filter(x=>x!==key),key].slice(-500);
     write(historyKey,JSON.stringify(seen));
   }
@@ -93,7 +95,7 @@ function installNarrator(){
     if(!target?.el.isConnected)return;
     stop();
     interrupted.delete(target.el);
-    seen=seen.filter(k=>k!==fingerprint(target.text));
+    seen=seen.filter(k=>k!==fingerprint(target.text,target.el));
     write(historyKey,JSON.stringify(seen));
     active={el:target.el,text:target.text,offset:0,changed:Date.now(),speaking:false,token:++generation};
     schedule();
@@ -101,7 +103,7 @@ function installNarrator(){
   function markInterrupted(el:Element,text:string){
     if(!text)return;
     interrupted.set(el,text);
-    rememberText(text);
+    rememberText(text,el);
     el.removeAttribute("data-narrating");
     narrationComplete(el,text,false,true);
   }
@@ -152,7 +154,7 @@ function installNarrator(){
         }
         if(prior)interrupted.delete(el);
         if(!text||/^Coach is (preparing|reviewing)/i.test(text))continue;
-        if(seen.includes(fingerprint(text))){narrationComplete(el,text);continue;}
+        if(seen.includes(fingerprint(text,el))){narrationComplete(el,text);continue;}
         active={el,text,offset:0,changed:Date.now(),speaking:false,token:++generation};break;
       }
     }
@@ -231,13 +233,13 @@ function installNarrator(){
         // Skip this passage if speech is unavailable.
         window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:state.el,index:state.offset,finished:true}}));
         narrationComplete(state.el,state.text);
-        seen.push(fingerprint(state.text));state.el.removeAttribute("data-narrating");
+        seen.push(fingerprint(state.text,state.el));state.el.removeAttribute("data-narrating");
         active=null;document.body.classList.remove("coach-speaking");schedule();
       };
       synth.speak(utterance);return;
     }
     if(settled&&!state.el.hasAttribute("data-coach-live")&&state.offset>=state.text.length){
-      const key=fingerprint(state.text);
+      const key=fingerprint(state.text,state.el);
       seen=[...seen.filter(x=>x!==key),key].slice(-500);
       write(historyKey,JSON.stringify(seen));narrationComplete(state.el,state.text,true);active=null;schedule();return;
     }
