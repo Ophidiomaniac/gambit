@@ -168,7 +168,7 @@ def move_step(before, move, frames, section, prefix, trade_seen):
         controlled = sorted(s for s in added if s != src and s in reachable and not after.piece_at(s))
         if controlled:
             controlled = controlled[:4]
-            add(f"The {chess.piece_name(own.piece_type)} on {chess.square_name(origin)} controls {names([chess.square_name(s) for s in controlled])}, squares the opponent can reach next.",
+            add(f"The {chess.piece_name(own.piece_type)} on {chess.square_name(origin)} controls {names([chess.square_name(s) for s in controlled])}.",
                 [origin] + controlled, [cue(origin, s, "control") for s in controlled])
         if origin == dst:
             lost = sorted(s for s in old - now if s in reachable and s != src and not after.piece_at(s))

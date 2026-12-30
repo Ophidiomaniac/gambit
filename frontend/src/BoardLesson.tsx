@@ -13,7 +13,7 @@ export function BoardLesson({data,onFrame,onCue,locked=false,onReturn,previewRes
   const [index,setIndex]=useState(0),[part,setPart]=useState(0),[showing,setShowing]=useState(false);
   const frameCallback=useRef(onFrame),cueCallback=useRef(onCue);
   frameCallback.current=onFrame;cueCallback.current=onCue;
-  const board=useRef<HTMLDivElement>(null);
+  const board=useRef<HTMLDivElement>(null),narrating=useRef(false);
   const [visible,setVisible]=useState(0);
   const step=data.steps[index];
   const stepKey=index+":"+step?.type+":"+step?.text+":"+step?.frames.at(-1)?.fen;
@@ -23,8 +23,6 @@ export function BoardLesson({data,onFrame,onCue,locked=false,onReturn,previewRes
     setVisible(0);
     let id=0,start=0;
     const parts=step.parts.length?step.parts.map(p=>p.text):[step.text];
-    let voice=false;
-    try{voice="speechSynthesis" in window&&localStorage.getItem("gambit-coach-voice")!=="off";}catch{/* optional */}
     function draw(now:number){
       if(!start)start=now;
       let elapsed=now-start,count=0,active=0;
@@ -38,7 +36,7 @@ export function BoardLesson({data,onFrame,onCue,locked=false,onReturn,previewRes
         }
       }
       setVisible(v=>Math.max(v,Math.min(step.text.length,count)));
-      if(!voice)setPart(active);
+      if(!narrating.current)setPart(active);
       if(count<step.text.length)id=requestAnimationFrame(draw);
     }
     id=requestAnimationFrame(draw);
@@ -46,7 +44,7 @@ export function BoardLesson({data,onFrame,onCue,locked=false,onReturn,previewRes
   },[stepKey]);
   useEffect(()=>{
     if(!step)return;
-    setPart(0);setShowing(false);
+    setPart(0);setShowing(false);narrating.current=false;
     let timer:ReturnType<typeof setTimeout>|undefined, cancelled=false;
     const undo=step.undo??[];
     function advance(i:number){
@@ -59,17 +57,28 @@ export function BoardLesson({data,onFrame,onCue,locked=false,onReturn,previewRes
   },[stepKey]);
   useEffect(()=>{setShowing(false)},[previewReset]);
   useEffect(()=>{
+    function selectSpokenPart(index:number){
+      let offset=0,chosen=0;
+      (step?.parts??[]).forEach((p,i)=>{if(index>=offset)chosen=i;offset+=p.text.length+1});
+      setPart(chosen);
+    }
+    function start(e:Event){
+      const d=(e as CustomEvent<{element:Element;index:number}>).detail;
+      if(!d||!board.current?.contains(d.element))return;
+      narrating.current=true;
+      selectSpokenPart(d.index);
+    }
     function progress(e:Event){
       const d=(e as CustomEvent<{element:Element;index:number;finished:boolean}>).detail;
       if(!d||!board.current?.contains(d.element))return;
       setVisible(v=>Math.max(v,Math.min(step.text.length,d.index)));
-      if(d.finished)return;
-      let offset=0,chosen=0;
-      (step?.parts??[]).forEach((p,i)=>{if(d.index>=offset)chosen=i;offset+=p.text.length+1});
-      setPart(chosen);
     }
+    window.addEventListener("gambit-coach-speech-start",start);
     window.addEventListener("gambit-coach-speech-progress",progress);
-    return ()=>window.removeEventListener("gambit-coach-speech-progress",progress);
+    return ()=>{
+      window.removeEventListener("gambit-coach-speech-start",start);
+      window.removeEventListener("gambit-coach-speech-progress",progress);
+    };
   },[stepKey]);
   useEffect(()=>{
     const p=step?.parts[part],f=step?.frames.at(-1);
@@ -85,7 +94,7 @@ export function BoardLesson({data,onFrame,onCue,locked=false,onReturn,previewRes
         {step.parts.length?step.parts.map((p,i)=>{
           const offset=step.parts.slice(0,i).reduce((n,x)=>n+x.text.length+1,0);
           const text=p.text.slice(0,Math.max(0,visible-offset));
-          return text?<React.Fragment key={i}><span onMouseEnter={()=>setPart(i)} onClick={()=>setPart(i)}>{text}</span>{" "}</React.Fragment>:null;
+          return text?<React.Fragment key={i}><span onMouseEnter={()=>{if(!narrating.current)setPart(i)}} onClick={()=>{if(!narrating.current)setPart(i)}}>{text}</span>{" "}</React.Fragment>:null;
         }):step.text.slice(0,visible)}
       </span></span>
       <span className="coach-pointer-overlay" aria-hidden="true"/>

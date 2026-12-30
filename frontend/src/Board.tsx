@@ -27,18 +27,9 @@ const arrowColors:Record<ArrowTheme,string[]> = {
 };
 function Arrow({move,flipped,rank,warning=false,narration=false,theme="stockfish",color,corner=false}:{move:string;flipped:boolean;rank:number;warning?:boolean;narration?:boolean;theme?:ArrowTheme;color?:string;corner?:boolean}){
   let [x,y]=point(move.slice(0,2),flipped),[tx,ty]=point(move.slice(2,4),flipped);
-  const straight=move[0]===move[2]||move[1]===move[3];
-  if(corner&&!straight){
-    const offsets=[[-.34,-.34],[-.34,.34],[.34,-.34],[.34,.34]];
-    const candidates=offsets.flatMap(([a,b])=>offsets.map(([c,d])=>[x+a,y+b,tx+c,ty+d]));
-    candidates.sort((a,b)=>Math.hypot(a[2]-a[0],a[3]-a[1])-Math.hypot(b[2]-b[0],b[3]-b[1]));
-    [x,y,tx,ty]=candidates[0];
-  }
   const len=Math.hypot(tx-x,ty-y); if(!len)return null;
   const dx=(tx-x)/len,dy=(ty-y)/len,nx=-dy,ny=dx;
-  if(corner&&straight){x+=dx*.23;y+=dy*.23;}
-  const inset=corner&&straight ? .23 : .10;
-  const ex=tx-dx*inset,ey=ty-dy*inset;
+  const ex=tx,ey=ty;
   const head=corner?Math.min(.27,Math.hypot(ex-x,ey-y)*.48):.35;
   const width=corner?Math.min(.15,head*.62):.21,shaft=.09;
   const bx=ex-dx*head,by=ey-dy*head;

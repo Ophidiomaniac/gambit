@@ -156,6 +156,7 @@ function installNarrator(){
       utterance.rate=0.88;
       state.speaking=true;
       utterance.onstart=()=>{if(state.token===generation){
+        window.dispatchEvent(new CustomEvent("gambit-coach-speech-start",{detail:{element:state.el,index:state.offset}}));
         progress(0);
         state.el.setAttribute("data-narrating","");document.body.classList.add("coach-speaking");
         lastSpoken={el:state.el,text:state.text};
