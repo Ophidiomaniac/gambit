@@ -6,7 +6,9 @@ import type {InsightCue} from "./Board";
 export function MasterclassMoveInsight({fen, uci, onCue}: {
   fen:string; uci:string; onCue:(cue:InsightCue|null)=>void;
 }) {
-  const [data,setData]=useState<BoardLessonData|null>(null);
+  const [result,setData]=useState<{key:string;data:BoardLessonData}|null>(null);
+  const key=JSON.stringify([fen,uci]);
+  const data=result?.key===key?result.data:null;
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
     const controller=new AbortController();
@@ -14,10 +16,10 @@ export function MasterclassMoveInsight({fen, uci, onCue}: {
     fetch("/api/course-study/move-insight",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({fen,uci}),signal:controller.signal})
       .then(async r=>{if(!r.ok)throw new Error("Insight unavailable");return r.json() as Promise<BoardLessonData>})
-      .then(setData).catch(e=>{if(e.name!=="AbortError")setFailed(true)});
+      .then(data=>{if(!controller.signal.aborted)setData({key,data})}).catch(e=>{if(e.name!=="AbortError")setFailed(true)});
     return ()=>{controller.abort();onCue(null)};
-  },[fen,uci,onCue]);
+  },[key,onCue]);
   if(failed)return <p className="hint">Board annotation unavailable.</p>;
   if(!data)return <p className="hint">Preparing board annotation…</p>;
-  return <BoardLesson data={data} embedded locked memoryKey={"masterclass:"+fen+":"+uci} onCue={onCue}/>;
+  return <BoardLesson key={key} data={data} embedded locked memoryKey={"masterclass:"+fen+":"+uci} onCue={onCue}/>;
 }

@@ -30,7 +30,7 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, chapterI
   const [slideIndex, setSlideIndex] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [insight, setInsight] = useState<BoardLessonData | null>(null);
+  const [insightResult, setInsight] = useState<{key:string;data:BoardLessonData} | null>(null);
   const [insightError, setInsightError] = useState("");
   const [readyKey,setReadyKey]=useState("");
   const [countdown,setCountdown]=useState<number|null>(null);
@@ -54,6 +54,8 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, chapterI
   const slideKey=path+":"+index+":"+slideIndex;
   const boardFinished=useCallback(()=>{setReadyKey(slideKey)},[slideKey]);
   const movePly = slide?.move_ply;
+  const insightKey=path+":"+index+":"+movePly;
+  const insight=insightResult?.key===insightKey?insightResult.data:null;
   // Theory and move explanations share the same chalkboard presentation.
   const theoryBoard=useMemo<BoardLessonData|null>(()=>slide&&position?{
     use_llm:false,steps:[{type:"move",text:slide.text,frames:[position],parts:[]}]
@@ -64,11 +66,11 @@ export function StudyChapters({ kind, lessonId, onPosition, stageIndex, chapterI
     if (movePly !== undefined) {
       fetch("/api/course-study/" + path + "/insight/" + index + "/" + movePly, {signal: controller.signal})
         .then(async r => { if (!r.ok) throw new Error("Board insight unavailable"); return r.json() as Promise<BoardLessonData>; })
-        .then(setInsight)
+        .then(data=>{if(!controller.signal.aborted)setInsight({key:insightKey,data})})
         .catch(e => { if (e.name !== "AbortError") setInsightError(e.message); });
     }
     return () => { controller.abort(); onCue?.(null); };
-  }, [path, index, movePly, onCue]);
+  }, [path, index, movePly, insightKey, onCue]);
   async function finish() {
     setBusy(true); setError("");
     try {

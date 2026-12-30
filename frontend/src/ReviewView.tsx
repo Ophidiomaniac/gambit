@@ -38,7 +38,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const [error,setError]=useState(""),[mode,setMode]=useState("deep"),[refresh,setRefresh]=useState(0);
   const coachMode=readCoachMode();
   const [insightCue,setInsightCue]=useState<InsightCue|null>(null);
-  const [exploredBoard,setExploredBoard]=useState<BoardLessonData|null>(null);
+  const [exploredResult,setExploredBoard]=useState<{key:string;data:BoardLessonData}|null>(null);
   const insightRequest=useRef(0);
   const autoPrepared=useRef(new Set<number>());
   const [previewReset,setPreviewReset]=useState(0);
@@ -57,6 +57,9 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
 
   muteRef.current=muted;
   const current=branch?branch.positions[branch.index]:positions[index],fen=current?.fen;
+  const explorationKey=branch&&!branch.guided
+    ? annotationKey(branch.root,branch.positions.slice(1,branch.index+1).map(p=>p.uci!).filter(Boolean)):"";
+  const exploredBoard=exploredResult?.key===explorationKey?exploredResult.data:null;
   const moves=run?.moves??[];
   const selectedMove=coachPly?moves[coachPly-1]:undefined;
   const opponentMove=!!meta?.colour&&!!selectedMove&&selectedMove.colour!==meta.colour;
@@ -200,7 +203,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     const timer=setTimeout(()=>{
       void reviewRequest<BoardLessonData>(runId+"/explore/insights",{
         root_ply:branch.root,moves:uci,board_only:true
-      }).then(d=>{if(live)setExploredBoard(d)})
+      }).then(d=>{if(live)setExploredBoard({key:annotationKey(branch.root,uci),data:d})})
         .catch(e=>{if(live)setExplorationError(e.message)});
     },180);
     return ()=>{live=false;clearTimeout(timer)};
@@ -214,7 +217,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
       if(activeCoachMode!=="llm"){
         const board=await reviewRequest<BoardLessonData>(runId+"/explore/insights",{root_ply:branch.root,moves:uci,board_only:true});
         if(activeAnnotation.current!==key)return;
-        if(!board.use_llm){setExploredBoard(board);return}
+        if(!board.use_llm){setExploredBoard({key,data:board});return}
       }
       const result=await getAnnotation(branch.root,uci);
       if(activeAnnotation.current===key)setAnnotation(result);
