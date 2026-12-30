@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import {installCoachNavigation} from "./coachNavigation";
 
 const preference="gambit-coach-voice";
 const historyKey="gambit-coach-spoken";
@@ -70,8 +71,16 @@ function installNarrator(){
   let active:{el:Element;text:string;offset:number;changed:number;speaking:boolean;token:number}|null=null;
   let generation=0;
   let lastSpoken:{el:Element;text:string}|null=null;
-  function narrationComplete(el:Element,text:string,spoken=false){
-    window.dispatchEvent(new CustomEvent("gambit-coach-narration-complete",{detail:{element:el,text,spoken}}));
+  const interrupted=new WeakMap<Element,string>();
+  let queued=new Map<Element,string>();
+  function rememberText(text:string){
+    if(!text)return;
+    const key=fingerprint(text);
+    seen=[...seen.filter(x=>x!==key),key].slice(-500);
+    write(historyKey,JSON.stringify(seen));
+  }
+  function narrationComplete(el:Element,text:string,spoken=false,interrupted=false){
+    window.dispatchEvent(new CustomEvent("gambit-coach-narration-complete",{detail:{element:el,text,spoken,interrupted}}));
     window.dispatchEvent(new CustomEvent("gambit-coach-narration-state",{detail:{element:el,speaking:false}}));
   }
   function repeat(event:Event){
@@ -83,19 +92,42 @@ function installNarrator(){
       candidate?{el:candidate,text:visibleText(candidate)}:null;
     if(!target?.el.isConnected)return;
     stop();
+    interrupted.delete(target.el);
     seen=seen.filter(k=>k!==fingerprint(target.text));
     write(historyKey,JSON.stringify(seen));
     active={el:target.el,text:target.text,offset:0,changed:Date.now(),speaking:false,token:++generation};
     schedule();
   }
+  function markInterrupted(el:Element,text:string){
+    if(!text)return;
+    interrupted.set(el,text);
+    rememberText(text);
+    el.removeAttribute("data-narrating");
+    narrationComplete(el,text,false,true);
+  }
   function stop(){
+    // Cancel the browser's audio first, then invalidate callbacks and timers.
+    synth.cancel();
     generation++;
-    if(active){
-      window.dispatchEvent(new CustomEvent("gambit-coach-speech-progress",{detail:{element:active.el,index:active.offset,finished:true}}));
-      active.el.removeAttribute("data-narrating");
-      narrationComplete(active.el,active.text);
+    clearTimeout(timer);timer=undefined;
+    const old=active;active=null;
+    if(old)markInterrupted(old.el,old.text);
+    document.body.classList.remove("coach-speaking");
+  }
+  function interrupt(event:Event){
+    const detail=(event as CustomEvent<{targets:Element[]}>).detail;
+    stop();
+    // Discard passages already queued on the old position as well.
+    if((event as CustomEvent<{reason?:string}>).detail?.reason==="position"){
+      for(const [el,text] of queued){
+        if(el.isConnected&&text&&visibleText(el).startsWith(text))markInterrupted(el,visibleText(el));
+      }
     }
-    active=null;synth.cancel();document.body.classList.remove("coach-speaking");
+    queued.clear();
+    for(const el of detail?.targets??[]){
+      const text=visibleText(el);
+      if(text)markInterrupted(el,text);
+    }
   }
   function schedule(){
     // Throttle rather than debounce. Continuous token updates must not
@@ -103,6 +135,7 @@ function installNarrator(){
     if(timer===undefined)timer=setTimeout(()=>{timer=undefined;scan()},100);
   }
   function scan(){
+    queued=new Map(Array.from(document.querySelectorAll("[data-coach-speech]")).map(el=>[el,visibleText(el)] as const).filter(([,text])=>!!text));
     if(read(preference)==="off"){if(active)stop();return}
     if(active){
       const current=visibleText(active.el);
@@ -113,6 +146,11 @@ function installNarrator(){
       for(const el of Array.from(document.querySelectorAll("[data-coach-speech]"))){
         if(el.hasAttribute("data-coach-skip"))continue;
         const text=visibleText(el);
+        const prior=interrupted.get(el);
+        if(prior&&text.startsWith(prior)){
+          rememberText(text);continue;
+        }
+        if(prior)interrupted.delete(el);
         if(!text||/^Coach is (preparing|reviewing)/i.test(text))continue;
         if(seen.includes(fingerprint(text))){narrationComplete(el,text);continue;}
         active={el,text,offset:0,changed:Date.now(),speaking:false,token:++generation};break;
@@ -209,11 +247,13 @@ function installNarrator(){
   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","data-coach-source","data-coach-live"]});
   window.addEventListener("gambit-voice-change",schedule);
   window.addEventListener("gambit-coach-repeat",repeat);
+  window.addEventListener("gambit-coach-interrupt",interrupt);
   window.addEventListener("pointerdown",scan,{once:true});
   window.addEventListener("keydown",scan,{once:true});
   synth.addEventListener("voiceschanged",schedule);
   schedule();
   return ()=>{clearTimeout(timer);observer.disconnect();window.removeEventListener("gambit-voice-change",schedule);window.removeEventListener("gambit-coach-repeat",repeat);
+    window.removeEventListener("gambit-coach-interrupt",interrupt);
     window.removeEventListener("pointerdown",scan);window.removeEventListener("keydown",scan);
     synth.removeEventListener("voiceschanged",schedule);stop()};
 }
@@ -249,11 +289,12 @@ export function CoachVoiceControl(){
   const [teacher,setTeacher]=useState(()=>read(teacherKey)==="male"?"male":"female");
   useEffect(()=>{document.body.dataset.coachTeacher=teacher;return ()=>{delete document.body.dataset.coachTeacher}},[teacher]);
   useEffect(()=>{
+    const removeNavigation=installCoachNavigation();
     const stop=installNarrator();
-    if(!supported())return stop;
+    if(!supported())return ()=>{stop();removeNavigation()};
     const update=()=>setVoices(englishVoices());
     window.speechSynthesis.addEventListener("voiceschanged",update);update();
-    return ()=>{window.speechSynthesis.removeEventListener("voiceschanged",update);stop()};
+    return ()=>{window.speechSynthesis.removeEventListener("voiceschanged",update);stop();removeNavigation()};
   },[]);
   function toggle(){
     const next=!enabled;write(preference,next?"on":"off");setEnabled(next);

@@ -47,7 +47,7 @@ export function BoardCoach({data,ply,onInsight,onLine,exploration=false}:{data:B
     <div className="coach-option-tabs">{options.map((o,i)=><button key={i} className={i===option?"active":""}
       onClick={()=>selectSection(section,i)}>{section==="played"?"Reply line "+(i+1):o.title}</button>)}</div></>}
     {insight?<><p className="hint">Insight {step+1} / {line.insights.length}</p>
-      <SavedCoachText key={ply+":"+section+":"+option+":"+step} className="lesson-content" text={insight.text}/>
+      <SavedCoachText key={ply+":"+section+":"+option+":"+step} id={"board-insight:"+ply+":"+section+":"+option+":"+step+":"+insight.text} className="lesson-content" text={insight.text}/>
       <div className="coach-navigation">
         {!exploration&&<button onClick={()=>{paused.current=true;clearTimeout(timer.current);onLine(line)}}>Show line on board</button>}
         <button disabled={!step} onClick={()=>go(step-1)}>Previous</button>

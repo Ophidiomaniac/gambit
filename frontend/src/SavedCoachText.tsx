@@ -3,18 +3,24 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 function voiceUnavailable(){
   try{return !("speechSynthesis" in window)||localStorage.getItem("gambit-coach-voice")==="off"}catch{return true}
 }
+function textKey(text:string){
+  let hash=2166136261;
+  for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
+  return text.length+":"+(hash>>>0).toString(36);
+}
 function seen(key: string) {
-  try { return sessionStorage.getItem(key) === "1"; } catch { return false; }
+  try { return localStorage.getItem(key) === "1" || sessionStorage.getItem(key) === "1"; } catch { return false; }
 }
 
 // Reveal at a steady pace independently of browser speech boundary events.
 export function SavedCoachText({id,text,className,complete=true}: {
   id?: string; text: string; className?: string; complete?: boolean;
 }) {
-  const storageKey=id ? "gambit-coach-seen:"+id : "";
   const source=text.replace(/\s+/g," ").trim();
+  const storageKey=id ? "gambit-coach-seen:"+id : complete&&source ? "gambit-coach-seen:text:"+textKey(source) : "";
   const element=useRef<HTMLParagraphElement>(null);
   const alreadySeen=useRef(!!storageKey&&seen(storageKey));
+  const [skipped,setSkipped]=useState(alreadySeen.current);
   const shown=useRef(alreadySeen.current?source:"");
   const clock=useRef({last:0,credit:0});
   const viewport=useRef<HTMLSpanElement>(null);
@@ -25,9 +31,25 @@ export function SavedCoachText({id,text,className,complete=true}: {
   const [voiceOff,setVoiceOff]=useState(voiceUnavailable);
   const atBottom=useRef(false);
   useEffect(()=>{
+    // Remember opening immediately, even if the learner leaves mid-sentence.
+    if(storageKey&&source){try{localStorage.setItem(storageKey,"1")}catch{/* optional */}}
+  },[storageKey,source]);
+  useEffect(()=>{
+    function interrupt(event:Event){
+      const d=(event as CustomEvent<{targets:Element[]}>).detail;
+      if(!element.current||!d?.targets.some(el=>el===element.current))return;
+      alreadySeen.current=true;shown.current=source;setVisible(source);setSkipped(true);
+      setSpokenText(source);
+    }
+    window.addEventListener("gambit-coach-interrupt",interrupt);
+    return ()=>window.removeEventListener("gambit-coach-interrupt",interrupt);
+  },[source]);
+  useEffect(()=>{
     function completed(event:Event){
-      const detail=(event as CustomEvent<{element:Element;text:string}>).detail;
-      if(detail.element===element.current)setSpokenText(detail.text);
+      const detail=(event as CustomEvent<{element:Element;text:string;interrupted?:boolean}>).detail;
+      if(detail.element!==element.current||!source.startsWith(detail.text))return;
+      setSpokenText(detail.text);
+      if(detail.interrupted){alreadySeen.current=true;shown.current=source;setVisible(source);setSkipped(true);}
     }
     const updateVoice=()=>setVoiceOff(voiceUnavailable());
     window.addEventListener("gambit-coach-narration-complete",completed);
@@ -36,7 +58,7 @@ export function SavedCoachText({id,text,className,complete=true}: {
       window.removeEventListener("gambit-coach-narration-complete",completed);
       window.removeEventListener("gambit-voice-change",updateVoice);
     };
-  },[]);
+  },[source]);
   useEffect(()=>{
     if(!source){
       shown.current="";clock.current={last:0,credit:0};setVisible("");return;
@@ -49,6 +71,7 @@ export function SavedCoachText({id,text,className,complete=true}: {
     }
     let frame=0;
     function draw(now:number){
+      if(alreadySeen.current)return;
       const timer=clock.current;
       if(!timer.last)timer.last=now;
       timer.credit+=Math.max(0,Math.min(50,now-timer.last))/84;
@@ -62,7 +85,7 @@ export function SavedCoachText({id,text,className,complete=true}: {
       else{
         // Do not accumulate time while waiting for the next streamed token.
         timer.last=0;
-        if(storageKey&&complete){try{sessionStorage.setItem(storageKey,"1")}catch{/* optional */}}
+        if(storageKey&&complete){try{localStorage.setItem(storageKey,"1")}catch{/* optional */}}
       }
     }
     frame=requestAnimationFrame(draw);
@@ -115,7 +138,7 @@ export function SavedCoachText({id,text,className,complete=true}: {
     return ()=>cancelAnimationFrame(frame);
   },[finished,narrationDone]);
   return <p ref={element} className={(className??"")+" coach-writing-board"} data-coach-speech
-    data-coach-source={source} data-coach-live={complete?undefined:"true"}>
+    data-coach-source={source} data-coach-skip={skipped?"true":undefined} data-coach-live={complete?undefined:"true"}>
     <span ref={viewport} className={"coach-writing-window"+(finished?" finished":"")}
       tabIndex={finished?0:undefined} role={finished?"region":undefined} aria-label={finished?"Coach text":undefined}>
       <span className="coach-writing-page">{visible}{!finished&&<span ref={pen} className="coach-writing-pen" aria-hidden="true"/>}</span>

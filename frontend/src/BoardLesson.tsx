@@ -9,9 +9,9 @@ export type LessonStep={type:"move"|"breather"|"reference"|"end";text:string;
 export type BoardLessonData={steps:LessonStep[];use_llm:boolean;human_available?:boolean};
 
 function seen(key:string){
-  try{return sessionStorage.getItem(key)==="1"}catch{return false}
+  try{return localStorage.getItem(key)==="1"||sessionStorage.getItem(key)==="1"}catch{return false}
 }
-function remember(key:string){try{sessionStorage.setItem(key,"1")}catch{/* optional */}}
+function remember(key:string){try{localStorage.setItem(key,"1")}catch{/* optional */}}
 function hash(text:string){
   let n=2166136261;
   for(let i=0;i<text.length;i++)n=Math.imul(n^text.charCodeAt(i),16777619);
@@ -33,6 +33,8 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   useEffect(()=>{
     if(!step)return;
     const done=seen(key);
+    // Opening a step consumes its automatic narration, even if we leave early.
+    remember(key);
     speaking.current=false;completed.current=done;setShowing(false);setHover(null);setPart(0);
     setFinished(done);setVisible(done?step.text.length:0);
     let timer:ReturnType<typeof setTimeout>|undefined, interval:ReturnType<typeof setInterval>|undefined;
@@ -44,7 +46,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
         let count=0,idx=0,wait=0;
         const parts=step.parts.length?step.parts.map(p=>p.text):[step.text];
         interval=setInterval(()=>{
-          if(speaking.current){clearInterval(interval);return;}
+          if(speaking.current||completed.current){clearInterval(interval);return;}
           if(wait>0){wait--;return;}
           count=Math.min(step.text.length,count+1);setVisible(count);
           if(idx<parts.length-1&&count>=parts.slice(0,idx+1).reduce((a,p)=>a+p.length+1,0)){
@@ -94,10 +96,18 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       if(!d||!root.current?.contains(d.element))return;
       speaking.current=false;completed.current=true;setVisible(step.text.length);setFinished(true);remember(key);
     }
+    function interrupt(e:Event){
+      const d=(e as CustomEvent<{targets:Element[]}>).detail;
+      if(!d?.targets.some(el=>root.current?.contains(el)))return;
+      speaking.current=false;completed.current=true;
+      setVisible(step.text.length);setFinished(true);setHover(null);remember(key);
+    }
+    window.addEventListener("gambit-coach-interrupt",interrupt);
     window.addEventListener("gambit-coach-speech-start",start);
     window.addEventListener("gambit-coach-speech-progress",progress);
     window.addEventListener("gambit-coach-narration-complete",complete);
     return ()=>{
+      window.removeEventListener("gambit-coach-interrupt",interrupt);
       window.removeEventListener("gambit-coach-speech-start",start);
       window.removeEventListener("gambit-coach-speech-progress",progress);
       window.removeEventListener("gambit-coach-narration-complete",complete);

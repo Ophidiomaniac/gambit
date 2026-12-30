@@ -1,3 +1,4 @@
+import {interruptCoach} from "./coachNavigation";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { narrationCue, type NarrationCue } from "./narrationCues";
 import type { BoardInfo } from "./api";
@@ -94,6 +95,7 @@ export function Board({fen,info,flipped,selected,last,onSelect,onMove,arrows,fre
   const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
   const columns=flipped?[...files].reverse():[...files];
   useLayoutEffect(()=>{
+    if(previous.current!==fen)interruptCoach("position");
     const before=squares(previous.current);previous.current=fen;
     if(!ref.current||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     const gone=Object.keys(before).filter(s=>pieces[s]!==before[s]);

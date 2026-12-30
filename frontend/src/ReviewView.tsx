@@ -412,7 +412,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
     ? <section className="card coach-panel">
         <div className="row"><h2><TeacherIcon/> Coach · Exploration</h2></div>
         {annotation?.body
-          ? <SavedCoachText key={annotation.uci+":"+branch.index} className="lesson-content" text={annotation.body} complete={!annotation.streaming}/>
+          ? <SavedCoachText key={annotation.uci+":"+branch.index} id={"explore:"+runId+":"+annotation.uci+":"+branch.index+":"+branch.positions[branch.index]?.fen} className="lesson-content" text={annotation.body} complete={!annotation.streaming}/>
           : <p className="hint">{explorationLoading?"Coach is reviewing this move…":"Request an explanation for this move when you need one."}</p>}
         {explorationError&&<p className="error" role="alert">{explorationError}</p>}
         {(!annotation?.body||explorationError)&&<button className="primary compact-explain" disabled={explorationLoading}
