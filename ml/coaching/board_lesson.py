@@ -542,7 +542,7 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
         king = after.king(not side)
         checkers = list(after.checkers())
         if after.is_checkmate():
-            add("This delivers checkmate.", checkers + [king], [cue(s, king, "attack") for s in checkers])
+            add("This delivers checkmate.", checkers + [king], [cue(s, king, "checkmate") for s in checkers])
         else:
             safe_checkers = [s for s in checkers if not any(
                 (r is None or r["score"] >= 0) for r in
@@ -999,8 +999,42 @@ def reply_choices(lines, limit=1):
 ISSUE_LABELS = {"inaccuracy", "mistake", "miss", "blunder"}
 
 
+
+def short_mate_plan(after, reply, mate):
+    """Return one legal mating variation when the reported mate is short.
+
+    The engine's mate score establishes the forced result. Its PV illustrates
+    one defence, and is only playable if it actually reaches checkmate.
+    """
+    if mate is None or not 1 <= abs(mate) <= 5:
+        return None
+    winner = chess.WHITE if mate > 0 else chess.BLACK
+    cursor = after.copy(stack=False)
+    frames, attacking = [], []
+    for uci in list(reply or [])[:12]:
+        try:
+            move = chess.Move.from_uci(uci)
+        except (ValueError, TypeError):
+            return None
+        if move not in cursor.legal_moves:
+            return None
+        side = cursor.turn
+        san = cursor.san(move)
+        kind = ("checkmate" if san.endswith("#") else "attack"
+                if cursor.is_capture(move) or cursor.gives_check(move) else "move")
+        cursor.push(move)
+        frames.append({"fen": cursor.fen(), "uci": uci, "san": san, "kind": kind})
+        if side == winner:
+            attacking.append({"uci": uci, "san": san})
+        if cursor.is_checkmate():
+            if cursor.turn == winner or len(attacking) > 5:
+                return None
+            return {"side": color_name(winner), "distance": abs(mate),
+                    "moves": attacking, "frames": frames}
+    return None
+
 def issue_context(step, before, move, label, reply=(), alternative=None, mate=None):
-    """Attach a concrete, legal engine continuation to an error explanation."""
+    """Attach a concise explanation grounded in the legal engine variation."""
     if (label or "").lower() not in ISSUE_LABELS:
         return step
     after = before.copy(stack=False)
@@ -1008,71 +1042,110 @@ def issue_context(step, before, move, label, reply=(), alternative=None, mate=No
     responder = color_name(after.turn).capitalize()
     mover = color_name(before.turn).capitalize()
     cursor = after.copy(stack=False)
-    details = []
-    first_arrow = None
-    material = 0
-    for uci in list(reply or [])[:4]:
-        try:
-            candidate = chess.Move.from_uci(uci)
-        except (ValueError, TypeError):
-            break
-        if candidate not in cursor.legal_moves:
-            break
-        side = cursor.turn
-        san = cursor.san(candidate)
-        capture = cursor.is_capture(candidate)
-        ep = cursor.is_en_passant(candidate)
-        victim = (chess.PAWN if ep else cursor.piece_type_at(candidate.to_square)) if capture else None
-        who = color_name(side).capitalize()
-        text = f"{who} can " + ("answer with " if not details else "continue with ") + san
-        if ep:
-            square = candidate.to_square + (-8 if side == chess.WHITE else 8)
-            text += f" en passant, capturing the pawn on {chess.square_name(square)}"
-        elif victim:
-            text += f", capturing the {chess.piece_name(victim)}"
-        if not details:
-            first_arrow = cue(candidate.from_square, candidate.to_square, "attack" if capture or cursor.gives_check(candidate) else "move")
-        if victim:
-            material += VALUE[victim] * (1 if side == (not before.turn) else -1)
-        if candidate.promotion:
-            material += (VALUE[candidate.promotion] - VALUE[chess.PAWN]) * (1 if side == (not before.turn) else -1)
-        cursor.push(candidate)
-        details.append(text + ".")
-        if cursor.is_checkmate():
-            details.append(f"{who} delivers checkmate.")
-            break
-    if mate is not None and mate != 0 and ((mate > 0) == after.turn):
-        details.append(f"{responder} has a forced mate in {abs(mate)} moves.")
-    if not details:
-        # A legal alternative still explains the missed opportunity when the
-        # response line is unavailable, without inventing a tactical claim.
-        if alternative:
-            try:
-                best = chess.Move.from_uci(alternative)
-                if best in before.legal_moves and best != move:
-                    details.append(f"{mover} could instead play {before.san(best)}.")
-            except (ValueError, TypeError):
-                pass
-        if not details:
-            details.append(f"The engine classified this move as {label.lower()}.")
-    else:
-        if material >= 100 and not cursor.is_checkmate():
-            details.append(f"{responder} gains material in this continuation.")
-        if alternative:
-            try:
-                best = chess.Move.from_uci(alternative)
-                if best in before.legal_moves and best != move:
-                    details.append(f"{mover} could instead play {before.san(best)}.")
-            except (ValueError, TypeError):
-                pass
+    mate_for_responder = mate is not None and mate != 0 and ((mate > 0) == after.turn)
+    plan = short_mate_plan(after, reply, mate) if mate_for_responder else None
+    first = None
+    try:
+        candidate = chess.Move.from_uci(reply[0]) if reply else None
+        if candidate and candidate in cursor.legal_moves:
+            san = cursor.san(candidate)
+            first = f"{responder} can answer with {san}"
+            if cursor.is_en_passant(candidate):
+                square = candidate.to_square + (-8 if cursor.turn == chess.WHITE else 8)
+                first += f" en passant, capturing the pawn on {chess.square_name(square)}"
+            elif cursor.is_capture(candidate):
+                first += f", capturing the {chess.piece_name(cursor.piece_type_at(candidate.to_square))}"
+    except (ValueError, TypeError):
+        pass
+
     if step.get("silent"):
         step["parts"][0]["text"] = f"{mover} played {before.san(move)}."
     step["silent"] = False
-    arrows = [first_arrow] if first_arrow else []
-    squares = list(dict.fromkeys(s for a in arrows for s in (a["from"], a["to"])))
-    step["parts"].append({"text": " ".join(details), "squares": squares, "arrows": arrows, "tone": "negative"})
+    first_part = step["parts"][0]
+    plain = f"{mover} played {before.san(move)}."
+    label_text = label.lower()
+    article = "an" if label_text == "inaccuracy" else "a"
+    if first_part["text"] == plain:
+        if mate_for_responder and plan:
+            first_part["text"] = (f"{mover} played {before.san(move)}, {article} {label_text}, "
+                                  f"as {responder} can force checkmate in {abs(mate)} moves.")
+        elif first:
+            first_part["text"] = (f"{mover} played {before.san(move)}, {article} {label_text}, "
+                                  f"as {first}.")
+        else:
+            first_part["text"] = f"{mover} played {before.san(move)}, {article} {label_text}."
+    else:
+        # Keep existing tactical details attached to the move.
+        first_part["text"] = first_part["text"].replace(
+            f"{mover} played {before.san(move)}",
+            f"{mover} played {before.san(move)}, {article} {label_text}", 1)
+
+    details = []
+    if first and first.lower() not in first_part["text"].lower():
+        details.append(first + ".")
+    if mate_for_responder and f"force checkmate in {abs(mate)} moves" not in first_part["text"]:
+        details.append(f"{responder} can force checkmate in {abs(mate)} moves.")
+    if details or first and first in first_part["text"]:
+        arrows = []
+        if reply:
+            try:
+                candidate = chess.Move.from_uci(reply[0])
+                if candidate in after.legal_moves:
+                    next_board = after.copy(stack=False)
+                    next_board.push(candidate)
+                    kind = ("checkmate" if next_board.is_checkmate() else "attack"
+                            if after.is_capture(candidate) or after.gives_check(candidate) else "move")
+                    arrows = [cue(candidate.from_square, candidate.to_square, kind)]
+            except (ValueError, TypeError):
+                pass
+        squares = list(dict.fromkeys(s for a in arrows for s in (a["from"], a["to"])))
+        if details:
+            step["parts"].append({"text": " ".join(details), "squares": squares, "arrows": arrows, "tone": "negative"})
+        elif arrows:
+            first_part["arrows"].extend(arrows)
+            first_part["squares"] = list(dict.fromkeys(first_part["squares"] + squares))
+    if plan:
+        sans = [f["san"] for f in plan["frames"]]
+        arrows = [cue(chess.Move.from_uci(f["uci"]).from_square, chess.Move.from_uci(f["uci"]).to_square, f["kind"])
+                  for f in plan["frames"]]
+        ep_note = " (the first move is en passant)" if first and "en passant" in first else ""
+        step["parts"].append({"text": "One mating line is " + ", ".join(sans) + ep_note + ".",
+                              "squares": list(dict.fromkeys(s for a in arrows for s in (a["from"], a["to"]))),
+                              "arrows": arrows, "mate_plan": plan, "tone": "negative"})
+    if not mate_for_responder and first:
+        cursor = after.copy(stack=False)
+        continuation = []
+        for uci in list(reply or [])[:4]:
+            try:
+                candidate = chess.Move.from_uci(uci)
+            except (ValueError, TypeError):
+                break
+            if candidate not in cursor.legal_moves:
+                break
+            side = cursor.turn
+            san = cursor.san(candidate)
+            tactical = cursor.is_capture(candidate) or cursor.gives_check(candidate) or bool(candidate.promotion)
+            cursor.push(candidate)
+            continuation.append((side, san, candidate, tactical, cursor.is_checkmate()))
+        if len(continuation) > 1 and any(x[3] for x in continuation[1:]):
+            for side, san, candidate, _, mate_move in continuation[1:]:
+                who = color_name(side).capitalize()
+                kind = "checkmate" if mate_move else "attack" if san.endswith("+") or "x" in san else "move"
+                arrow = cue(candidate.from_square, candidate.to_square, kind)
+                step["parts"].append({"text": f"{who} replies with {san}.",
+                                      "squares": [arrow["from"], arrow["to"]],
+                                      "arrows": [arrow], "tone": "negative"})
+    if alternative and not mate_for_responder:
+        try:
+            best = chess.Move.from_uci(alternative)
+            if best in before.legal_moves and best != move:
+                step["parts"].append({"text": f"{mover} could instead play {before.san(best)}.",
+                                      "squares": [], "arrows": [cue(best.from_square, best.to_square, "move")]})
+        except (ValueError, TypeError):
+            pass
     step["text"] = " ".join(part["text"] for part in step["parts"])
     return step
+
 
 def build_lesson(move, human_lines=()):
     if move.label.lower() not in {"good","inaccuracy","mistake","miss","blunder","great","brilliant","tricky"}:
@@ -1084,7 +1157,12 @@ def build_lesson(move, human_lines=()):
     paths = []
     evaluations = {}
     for i, reply in enumerate(reply_choices(move.after_lines or [], 1)):
-        paths.append(("played", f"played reply line {i+1}", [move.uci] + (reply.get("uci") or [])[:7]))
+        mate_score = reply.get("mate")
+        # A forced mating reply is explained in the initial insight. Long
+        # variations stay off the board, and short ones have their own replay.
+        forced_for_reply = mate_score is not None and mate_score != 0 and ((mate_score > 0) == (not root.turn))
+        path = [move.uci] if forced_for_reply else [move.uci] + (reply.get("uci") or [])[:7]
+        paths.append(("played", f"played reply line {i+1}", path))
         evaluations[tuple(paths[-1][2])] = reply
     if not paths:
         paths.append(("played", "played move", [move.uci]))

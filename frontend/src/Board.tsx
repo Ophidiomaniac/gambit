@@ -18,9 +18,9 @@ function point(sq:string,flipped:boolean){
   const x=files.indexOf(sq[0]),y=8-Number(sq[1]);
   return flipped?[7-x+.5,7-y+.5]:[x+.5,y+.5];
 }
-export type InsightCue = {previewFen?:string;squares:string[];arrows:{from:string;to:string;label?:string;kind:"move"|"sacrifice"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"|"prevent"|"lost_control"|"hanging"|"threat"}[];
+export type InsightCue = {previewFen?:string;squares:string[];arrows:{from:string;to:string;label?:string;kind:"move"|"sacrifice"|"checkmate"|"attack"|"defend"|"control"|"trade_even"|"trade_gain"|"trade_reply"|"prevent"|"lost_control"|"hanging"|"threat"}[];
   markers?:{square:string;kind:"pin"|"fork"|"skewer"}[];fen:string};
-const insightColors={move:"#f09a3e",sacrifice:"#16b8b8",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5",prevent:"#f09a3e",lost_control:"#89949e",hanging:"#4698f1",threat:"#ff705b"};
+const insightColors={checkmate:"#ffc548",move:"#f09a3e",sacrifice:"#16b8b8",attack:"#ed5058",defend:"#4698f1",control:"#ffffff",trade_even:"#e6c648",trade_gain:"#4cce72",trade_reply:"#ec65a5",prevent:"#f09a3e",lost_control:"#89949e",hanging:"#4698f1",threat:"#ff705b"};
 export type ArrowTheme = "stockfish" | "high" | "mine";
 const arrowColors:Record<ArrowTheme,string[]> = {
   stockfish:["#167a50","#27965f","#4fae75"],

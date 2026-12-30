@@ -239,7 +239,7 @@ class BoardInsightsRequest(PositionRequest):
     initial_fen: str | None = Field(default=None, max_length=200)
     history: list[str] = Field(default_factory=list, max_length=500)
     label: str | None = Field(default=None, max_length=32)
-    reply: list[str] = Field(default_factory=list, max_length=4)
+    reply: list[str] = Field(default_factory=list, max_length=12)
     alternative: str | None = Field(default=None, max_length=5)
     mate: int | None = Field(default=None, ge=-1000, le=1000)
 

@@ -240,7 +240,7 @@ function App(){
   }
   const quality=positions[index]?.quality;
   const issueReply=quality&&["inaccuracy","mistake","miss","blunder"].includes(quality.toLowerCase())&&analysisFen.current===fen
-    ? (analysis?.lines[0]?.uci.slice(0,4).join(",")??"") : "";
+    ? (analysis?.lines[0]?.uci.slice(0,Math.abs(analysis?.lines[0]?.mate??99)<=5?12:4).join(",")??"") : "";
   const best=analysis?.lines[0];
   const white=best?(best.mate!==null?(best.mate>0?100:0):100/(1+Math.exp(-(best.cp??0)/250))):50;
   const lines=analysis?.lines??[];

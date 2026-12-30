@@ -204,14 +204,14 @@ def test_issue_context_rejects_illegal_engine_lines():
     step = exploration_lesson(board.fen(), "e2e4", "Blunder",
                               reply=["a1a8"], alternative="a1a8")[0]
     assert not step["silent"]
-    assert "classified this move as blunder" in step["text"]
+    assert "a blunder" in step["text"]
 
 
 def test_issue_context_includes_verified_mate_for_the_opponent():
     board = chess.Board("7k/8/8/8/3p4/8/2P5/7K w - - 0 1")
     step = exploration_lesson(board.fen(), "c2c4", "Blunder",
                               reply=["d4c3"], mate=-22)[0]
-    assert "Black has a forced mate in 22 moves" in step["text"]
+    assert "Black can force checkmate in 22 moves" in step["text"]
     assert "en passant" in step["text"]
 
 
@@ -222,3 +222,19 @@ def test_opponent_quick_lesson_also_explains_errors():
     assert step["section"] == "opponent"
     assert "Black can answer with dxc3 en passant" in step["text"]
     assert not step["silent"]
+
+
+def test_short_mate_plan_contains_only_a_complete_legal_variation():
+    board = chess.Board("8/8/8/8/8/5k2/P4q2/7K w - - 0 1")
+    step = exploration_lesson(board.fen(), "a2a3", "Blunder",
+                              reply=["f2g2"], mate=-1)[0]
+    plan = next(p["mate_plan"] for p in step["parts"] if "mate_plan" in p)
+    assert plan["side"] == "black"
+    assert plan["moves"] == [{"uci": "f2g2", "san": "Qg2#"}]
+    assert plan["frames"][-1]["kind"] == "checkmate"
+    assert "a blunder" in step["text"]
+    after = board.copy()
+    after.push_uci("a2a3")
+    from ml.coaching.board_lesson import short_mate_plan
+    assert short_mate_plan(after, ["f2e1"], -2) is None
+    assert short_mate_plan(after, ["f2g2"], -22) is None

@@ -3,9 +3,10 @@ import {TeacherIcon} from "./TeacherIcon";
 import {useChalkScroll} from "./useChalkScroll";
 import type {InsightCue} from "./Board";
 import {exchangeFrames} from "./exchangeReplay";
+import {resolveMateStep,type MatePlan} from "./matePlans";
 
 export type LessonFrame={fen:string;san:string|null;uci:string|null};
-type Part={text:string;squares:string[];arrows:InsightCue["arrows"];markers?:InsightCue["markers"]};
+type Part={text:string;squares:string[];arrows:InsightCue["arrows"];markers?:InsightCue["markers"];mate_plan?:MatePlan};
 export type LessonStep={silent?:boolean;type:"move"|"breather"|"reference"|"end";text:string;heading?:string;line_step?:number;line_total?:number;
   frames:LessonFrame[];line?:LessonFrame[];undo?:LessonFrame[][];parts:Part[]};
 export type BoardLessonData={steps:LessonStep[];use_llm:boolean;human_available?:boolean};
@@ -96,9 +97,9 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     const current=data.steps[index];
     if(!current)return current;
     const withoutLabels=(text:string)=>text.replace(/\([a-z]\)\s*/g,"");
-    return {...current,text:withoutLabels(current.text),
-      parts:current.parts.map(p=>({...p,text:withoutLabels(p.text)}))};
-  },[data,index]);
+    return resolveMateStep({...current,text:withoutLabels(current.text),
+      parts:current.parts.map(p=>({...p,text:withoutLabels(p.text)}))},memoryKey);
+  },[data,index,memoryKey]);
   const scope=memoryKey.startsWith("self:")?"self:":"";
   const key="gambit-board-read:"+scope+hash(memoryKey+"|"+index+"|"+(step?.text??"")+"|"+(step?.frames.at(-1)?.fen??""));
   // Mark a step on entry, even if the user leaves before narration finishes.
@@ -217,13 +218,37 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       window.removeEventListener("gambit-coach-narration-complete",complete);
     };
   },[key]);
+  // A short mating variation is an illustrative legal PV. Animate the
+  // verified positions while the matching explanation is spoken.
+  useEffect(()=>{
+    const plan=step?.parts[part]?.mate_plan;
+    if(!plan||showing||!visits.current.first)return;
+    const frames=plan.frames;
+    let timer:ReturnType<typeof setTimeout>|undefined,cancelled=false;
+    const show=(i:number)=>{
+      if(cancelled)return;
+      if(i>=frames.length){rewind(frames.length-2);return}
+      const f=frames[i];
+      setReplay({key,part,fen:f.fen,arrow:{from:f.uci.slice(0,2),to:f.uci.slice(2,4),kind:f.kind}});
+      timer=setTimeout(()=>show(i+1),1100);
+    };
+    const rewind=(i:number)=>{
+      if(cancelled)return;
+      if(i<0){setReplay(null);return}
+      const f=frames[i];
+      setReplay({key,part,fen:f.fen});
+      timer=setTimeout(()=>rewind(i-1),350);
+    };
+    show(0);
+    return ()=>{cancelled=true;clearTimeout(timer);setReplay(null)};
+  },[key,part,showing]);
   // During a numbered exchange, preview each legal capture in order. Keep
   // the recorded game untouched, then rewind before the next spoken part.
   useEffect(()=>{
     if(!step||finished||showing)return;
     const p=step.parts[part],base=step.frames.at(-1);
     const speech=root.current?.querySelector<HTMLElement>("[data-coach-speech]");
-    if(!p||!base||!speech)return;
+    if(!p||p.mate_plan||!base||!speech)return;
     const frames=exchangeFrames(base.fen,p.arrows,base.uci??undefined,p.text);
     if(!frames.length)return;
     speech.setAttribute("data-coach-replaying","");
@@ -255,7 +280,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     };
   },[key,part,finished,showing]);
   useEffect(()=>{
-    const active=hover!==null?hover:finished?null:part;
+    const active=replay?.key===key?replay.part:hover!==null?hover:finished?null:part;
     const p=active===null?null:step?.parts[active],f=step?.frames.at(-1);
     const preview=replay&&replay.key===key&&replay.part===active?replay:null;
     callbacks.current.onCue(!showing&&p&&f?{fen:f.fen,
@@ -266,7 +291,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
   },[step,part,hover,finished,showing,replay,key]);
   useEffect(()=>{
     setCountdown(null);
-    if(!autoAdvance||!finished||(step?.type==="breather"&&frameReadyKey!==key)||showing||locked||index>=data.steps.length-1||
+    if(!autoAdvance||!finished||replay||(step?.type==="breather"&&frameReadyKey!==key)||showing||locked||index>=data.steps.length-1||
        autoStopped.current||!visits.current.first)return;
     const board=root.current;
     if(board?.matches(":hover")){autoStopped.current=true;return;}
@@ -291,7 +316,7 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
       document.removeEventListener("click",cancel,true);
       board?.removeEventListener("pointerenter",hoverBoard);
     };
-  },[autoAdvance,finished,showing,locked,index,key,frameReadyKey,step?.type,data.steps.length]);
+  },[autoAdvance,finished,showing,locked,index,key,frameReadyKey,step?.type,data.steps.length,replay]);
   function go(n:number){
     if(showing||locked)return;
     setIndex(Math.max(0,Math.min(n,data.steps.length-1)));
