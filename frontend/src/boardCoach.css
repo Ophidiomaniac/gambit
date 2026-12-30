@@ -44,3 +44,8 @@
 .coach-line-count{margin-left:7px;font-size:.85em;color:#c6e6da;font-weight:500}
 
 .coach-next .coach-next-label{position:relative;z-index:1;color:inherit}
+
+/* Align the board coach controls with the header row. */
+.board-lesson>.row{position:relative;padding-right:0;min-height:36px}
+.board-lesson>.row>.coach-repeat,.board-lesson>.row .coach-repeat{top:50%;right:0;transform:translateY(-50%)}
+.board-lesson>.row>button:not(.coach-repeat){margin-right:38px}

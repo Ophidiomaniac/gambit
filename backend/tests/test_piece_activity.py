@@ -171,3 +171,15 @@ def test_promotions_are_explained_including_underpromotion_and_capture():
     step = exploration_lesson(board.fen(), board.parse_san("axb8=Q+").uci(), None)[0]
     assert "capturing the rook and promoting the pawn to a queen" in step["text"]
     assert not step["silent"]
+
+
+def test_en_passant_explains_the_captured_pawns_actual_square():
+    for fen, san, square in (
+        ("7k/8/8/3pP3/8/8/8/7K w - d6 0 1", "exd6", "d5"),
+        ("7k/8/8/8/3Pp3/8/8/7K b - d3 0 1", "exd3", "d4"),
+    ):
+        board = chess.Board(fen)
+        step = exploration_lesson(fen, board.parse_san(san).uci(), None)[0]
+        assert f"capturing the pawn on {square} en passant" in step["text"]
+        assert square in step["parts"][0]["squares"]
+        assert not step["silent"]

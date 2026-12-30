@@ -490,15 +490,23 @@ def move_step(before, move, frames, section, prefix, trade_seen, brilliant=None,
     actual = section == "played" and len(frames) == 1
     start = f"{name} played {san}" if actual else move_intro(name, san, line_ply)
     victim = None
+    en_passant = before.is_en_passant(move)
     if before.is_capture(move):
-        victim = chess.PAWN if before.is_en_passant(move) else before.piece_type_at(dst)
-        start += (f", capturing the {chess.piece_name(victim)}" if actual else
-                  f", it captures the {chess.piece_name(victim)}")
+        victim = chess.PAWN if en_passant else before.piece_type_at(dst)
+        if en_passant:
+            captured_square = dst + (-8 if side == chess.WHITE else 8)
+            start += (f", capturing the pawn on {chess.square_name(captured_square)} en passant" if actual else
+                      f", it captures the pawn on {chess.square_name(captured_square)} en passant")
+        else:
+            start += (f", capturing the {chess.piece_name(victim)}" if actual else
+                      f", it captures the {chess.piece_name(victim)}")
     if move.promotion:
         separator = " and " if victim else ", "
         start += f"{separator}promoting the pawn to a {chess.piece_name(move.promotion)}"
     escaped = escaped_attack(before, after, move)
     squares = [chess.square_name(src), chess.square_name(dst)]
+    if en_passant:
+        squares.append(chess.square_name(captured_square))
     move_arrows = [cue(src, dst, "sacrifice" if brilliant else "move")]
     if escaped:
         kind, attacker = escaped
