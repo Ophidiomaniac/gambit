@@ -32,6 +32,10 @@ sentence to inspect its cue. Orange marks the move, red an attack, blue a
 defence, white control, yellow an even trade, green a favourable capture and
 pink the opponent's reply in a favourable trade.
 
+In game reviews, the Next button counts down for three seconds after a step
+finishes. Clicking anywhere or entering the blackboard cancels the countdown
+for that step. Exploration and self-analysis remain manual.
+
 N and P navigate coach steps. L shows an available line and R returns to the
 current board view. Arrow keys navigate the recorded game during a guided
 lesson.
@@ -41,6 +45,13 @@ lesson.
 Legal moves and board geometry supply the observations. Control is shown only
 for empty squares the opponent can legally reach on the next move. Defences
 are limited to friendly pieces currently under legal capture threat.
+New control cues omit squares already covered by the same piece and moves
+that already lose material to a capture before the current move. Single
+captures after a prevented move are not presented as separate trades.
+A turquoise sacrifice arrow requires a non-pawn piece to be offered, a winning
+Stockfish evaluation, and a mate or material recovery in the saved continuation
+within eight plies. It describes that line, without proving every reply loses.
+
 Capture-only searches include counter-captures on other squares and deduplicate
 final positions. They are bounded to seven plies and 600 nodes. When the
 search cannot finish, the outcome is left uncertain. Quiet moves and

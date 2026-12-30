@@ -400,7 +400,7 @@ export function ReviewView({gameId,back,target}:{gameId:number;back:()=>void;tar
   const coachPanel=eligible&&selectedMove&&activeCoachMode!=="llm"&&!boardReview&&!(branch&&!branch.guided)
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach</h2><p className="hint">Loading board observations…</p></section>
     : eligible&&selectedMove&&localBoard&&! (branch&&!branch.guided)
-    ? <BoardLesson key={String(runId)+":"+coachPly} data={boardReview!} previewReset={previewReset}
+    ? <BoardLesson key={String(runId)+":"+coachPly} data={boardReview!} autoAdvance previewReset={previewReset}
         memoryKey={"review:"+runId+":"+coachPly} onFrame={f=>showLessonFrame(f)} onPreview={f=>showLessonFrame(f,true)} onCue={setInsightCue}/>
     : branch&&!branch.guided&&branch.index===0
     ? <section className="card coach-panel"><h2><TeacherIcon/> Coach · Exploration</h2><p className="hint">Play a move to explore its purpose.</p></section>

@@ -175,7 +175,78 @@ def next_move_threat(board, side):
     return None
 
 
-def move_step(before, move, frames, section, prefix, trade_seen):
+def previously_refuted(before, reply, defender):
+    """A move already met by a non-losing capture was not newly prevented."""
+    b = before.copy(stack=False)
+    b.turn = not defender
+    b.ep_square = None
+    if not b.is_valid() or reply not in b.legal_moves:
+        return False
+    b.push(reply)
+    for capture in b.legal_moves:
+        if capture.to_square != reply.to_square or not b.is_capture(capture):
+            continue
+        result = trade_line(b, capture)
+        if result and result["score"] > 0:
+            return True
+    return False
+
+
+def sacrifice_in_line(before, path, evaluation):
+    """Identify an offered piece in the next ply, with a winning engine line
+    and a concrete mate or material recovery within four full moves.
+    The engine line is illustrative, not a forced tactical proof.
+    """
+    if not path or not evaluation:
+        return None
+    side = before.turn
+    cp, mate = evaluation.get("cp"), evaluation.get("mate")
+    sign = 1 if side else -1
+    winning = (mate is not None and mate * sign > 0) or (cp is not None and cp * sign >= 150)
+    if not winning:
+        return None
+    b = before.copy(stack=False)
+    moves = []
+    for u in path[:8]:
+        try:
+            m = chess.Move.from_uci(u)
+        except ValueError:
+            break
+        if m not in b.legal_moves:
+            break
+        moves.append((b.san(m), m))
+        b.push(m)
+    if len(moves) < 2:
+        return None
+    first, reply = moves[0][1], moves[1][1]
+    offered = before.piece_at(first.from_square)
+    if not offered or offered.piece_type in (chess.PAWN, chess.KING):
+        return None
+    def balance(board):
+        return sum(VALUE[p.piece_type] * (1 if p.color == side else -1)
+                   for p in board.piece_map().values())
+    b = before.copy(stack=False)
+    original = balance(b)
+    b.push(first)
+    if not b.is_capture(reply) or reply.to_square != first.to_square:
+        return None
+    b.push(reply)
+    if balance(b) > original - 200:
+        return None
+    recovered = balance(b) >= original
+    mate_san = None
+    for san, m in moves[2:]:
+        b.push(m)
+        if b.is_checkmate() and b.turn != side:
+            mate_san = san
+            break
+        recovered |= balance(b) >= original
+    if not recovered and not mate_san:
+        return None
+    return {"reply": moves[1][0], "mate": mate_san, "recovered": recovered}
+
+
+def move_step(before, move, frames, section, prefix, trade_seen, future=(), evaluation=None):
     side = before.turn
     src, dst = move.from_square, move.to_square
     piece = before.piece_at(src)
@@ -191,14 +262,21 @@ def move_step(before, move, frames, section, prefix, trade_seen):
         victim = chess.PAWN if before.is_en_passant(move) else before.piece_type_at(dst)
         start += f" and capturing the {chess.piece_name(victim)}"
     start += "."
+    sacrifice = sacrifice_in_line(before, [move.uci(), *future], evaluation)
     parts = [{"text": start, "squares": [chess.square_name(src), chess.square_name(dst)],
-              "arrows": [cue(src, dst, "move")]}]
+              "arrows": [cue(src, dst, "sacrifice" if sacrifice else "move")]}]
     def add(text, squares, arrows, markers=None):
         part = {"text": text, "squares": list(dict.fromkeys(chess.square_name(s) for s in squares)),
                 "arrows": arrows}
         if markers:
             part["markers"] = [{"square": chess.square_name(s), "kind": kind} for s, kind in markers]
         parts.append(part)
+    if sacrifice:
+        outcome = (f"leads to {sacrifice['mate']} checkmate" if sacrifice["mate"]
+                   else "recovers the material later")
+        add(f"In the suggested line, {color_name(not side).capitalize()} can take the offered "
+            f"{chess.piece_name(piece.piece_type)} with {sacrifice['reply']}, but {name} {outcome}.",
+            [src, dst], [cue(src, dst, "sacrifice")])
     if after.is_check():
         king = after.king(not side)
         checkers = list(after.checkers())
@@ -283,7 +361,8 @@ def move_step(before, move, frames, section, prefix, trade_seen):
             elif len(viable) < 2:
                 add(f"{subject} attacks {piece_name(after,target)}.",
                     [origin, target], [cue(origin, target, "attack")])
-        controlled = sorted(s for s in added if s != src and s in reachable and not after.piece_at(s))
+        new_control = added - old
+        controlled = sorted(s for s in new_control if s != src and s in reachable and not after.piece_at(s))
         if controlled:
             controlled = controlled[:4]
             # Only mention a prevention when a legal White/Black move can be
@@ -296,7 +375,7 @@ def move_step(before, move, frames, section, prefix, trade_seen):
                 b.push(reply)
                 takes = [m for m in b.legal_moves if m.from_square == origin
                          and m.to_square == reply.to_square and b.is_capture(m)]
-                if not takes:
+                if not takes or previously_refuted(before, reply, side):
                     continue
                 assessment = trade_line(b, takes[0])
                 if assessment and assessment["score"] >= 0:
@@ -312,7 +391,11 @@ def move_step(before, move, frames, section, prefix, trade_seen):
                     add(text, [origin] + squares + [r.from_square for _, r, _, _ in group],
                         [cue(origin, t, "control") for t in squares] +
                         [cue(r.from_square, t, "prevent") for t, r, _, _ in group])
+                    # A single capture after the hypothetical move is a
+                    # prevention, not a separate trade. Show only real recaptures.
                     for _, reply, san_reply, assessment in group:
+                        if len(assessment["moves"]) < 2:
+                            continue
                         b = after.copy(stack=False)
                         b.push(reply)
                         sequence = []
@@ -324,19 +407,21 @@ def move_step(before, move, frames, section, prefix, trade_seen):
                                              capture.from_square, capture.to_square))
                             b.push(capture)
                         final = state_key(b)
-                        if not sequence or final in trade_seen:
+                        if len(sequence) < 2 or final in trade_seen:
                             continue
                         trade_seen.add(final)
                         outcome = "an even exchange" if assessment["score"] == 0 else "a material gain"
                         for i, (turn, san_capture, source, target) in enumerate(sequence):
                             text = f"After {san_reply}, {turn} can play {san_capture}" if i == 0 else f"{turn} can continue with {san_capture}"
                             if i == len(sequence)-1:
-                                text += f", giving {name} {outcome} in the checked sequence"
+                                text += f", giving {name} {outcome} in the suggested line"
                             kind = "trade_even" if assessment["score"] == 0 else ("trade_gain" if i % 2 == 0 else "trade_reply")
-                            add(text + ".", [source, target], [cue(source, target, kind)])
-            else:
-                add(f"{subject} controls {names([chess.square_name(s) for s in controlled])}.",
-                    [origin] + controlled, [cue(origin, s, "control") for s in controlled])
+                            squares = [source, target]
+                            arrows = [cue(source, target, kind)]
+                            if i == 0:
+                                squares += [reply.from_square, reply.to_square]
+                                arrows.insert(0, cue(reply.from_square, reply.to_square, "move"))
+                            add(text + ".", squares, arrows)
         if origin == dst:
             lost = sorted(s for s in old - now if s in reachable and s != src and not after.piece_at(s))
             if lost:
@@ -411,13 +496,19 @@ def move_step(before, move, frames, section, prefix, trade_seen):
             if final not in trade_seen:
                 trade_seen.add(final)
                 for i, (mover, notation, kind, source, target) in enumerate(sequence):
-                    text = f"{mover} can play {notation} with the {kind} from {chess.square_name(source)}"
+                    text = (f"After {san}, {mover} can play {notation} with the {kind} from {chess.square_name(source)}"
+                            if i == 0 else f"{mover} can play {notation} with the {kind} from {chess.square_name(source)}")
                     if i == len(sequence)-1:
-                        text += f", leaving the checked capture sequence in favour of {color_name(not side).capitalize()}"
+                        text += f", leaving the suggested capture sequence in favour of {color_name(not side).capitalize()}"
                     arrow = ("trade_gain" if len(sequence) > 1 else "attack") if i == 0 else ("trade_reply" if i % 2 else "trade_gain")
-                    add(text + ".", [source, target], [cue(source, target, arrow)])
+                    squares = [source, target]
+                    arrows = [cue(source, target, arrow)]
+                    if i == 0:
+                        squares += [src, dst]
+                        arrows.insert(0, cue(src, dst, "sacrifice" if sacrifice else "move"))
+                    add(text + ".", squares, arrows)
         elif checked and all(result is not None for _, result in checked):
-            add(f"The moved piece is attacked, but the checked capture sequences do not show a material gain for {color_name(not side).capitalize()}.",
+            add(f"The moved piece is attacked, but the suggested capture sequences do not show a material gain for {color_name(not side).capitalize()}.",
                 [dst], [])
         elif replies:
             reply = replies[0]
@@ -456,8 +547,10 @@ def build_lesson(move, human_lines=()):
     if played not in root.legal_moves:
         return []
     paths = []
+    evaluations = {}
     for i, reply in enumerate(reply_choices(move.after_lines or [], 2)):
         paths.append(("played", f"played reply line {i+1}", [move.uci] + (reply.get("uci") or [])[:7]))
+        evaluations[tuple(paths[-1][2])] = reply
     if not paths:
         paths.append(("played", "played move", [move.uci]))
     standout = move.label.lower() in {"great","brilliant","tricky"}
@@ -465,6 +558,7 @@ def build_lesson(move, human_lines=()):
         for i, line in enumerate([l for l in competitive(move.lines or [], root.turn, 3)
                                   if (l.get("uci") or [None])[0] != move.uci][:2]):
             paths.append(("alternative", f"alternative line {i+1}", line["uci"][:8]))
+            evaluations[tuple(paths[-1][2])] = line
     covered = {path[0] for _, _, path in paths if path}
     for label, path in human_lines:
         if path and path[0] not in covered:
@@ -486,6 +580,10 @@ def build_lesson(move, human_lines=()):
             full_line.append(frame(full_board, candidate))
         b = root.copy(stack=False)
         frames = [frame(b, chess.Move.from_uci(u)) for u in path[:common]]
+        heading = ("Move analysis" if section == "played" and not steps else
+                   title.replace("played reply", "Played").replace("alternative", "Alternate").capitalize())
+        if section == "human":
+            heading = "Your ELO line" if "your rating" in title else "Grand master line"
         if steps:
             undo_board = root.copy(stack=False)
             old_frames = []
@@ -496,8 +594,8 @@ def build_lesson(move, human_lines=()):
                 old_frames.append(frame(undo_board, m))
             undo = [old_frames[:i] for i in range(len(old_frames)-1, common-1, -1)]
             prefix = "The lines are the same up to this position. " if common else ""
-            intro = ("Let's look at " + title + ".") if section != "alternative" else "Let's look at a better option."
-            steps.append({"type": "breather", "frames": list(frames), "undo": undo,
+            intro = "Let's look at the " + heading.lower() + "."
+            steps.append({"type": "breather", "heading": heading, "frames": list(frames), "undo": undo,
                           "text": prefix + intro, "parts": []})
         for u in path[common:]:
             try:
@@ -511,16 +609,18 @@ def build_lesson(move, human_lines=()):
             frames = frames + [f]
             key = position_key(next_board, candidate)
             if key in seen:
-                steps.append({"type": "reference", "frames": frames, "parts": [],
+                steps.append({"type": "reference", "heading": heading, "frames": frames, "parts": [],
                               "text": f"This is the same position as step {seen[key]}."})
             else:
-                step = move_step(b, candidate, frames, section, root.turn, trade_seen)
+                step = move_step(b, candidate, frames, section, root.turn, trade_seen,
+                                 path[len(frames):], evaluations.get(tuple(path)))
+                step["heading"] = "Move analysis" if section == "played" and len(frames) == 1 else heading
                 steps.append(step)
                 seen[key] = len(steps)
             steps[-1]["line"] = full_line
             b = next_board
         previous = path[:len(frames)]
-    steps.append({"type": "end", "frames": list(frames) if paths else [], "parts": [], "text":
+    steps.append({"type": "end", "heading": "Review complete", "frames": list(frames) if paths else [], "parts": [], "text":
                   "You are good to go. If you have more questions, ask in coach chat."})
     return steps
 

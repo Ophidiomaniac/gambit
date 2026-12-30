@@ -168,3 +168,44 @@ def test_single_step_explains_only_legal_preventions_and_exchanges():
     assert any(a["kind"] == "prevent" for p in parts for a in p["arrows"])
     assert "Black" in lesson[0]["text"] and "White" in lesson[0]["text"]
     assert all("opponent" not in p["text"].lower() for p in parts)
+
+
+def test_prevention_omits_old_control_and_single_capture_lines():
+    from ml.coaching.board_lesson import exploration_lesson
+    b = play("e4 e5 Nc3")
+    lesson = exploration_lesson(b.fen(), b.parse_san("Bc5").uci(), "Good")[0]
+    text = lesson["text"]
+    assert "discouraging White from playing d4" in text
+    assert "playing b4" not in text
+    assert "After d4" not in text
+    assert "checked sequence" not in text
+
+
+def test_sacrifice_requires_winning_engine_line_and_concrete_followup():
+    from ml.coaching.board_lesson import sacrifice_in_line, move_step, frame
+    b = play("e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7")
+    line, cursor = [], b.copy()
+    for san in ("Qb8+", "Nxb8", "Rd8#"):
+        move = cursor.parse_san(san)
+        line.append(move.uci())
+        cursor.push(move)
+    assert sacrifice_in_line(b, line, {"mate": 2})["mate"] == "Rd8#"
+    assert sacrifice_in_line(b, line, {"cp": 0}) is None
+    assert sacrifice_in_line(b, line[:2], {"mate": 2}) is None
+    m = chess.Move.from_uci(line[0])
+    f = frame(b.copy(), m)
+    step = move_step(b, m, [f], "played", b.turn, set(), line[1:], {"mate": 2})
+    assert step["parts"][0]["arrows"][0]["kind"] == "sacrifice"
+
+
+def test_capture_explanation_keeps_hypothetical_move_arrow():
+    from ml.coaching.board_lesson import exploration_lesson
+    b = chess.Board("4k3/3b4/8/8/4P3/8/8/4K3 b - - 0 1")
+    step = exploration_lesson(b.fen(), b.parse_san("Bf5").uci(), "Good")[0]
+    for part in step["parts"]:
+        if part["text"].startswith("After Bf5"):
+            assert part["arrows"][0]["kind"] == "move"
+            assert part["arrows"][0]["from"] == "d7"
+            break
+    else:
+        raise AssertionError("Expected a capture of the offered bishop")

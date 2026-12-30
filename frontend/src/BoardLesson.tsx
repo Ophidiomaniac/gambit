@@ -4,7 +4,7 @@ import type {InsightCue} from "./Board";
 
 export type LessonFrame={fen:string;san:string|null;uci:string|null};
 type Part={text:string;squares:string[];arrows:InsightCue["arrows"];markers?:InsightCue["markers"]};
-export type LessonStep={type:"move"|"breather"|"reference"|"end";text:string;
+export type LessonStep={type:"move"|"breather"|"reference"|"end";text:string;heading?:string;
   frames:LessonFrame[];line?:LessonFrame[];undo?:LessonFrame[][];parts:Part[]};
 export type BoardLessonData={steps:LessonStep[];use_llm:boolean;human_available?:boolean};
 
@@ -18,14 +18,16 @@ function hash(text:string){
   return (n>>>0).toString(36);
 }
 
-export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach"}:{
+export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,previewReset=0,memoryKey="board",title="Coach",autoAdvance=false}:{
   data:BoardLessonData;locked?:boolean;onReturn?:()=>void;previewReset?:number;
-  memoryKey?:string;title?:string;onFrame?:(frames:LessonFrame[])=>void;
+  memoryKey?:string;title?:string;autoAdvance?:boolean;onFrame?:(frames:LessonFrame[])=>void;
   onPreview?:(frames:LessonFrame[])=>void;onCue:(cue:InsightCue|null)=>void
 }){
   const [index,setIndex]=useState(0),[part,setPart]=useState(0),[showing,setShowing]=useState(false);
   const [hover,setHover]=useState<number|null>(null),[finished,setFinished]=useState(false);
   const [visible,setVisible]=useState(0);
+  const [countdown,setCountdown]=useState<number|null>(null);
+  const cancelledCountdown=useRef<string|null>(null);
   const root=useRef<HTMLDivElement>(null),speaking=useRef(false),completed=useRef(false);
   const callbacks=useRef({onFrame,onCue});callbacks.current={onFrame,onCue};
   const step=data.steps[index];
@@ -119,13 +121,41 @@ export function BoardLesson({data,onFrame,onPreview,onCue,locked=false,onReturn,
     callbacks.current.onCue(!showing&&p&&f?{fen:f.fen,squares:p.squares,arrows:p.arrows,markers:p.markers}:null);
     return ()=>callbacks.current.onCue(null);
   },[step,part,hover,finished,showing]);
+  useEffect(()=>{
+    setCountdown(null);
+    if(!autoAdvance||!finished||showing||locked||index>=data.steps.length-1||
+       cancelledCountdown.current===key)return;
+    const board=root.current;
+    if(board?.matches(":hover")){cancelledCountdown.current=key;return;}
+    const deadline=Date.now()+3000;
+    setCountdown(3);
+    function cancel(){
+      cancelledCountdown.current=key;setCountdown(null);
+      clearInterval(tick);clearTimeout(advance);
+    }
+    function hoverBoard(){cancel();}
+    const tick=setInterval(()=>setCountdown(Math.max(1,Math.ceil((deadline-Date.now())/1000))),100);
+    const advance=setTimeout(()=>{
+      clearInterval(tick);setCountdown(null);setIndex(i=>Math.min(i+1,data.steps.length-1));
+    },3000);
+    document.addEventListener("pointerdown",cancel,true);
+    document.addEventListener("click",cancel,true);
+    board?.addEventListener("pointerenter",hoverBoard);
+    return ()=>{
+      clearInterval(tick);clearTimeout(advance);
+      document.removeEventListener("pointerdown",cancel,true);
+      document.removeEventListener("click",cancel,true);
+      board?.removeEventListener("pointerenter",hoverBoard);
+    };
+  },[autoAdvance,finished,showing,locked,index,key,data.steps.length]);
   function go(n:number){
     if(showing||locked)return;
     setIndex(Math.max(0,Math.min(n,data.steps.length-1)));
   }
   if(!step)return null;
   return <section className="card coach-panel board-lesson">
-    <h2><TeacherIcon/> {title}</h2>
+    <h2><TeacherIcon/> {title}
+      {autoAdvance&&step.heading&&<span className="coach-step-heading">{step.heading}</span>}</h2>
     <div ref={root}><p key={key} className="lesson-content coach-writing-board board-lesson-chalk"
       data-coach-speech data-coach-source={step.text} data-coach-skip={finished?"true":undefined}
       data-coach-segments={JSON.stringify(step.parts.length?step.parts.map(p=>p.text):[step.text])}>

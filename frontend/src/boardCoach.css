@@ -29,3 +29,10 @@
 
 .board-lesson-chalk .insight-text{color:#b7c2be;cursor:help;transition:color .15s}
 .board-lesson-chalk .insight-text:hover,.board-lesson-chalk .insight-text:focus,.board-lesson-chalk .insight-hover{color:#fff}
+
+.coach-step-heading{display:inline-block;margin-left:.55rem;padding:.2rem .55rem;border:1px solid #46625d;border-radius:999px;color:#a5d8c6;font-size:.78rem;font-weight:600;vertical-align:middle}
+.coach-next{position:relative;overflow:hidden;isolation:isolate}
+.coach-next .coach-countdown-fill{position:absolute;inset:0;background:rgba(255,255,255,.30);transform-origin:left;animation:coach-countdown 3s linear forwards;z-index:-1}
+.coach-countdown{font-size:.75em;font-weight:700;margin-left:.2rem}
+@keyframes coach-countdown{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.coach-next .coach-countdown-fill{animation:none}}
