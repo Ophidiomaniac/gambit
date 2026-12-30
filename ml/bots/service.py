@@ -21,7 +21,11 @@ _start_lock = threading.Lock()
 
 def opponent_move(board, engine, elo):
     if engine == "maia":
-        options = maia.predict(board.fen(), elo, elo, count=1, sample=True)["moves"]
+        # Lower-rated bots sample a little more broadly. This is a heuristic,
+        # not a calibrated Elo guarantee.
+        temperature = 1.0 + 0.25 * max(0, min(1, (1800 - elo) / 1200))
+        options = maia.predict(board.fen(), elo, elo, count=1, sample=True,
+                               temperature=temperature)["moves"]
         if not options:
             raise CoachError(503, "The opponent returned no move")
         return chess.Move.from_uci(options[0]["uci"])

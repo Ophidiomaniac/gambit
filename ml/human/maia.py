@@ -35,7 +35,7 @@ def close():
 
 
 
-def predict(fen, self_elo, opponent_elo, count=3, sample=False):
+def predict(fen, self_elo, opponent_elo, count=3, sample=False, temperature=1.0):
     global _engine
     try:
         board = chess.Board(fen)
@@ -54,7 +54,14 @@ def predict(fen, self_elo, opponent_elo, count=3, sample=False):
                     sys.executable, "-m", "maia3.uci", "--model", "maia3-5m",
                     "--checkpoint-path", str(checkpoint()), "--device", "cpu", "--no-use-amp",
                 ], timeout=90, env=env)
-            _engine.configure({"SelfElo": self_elo, "OppoElo": opponent_elo, "Temperature": 1.0 if sample else 0.0, "TopP": .95 if sample else 1.0})
+            _engine.configure({"SelfElo": self_elo, "OppoElo": opponent_elo, "Temperature": temperature if sample else 0.0, "TopP": .95 if sample else 1.0})
+            if sample:
+                # Maia emits ranked PVs separately from its sampled UCI bestmove.
+                # Reading the first PV would silently discard the sample.
+                result = _engine.play(board, chess.engine.Limit(nodes=1))
+                move = result.move
+                moves = [{"uci": move.uci(), "san": board.san(move)}] if move and move in board.legal_moves else []
+                return {"moves": moves, "self_elo": self_elo, "opponent_elo": opponent_elo, "model": "Maia-3 5M"}
             infos = _engine.analyse(board, chess.engine.Limit(nodes=1), multipv=count)
             moves = []
             for info in infos:

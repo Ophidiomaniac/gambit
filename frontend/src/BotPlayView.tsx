@@ -8,6 +8,12 @@ import { Icon } from "./Icon";
 
 type BotGame={id:number;colour:"white"|"black";engine:"maia"|"stockfish";rating:number;outcome:"playing"|"win"|"loss"|"draw";positions:Position[]};
 type Colour="random"|"white"|"black";
+const botThinkTime=()=>2000+Math.random()*3000;
+async function waitUntil(start:number,duration:number){
+  const remaining=duration-(performance.now()-start);
+  if(remaining>0)await new Promise<void>(resolve=>setTimeout(resolve,remaining));
+}
+
 async function request<T>(path:string,body?:unknown):Promise<T>{
   const r=await fetch("/api/bots"+path,body===undefined?undefined:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   if(r.status===401)window.dispatchEvent(new Event("gambit-session-expired"));
@@ -56,7 +62,9 @@ export function BotPlayView(){
   async function start(){
     setBusy(true);setError("");
     try{
+      const startTime=performance.now(), delay=botThinkTime();
       const started=await request<BotGame>("",{colour,engine,rating});
+      if(started.positions.length>1)await waitUntil(startTime,delay);
       receive(started);
       if(started.positions.length>1)playMoveSound(started.positions[0].fen,started.positions[1]);
     }
@@ -71,10 +79,13 @@ export function BotPlayView(){
       const played={...local.positions[1],ply:ply+1};
       setGame({...game,positions:[...game.positions,played]});setCursor(ply+1);
       playMoveSound(fen,played);
+      const startTime=performance.now(), delay=botThinkTime();
       const next=await request<BotGame>("/"+game.id+"/move",{uci,ply});
-      await new Promise(r=>setTimeout(r,180));
       const reply=next.positions[ply+2];
-      if(reply)playMoveSound(played.fen,reply);
+      if(reply){
+        await waitUntil(startTime,delay);
+        playMoveSound(played.fen,reply);
+      }
       receive(next);
     }catch(e){
       receive(previous);setError((e as Error).message);
@@ -135,9 +146,9 @@ export function BotPlayView(){
       <section className="board-area"><Board fen={fen!} info={info} flipped={game.colour==="black"} selected={selected} last={position?.uci??null}
         onSelect={select} onMove={move} arrows={[]} free={false}/>
         {!!promotion.length&&<PromotionDialog moves={promotion} fen={fen??""} onChoose={m=>void play(m)} onCancel={()=>setPromotion([])}/>}
-        <div className="actions practice-board-controls"><button disabled={busy||cursor===0} onClick={()=>navigate(cursor-1)}>‹</button>
+        <div className="actions practice-board-controls bot-board-controls"><button disabled={busy||cursor===0} onClick={()=>navigate(cursor-1)}>‹</button>
           <button disabled={busy||cursor===game.positions.length-1} onClick={()=>navigate(cursor+1)}>›</button>
-          <button className="icon-control" aria-label={muted?"Enable sound":"Mute sound"} onClick={()=>{setMuted(!muted);unlockAudio()}}>
+          <button className="icon-control" aria-label={muted?"Enable sound":"Mute sound"} title={muted?"Sound off":"Sound on"} onClick={()=>{setMuted(!muted);unlockAudio()}}>
             <Icon name={muted?"muted":"sound"}/></button></div>
       </section>
       <aside className="panels"><section className="card"><h2>{game.engine==="maia"?"Maia":"Stockfish"} · {game.rating}</h2>
